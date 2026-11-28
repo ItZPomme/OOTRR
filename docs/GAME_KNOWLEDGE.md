@@ -132,6 +132,9 @@ confirmed.
   add. The bare add had no `SetForGetWindow`; the bow's window may need it. The weapon step drops its small bag with
   the weapon's look again (`ITEM%MODEL`). A restriction keeping the bow and slingshot bags off the ground was tried
   and dropped: every item may be on the ground or dropped by a Skulltula.
+  The slingshot follows the same paths with its small seed bag (`SMALL_CONTAINERS`): **[game]** (2026-11-28, plando
+  `output/plando/slingshot.json`, the chain on the Market bazaar, the castle tree Skulltula and the Kakariko roof
+  man): the first source gave the slingshot with its seed bag and seeds.
   Node copies from other files get their input plugs reset (`_fix_plugs`).
 - **Common pouch add `GetPouchContent` [files]** (2026-11-28): entry `GetPouchContent` = `SetForGetWindow` (6),
   `OpenGetWindow` (3), `OpenRupeeUIIfNeed` (69), then the real add `AddOrRemovePouchContent` (0, `Actor` = argument)
