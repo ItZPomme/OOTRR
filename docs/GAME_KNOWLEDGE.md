@@ -650,7 +650,7 @@ Navi's short lines ("You OK?" after a fall: `Near_18`, `Return000`) are balloons
   is seen and Link is outside the areas near his house (false inside them). Normally the village Saria warps there and
   sets WarpDone long before the meadow Saria exists. With `Goto_HyruleCastle` = Complete from the start (Zelda
   skipped or door open, forest open), the village Saria is deleted first (module `..._Saria_Child_a766`), so
-  WarpDone stays false and the meadow Saria warps instead. The player's save had WarpStandby = 1 and WarpDone = 0.
+  WarpDone stays false and the meadow Saria would warp instead (first save: WarpStandby = 1, WarpDone = 0).
   Fix: her own NpcSpecialParam takes the grandparent (`Npc_Kokiri_WC_Common`) as `$parent` and copies the other
   fields, so it has no warp list (`world.SARIA_MEADOW_NO_WARP`, applied to every mod). The first build crashed the
   game when it entered the meadow (Longshot, `GeneralFormatAsync_` thread, write to guest 0x10). The file grew from
