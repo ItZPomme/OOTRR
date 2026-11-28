@@ -648,8 +648,10 @@ Navi's short lines ("You OK?" after a fall: `Near_18`, `Return000`) are balloons
   skipped or door open, forest open), the village Saria is deleted first (module `..._Saria_Child_a766`), so
   WarpDone stays false and the meadow Saria warps instead. The player's save had WarpStandby = 1 and WarpDone = 0.
   Fix: her own NpcSpecialParam takes the grandparent (`Npc_Kokiri_WC_Common`) as `$parent` and copies the other
-  fields, so it has no warp list (`world.SARIA_MEADOW_NO_WARP`, applied to every mod). The fix is not validated in
-  game yet. A save that already has WarpStandby is fixed too, because the change is in the actor's file. Not used:
+  fields, so it has no warp list (`world.SARIA_MEADOW_NO_WARP`, applied to every mod). The first build crashed the
+  game when it entered the meadow (Longshot, `GeneralFormatAsync_` thread, write to guest 0x10). The file grew from
+  196 to 348 bytes and its own RESTBL entry inside the pack was not raised. `ModBuilder._write_packs` now raises
+  it (`_raise_inner_entry`). The fix is not validated in game yet. A save that already has WarpStandby is fixed too, because the change is in the actor's file. Not used:
   setting WarpDone at the start, because the module `a766` would then create the ocarina-holding Saria in the
   village (WarpDone and the forest stone before `GoToWarpPoint`).
 

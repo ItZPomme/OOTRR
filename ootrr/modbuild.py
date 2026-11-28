@@ -671,6 +671,17 @@ class ModBuilder:
                           f"radius {radius:.1f} m)")
         return report
 
+    def _raise_inner_entry(self, name: str, old_size: int, new_size: int) -> None:
+        """RESTBL entry of a file inside a pack, kept above its new size (game margin + INNER_MARGIN)."""
+        from . import ainb_graph
+
+        if new_size <= old_size and self.restbl.has(name):
+            return
+        try:
+            self.restbl.resize_like(name, old_size, new_size + ainb_graph.INNER_MARGIN)
+        except KeyError:
+            self.restbl.set(name, new_size + ainb_graph.INNER_MARGIN)
+
     def _write_packs(self, pack_changes: dict[str, dict[str, dict]], out_romfs: Path) -> list[str]:
         """Modifie des paramètres BYML à l'intérieur d'archives d'acteurs (Pack/Actor/<acteur>.pack.zs).
 
@@ -700,6 +711,9 @@ class ModBuilder:
                         tree[key] = value
                     report.append(f"{actor} :: {fname.rsplit('/', 1)[-1]} {key}: {old} -> {value}")
                 sarc.files[fname] = write_byml(tree, byml_version(data))
+                # every file inside a pack has its own RESTBL entry: a bigger file needs a bigger entry
+                # (otherwise the game crashes loading it, seen with Saria's NpcSpecialParam 2026-11-28)
+                self._raise_inner_entry(fname, len(data), len(sarc.files[fname]))
             new = sarc.to_bytes()
             rel = path.relative_to(self.romfs).as_posix()
             self.restbl.resize_like(rel[:-3], len(raw), len(new))
