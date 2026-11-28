@@ -402,7 +402,7 @@ SARIA_HOUSE_STOP_SEEN = "HavePlayedEvent.Dm_Kokiri_0060"
 # KokiriForest_Child_Level_All_02_5b4e once Dm_Kokiri_0060 is seen and Link leaves the area near his house; the village
 # Saria then warps and sets WarpDone. With Goto_HyruleCastle Complete from the start (Zelda skipped / door open + open
 # forest) the village Saria is deleted before warping, WarpDone stays false and the meadow Saria warps instead, into the
-# maze cliffs (first save after the report: WarpStandby 1, WarpDone 0; not the whole cause, see GAME_KNOWLEDGE). Her own file now
+# maze cliffs (reported save: WarpStandby 1, WarpDone 0). Validated in game 2026-11-28. Her own file now
 # skips that parent (same values otherwise), so she never warps; in vanilla WarpDone is always set before she exists.
 SARIA_MEADOW_ACTOR = "Npc_Kokiri_Saria_Child_SacredForestMeadow"
 SARIA_MEADOW_SPECIAL_PARAM = ("GameParameter/NpcSpecialParam/"

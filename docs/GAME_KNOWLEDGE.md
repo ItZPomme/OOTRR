@@ -637,11 +637,8 @@ Navi's short lines ("You OK?" after a fall: `Near_18`, `Return000`) are balloons
 - Saria at the bridge (`Dm_Kokiri_0155`) gives the Fairy Ocarina through an inventory action.
 - **Saria absent from Sacred Forest Meadow** (seen in game 2026-11-28, Longshot, `skip_child_zelda` + open forest,
   daytime). Her creation is fine (module `SacredForestMeadow_Child_Prefab_3265`: ActorLogicNpc created by
-  `DoorOfTime_IsAfter_Step01_Exp` alone) **[files]**. **Cause still unknown**: with the warp below removed she was
-  still absent (2026-11-28, new game teleported to the meadow, save WarpStandby 0, DoorOfTime Step01). Her AI
-  schedule (base RomFS `Component/AIScheduleParam/Npc_Kokiri_Saria_Child_SacredForestMeadow`: sits all day, no
-  condition), her map entry, the mod's GameData BoolExp and RSDB rows are as in the game **[files]**. A second
-  problem, found on the way **[files]**: her pack
+  `DoorOfTime_IsAfter_Step01_Exp` alone, code 12 = "at or after"). Her AI schedule is in the **base** RomFS only
+  (`Component/AIScheduleParam/Npc_Kokiri_Saria_Child_SacredForestMeadow`: sits all day) **[files]**. Cause: her pack
   `Npc_Kokiri_Saria_Child_SacredForestMeadow` takes its NpcSpecialParam from the village Saria's
   (`Npc_Kokiri_Saria_Child.game__npc__NpcSpecialParam`), whose `OffScreenWarpList` warps the actor off screen to
   (-18.86, 110.05, 1.06) while `Npc_Kokiri_Saria_Child_WarpStandby` is true, then sets
@@ -650,14 +647,16 @@ Navi's short lines ("You OK?" after a fall: `Near_18`, `Return000`) are balloons
   is seen and Link is outside the areas near his house (false inside them). Normally the village Saria warps there and
   sets WarpDone long before the meadow Saria exists. With `Goto_HyruleCastle` = Complete from the start (Zelda
   skipped or door open, forest open), the village Saria is deleted first (module `..._Saria_Child_a766`), so
-  WarpDone stays false and the meadow Saria would warp instead (first save: WarpStandby = 1, WarpDone = 0).
+  WarpDone stays false and the meadow Saria warps instead (reported save: WarpStandby = 1, WarpDone = 0) **[files]**.
   Fix: her own NpcSpecialParam takes the grandparent (`Npc_Kokiri_WC_Common`) as `$parent` and copies the other
-  fields, so it has no warp list (`world.SARIA_MEADOW_NO_WARP`, applied to every mod). The first build crashed the
-  game when it entered the meadow (Longshot, `GeneralFormatAsync_` thread, write to guest 0x10). The file grew from
-  196 to 348 bytes and its own RESTBL entry inside the pack was not raised. `ModBuilder._write_packs` now raises
-  it (`_raise_inner_entry`). The fix is not validated in game yet. A save that already has WarpStandby is fixed too, because the change is in the actor's file. Not used:
-  setting WarpDone at the start, because the module `a766` would then create the ocarina-holding Saria in the
-  village (WarpDone and the forest stone before `GoToWarpPoint`).
+  fields, so it has no warp list (`world.SARIA_MEADOW_NO_WARP`, applied to every mod). **Validated in game**
+  (2026-11-28, Longshot, control pipe): with WarpStandby true and WarpDone false, she stays on her stump, WarpDone
+  stays false, and she gives her song. Not used: setting WarpDone at the start, because module `a766` would then
+  create the ocarina-holding Saria in the village (WarpDone and the forest stone before `GoToWarpPoint`).
+  Pitfalls met on the way: the first build crashed the game in the meadow (`GeneralFormatAsync_`, write to guest
+  0x10). The file grew from 196 to 348 bytes and its own RESTBL entry inside the pack was not raised;
+  `ModBuilder._write_packs` now raises it (`_raise_inner_entry`). Then a test with the mod reinstalled while Longshot
+  was running still showed no Saria (the size table is read at boot): restart Longshot after every install.
 
 ## Door of Time, sword, time travel
 
