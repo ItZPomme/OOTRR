@@ -526,3 +526,189 @@ def fast_walk(raw: bytes, templates: Templates, bool_exp: str, head_flag: str, h
     cond = g.logical_and(worn, head)
     root.child_plugs.append(g.child(g.selector(cond, g.scale_forward_speed(factor), g.add("dummy"))))
     return g.to_binary()
+
+
+# Conditional chest AI (AI/Obj_TBox_A_06.root.ainb, see GAME_KNOWLEDGE "Conditional chest AI"): the nodes read
+# by three_step_chest, checked by name before any change.
+TBOX_NODES = {"create_sub": (11, "OneShotActorHolderTryRequestCreateActorWithActorFileName"),
+              "creators": (7, ""), "box": (13, "TreasureBox.module"),
+              "count": (16, "QueryGetPouchContentNumByActorName"), "key": (25, "QuerySelectStringByBool"),
+              "less": (30, "QueryMathLessS32"), "or": (59, "QueryLogicalDisjunction")}
+TBOX_THIRD_HOLDER = "SubContent2"
+
+
+def three_step_chest(raw: bytes, filename: str, steps: list[list[str]]) -> bytes:
+    """Conditional chest for a 3-step chain: the AI of Obj_TBox_A_06 gets a third actor holder (`SubContent2`,
+    created at once with the other two, the chain's last step) and picks the holder opened by the chest from the
+    pouch, so the chest shows and gives the right step. steps = [[step, pouch name]] x 3; the map gives
+    Drop__DropActor = step 1, Drop__DropActor_Substitute = step 2, Drop__CheckActor = pouch name of step 1, so the
+    vanilla key (node 25: step 1 owned -> "SubContent", else "Content") stays the 2-step answer.
+    - a weapon first (pouch name Weapon_*: bow, slingshot; it stays with its bags): no weapon -> step 1; weapon and
+      step 2 or 3 -> step 3; weapon only -> step 2.
+    - steps that replace each other (bombs, strength): step 2 or 3 owned -> step 3; else the vanilla key.
+    QuerySelectStringByBool gives A when its Bool is true (node 25: Bool = not owned -> A = "Content")."""
+    import ainb
+
+    s = ainb.AINB.from_binary(raw)
+    nodes = s.nodes
+    for key, (i, name) in TBOX_NODES.items():
+        if i >= len(nodes) or nodes[i].name != name:
+            raise ValueError(f"{s.filename}: node {i} is not {name or 'the creators group'} ({key})")
+    if nodes[TBOX_NODES["box"][0]].queries != [15, TBOX_NODES["key"][0]]:
+        raise ValueError(f"{s.filename}: unexpected inputs of the chest module")
+    if len(steps) != 3:
+        raise ValueError(f"three_step_chest: 3 steps expected, got {steps}")
+
+    def copy_of(key: str):
+        n = copy.deepcopy(nodes[TBOX_NODES[key][0]])
+        n.index = len(nodes)
+        n.guid = str(uuid.UUID(int=(0x4F6F5452 << 96) | (0x4000 << 48) | (0x8000 << 32) | (0x2000 + n.index)))
+        n.queries = []
+        nodes.append(n)
+        return n
+
+    param = Logic._param
+    create = copy_of("create_sub")
+    Logic._const(param(create, "string", "ActorFileName"), steps[2][0])
+    Logic._const(param(create, "string", "Key"), TBOX_THIRD_HOLDER)
+    from ainb.node import ChildPlug
+    plug = ChildPlug()
+    plug.node_index, plug.name = create.index, ""
+    nodes[TBOX_NODES["creators"][0]].child_plugs.append(plug)
+
+    def owns(pouch_name: str):
+        count = copy_of("count")
+        Logic._const(param(count, "string", "ActorName"), pouch_name)
+        less = copy_of("less")  # 0 < count
+        Logic._from(param(less, "int", "S32Base"), count)
+        less.queries = [count.index]
+        return less
+
+    def select(cond, if_true, if_false):
+        n = copy_of("key")
+        Logic._from(param(n, "bool", "Bool"), cond)
+        n.queries = [cond.index]
+        for name, value in (("A", if_true), ("B", if_false)):
+            if hasattr(value, "params"):
+                Logic._from(param(n, "string", name), value)
+                n.queries.append(value.index)
+            else:
+                Logic._const(param(n, "string", name), value)
+        return n
+
+    higher = copy_of("or")
+    a, b = higher.params.bool_inputs
+    second, third = owns(steps[1][1]), owns(steps[2][1])
+    Logic._from(a, second)
+    Logic._from(b, third)
+    higher.queries = [second.index, third.index]
+    vanilla = nodes[TBOX_NODES["key"][0]]
+    if steps[0][1].startswith("Weapon_"):
+        upgrades = select(higher, TBOX_THIRD_HOLDER, "SubContent")
+        key = select(owns(steps[0][1]), upgrades, "Content")
+    else:
+        key = select(higher, TBOX_THIRD_HOLDER, vanilla)
+    box = nodes[TBOX_NODES["box"][0]]
+    Logic._from(param(box, "string", "HolderKey"), key)
+    box.queries = [15, key.index]
+    s.filename = filename
+    return s.to_binary()
+
+
+# Gold Skulltula drops of the progressive chains (ModBuilder._write_progressive_drops).
+DROP_TEMPLATES = {
+    "pouch_count": ("Obj_TBox_A_06", "AI/Obj_TBox_A_06.root.ainb", 16),
+    "select_string": ("Obj_TBox_A_06", "AI/Obj_TBox_A_06.root.ainb", 25),
+    # reads a string of the actor's blackboard by name (BlackboardType 1), with no entry in the file's blackboard
+    "get_blackboard_string": ("Npc_Hylia_Dampe_001", "AI/Npc_Hylia_Dampe_001.event.root.ainb",
+                              "QueryBlackboardGetString"),
+    # the Like Like's own write of Drop__DropTableOverWrite (BlackboardType 1)
+    "set_drop_table": ("Enemy_LikeLike", "AI/Enemy_LikeLike.utility.root.ainb", 7),
+}
+Templates.SOURCES.update(DROP_TEMPLATES)
+DROP_TABLE_KEY = "Drop__DropTable"
+DROP_OVERWRITE_KEY = "Drop__DropTableOverWrite"
+
+
+def _fix_plugs(node) -> None:
+    """Input plugs of a copied node follow its inputs: the plug of an input fed by a node points to that node, the
+    plug of a constant input is dropped."""
+    inputs = {}
+    for kind in ("bool", "int", "float", "string", "vec3f", "ptr"):
+        for p in getattr(node.params, f"{kind}_inputs", None) or []:
+            inputs[p.name] = p
+    for kind in ("generic_plugs", "string_plugs", "int_plugs"):
+        plugs = getattr(node, kind)
+        keep = []
+        for plug in plugs:
+            p = inputs.get(plug.name)
+            if p is not None and p.source.src_node_index >= 0:
+                plug.node_index = p.source.src_node_index
+                keep.append(plug)
+        plugs[:] = keep
+
+
+def progressive_drop_ai(raw: bytes, templates: Templates, drops: list[dict], enter: int) -> bytes:
+    """Brain AI of the Gold Skulltula: when it starts (its Enter group, node `enter`, beside the brain's own
+    blackboard writes), Drop__DropTableOverWrite = the drop table of the step Link gets next, for a Skulltula whose
+    map gives Drop__DropTable = a chain's marker table (patch.progressive_drops); "" (no overwrite) for the others.
+    The step is read from the pouch like the 3-step chests (three_step_chest), the weapon first.
+    Found in game (2026-11-28): writing Drop__DropActor (an instance parameter) crashed the game when a Skulltula
+    loaded, even a constant write and wherever it was added; Drop__DropTableOverWrite (written by the Like Like) is
+    fine, but a map's Drop__DropActor beats it. drops = [{"marker": table, "steps": [[pickup, pouch, table], ...]}]."""
+    g = Logic(raw, templates)
+    first_new = len(g.nodes)
+    group = g.nodes[enter]
+    root = g.root()
+    if group.type != g.ainb.NodeType.Element_Simultaneous or \
+            not any(p.node_index == enter and p.name == "Enter" for p in root.child_plugs):
+        raise ValueError(f"{g.s.filename}: node {enter} is not the Enter group of the root")
+    current = g.query("get_blackboard_string")
+    for p in current.properties.string_properties:
+        if p.name == "BlackboardKey":
+            p.default_value = DROP_TABLE_KEY
+    for p in current.properties.int_properties:
+        if p.name == "BlackboardType":
+            p.default_value = 1
+
+    def owns(pouch_name: str):
+        count = g.query("pouch_count")
+        g.feed(count, "string", "ActorName", pouch_name)
+        return g.compare("less_s32", "int", 0, count)  # 0 < count
+
+    def select(cond, if_true, if_false):
+        n = g.query("select_string")
+        g.feed(n, "bool", "Bool", cond)
+        g.feed(n, "string", "A", if_true)
+        g.feed(n, "string", "B", if_false)
+        return n
+
+    def is_marker(table: str):
+        eq = g.query("string_equal")
+        a, b = sorted(eq.params.string_inputs, key=lambda p: p.name)
+        g._from(a, current)
+        eq.queries = [current.index]
+        g._const(b, table)
+        return eq
+
+    value: object = ""
+    for drop in drops:
+        tables, pouch = [s[2] for s in drop["steps"]], [s[1] for s in drop["steps"]]
+        weapon = pouch[0].startswith("Weapon_")
+        low = 1 if weapon else 0
+        chosen: object = tables[low]
+        for i in range(low, len(tables) - 1):  # the highest step owned wins
+            chosen = select(owns(pouch[i]), tables[i + 1], chosen)
+        chosen = select(owns(pouch[-1]), tables[-1], chosen)
+        if weapon:
+            chosen = select(owns(pouch[0]), chosen, tables[0])
+        value = select(is_marker(drop["marker"]), chosen, value)
+    setter = g.query("set_drop_table")
+    for p in setter.properties.string_properties:
+        if p.name == "BlackboardKey":
+            p.default_value = DROP_OVERWRITE_KEY
+    g.feed(setter, "string", "String", value)
+    for node in g.nodes[first_new:]:  # templates from other files keep the plugs of their own graph
+        _fix_plugs(node)
+    group.child_plugs.append(g.child(setter))
+    return g.to_binary()

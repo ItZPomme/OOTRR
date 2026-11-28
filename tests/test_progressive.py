@@ -6,9 +6,33 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from ootrr import settings as settings_mod  # noqa: E402
-from ootrr.patch import (PROGRESSIVE_CHEST, chest_changes, progressive_chains, progressive_chest, progressive_gifts,
+from ootrr.patch import (PROGRESSIVE_CHEST, chest_changes, progressive_chains, progressive_chest,
+                         progressive_chest_gyaml, progressive_gifts,
                          progressive_location, progressive_scrubs)  # noqa: E402
 from ootrr.world import World  # noqa: E402
+
+
+def counted(chain, owned, kept):
+    """Pouch model (validated in game, Longshot 2026-11-15): the kept first step, and only the biggest of the
+    other steps."""
+    seen = {i for i in owned if i == chain[0] and i in kept}
+    rest = [i for i in owned if i not in seen]
+    if rest:
+        seen.add(max(rest, key=chain.index))
+    return seen
+
+
+def opened(chest, chain, owned, kept, pouch):
+    """What a progressive chest gives (patch.progressive_chest, ainb_graph.three_step_chest)."""
+    have = counted(chain, owned, kept)
+    if chest[PROGRESSIVE_CHEST] is True:
+        reverse = {v: k for k, v in pouch.items()}
+        check = reverse.get(chest["Drop__CheckActor"], chest["Drop__CheckActor"])
+        return chest["Drop__DropActor_Substitute"] if check in have else chest["Drop__DropActor"]
+    higher = chain[1] in have or chain[2] in have
+    if pouch.get(chain[0], chain[0]).startswith("Weapon_"):
+        return chain[0] if chain[0] not in have else chain[2] if higher else chain[1]
+    return chain[2] if higher else chain[1] if chain[0] in have else chain[0]
 
 
 class ProgressiveChestTests(unittest.TestCase):
@@ -25,24 +49,29 @@ class ProgressiveChestTests(unittest.TestCase):
             self.assertTrue(c[PROGRESSIVE_CHEST])
 
     def test_three_steps(self):
-        # weapon chains: the copy of step 2 gives step 2, the others step 3, all after the weapon
-        for item, give in (("Item_Range_Bow", "Item_Quiver_Large"), ("Item_Quiver_Medium", "Item_Quiver_Medium"),
-                           ("Item_Quiver_Large", "Item_Quiver_Large")):
-            c = progressive_chest(item, self.chains, self.pouch, self.kept)
-            self.assertEqual((c["Drop__DropActor"], c["Drop__CheckActor"], c["Drop__DropActor_Substitute"]),
-                             ("Item_Range_Bow", "Weapon_Range_Bow", give))
-        # bomb bags replace each other: small, then large
-        for item in ("Item_BombBag_Small", "Item_BombBag_Medium", "Item_BombBag_Large"):
-            c = progressive_chest(item, self.chains, self.pouch, self.kept)
-            self.assertEqual((c["Drop__DropActor"], c["Drop__CheckActor"], c["Drop__DropActor_Substitute"]),
-                             ("Item_BombBag_Small", "Item_BombBag_Small", "Item_BombBag_Large"))
+        # exact chests: step 1 and step 2 in the map fields, the whole chain for the chain's own chest
+        for chain in (c for c in self.chains if len(c) == 3):
+            for item in chain:
+                c = progressive_chest(item, self.chains, self.pouch)
+                self.assertEqual((c["Drop__DropActor"], c["Drop__CheckActor"], c["Drop__DropActor_Substitute"]),
+                                 (chain[0], self.pouch.get(chain[0], chain[0]), chain[1]))
+                self.assertEqual(c[PROGRESSIVE_CHEST], [[s, self.pouch.get(s, s)] for s in chain])
+                self.assertEqual(progressive_chest_gyaml(c[PROGRESSIVE_CHEST], "Obj_TBox_A_02"),
+                                 "Obj_OoTRR_TBox3_" + chain[0].removeprefix("Item_"))
+                self.assertTrue(progressive_chest_gyaml(c[PROGRESSIVE_CHEST], "Obj_TBox_A_01_NoBake")
+                                .endswith("_NoBake"))
+        self.assertEqual(progressive_chest_gyaml(True, "Obj_TBox_A_01"), "Obj_TBox_A_06")
 
-    def test_strength(self):
-        for item, give in (("Item_Gauntlet_Goron", "Item_Gauntlet_Gold"), ("Item_Gauntlet_Silver", "Item_Gauntlet_Silver"),
-                           ("Item_Gauntlet_Gold", "Item_Gauntlet_Gold")):
-            c = progressive_chest(item, self.chains, self.pouch, self.kept)
-            self.assertEqual((c["Drop__DropActor"], c["Drop__CheckActor"], c["Drop__DropActor_Substitute"]),
-                             ("Item_Gauntlet_Goron", "Armor_Child_Gauntlet_Goron", give))
+    def test_strength_opening_orders(self):
+        """Any order of the three strength chests: Goron Bracelet, Silver, then Gold Gauntlets."""
+        chain = next(c for c in self.chains if c[0] == "Item_Gauntlet_Goron")
+        for order in itertools.permutations(chain):
+            owned, got = set(), []
+            for item in order:
+                got.append(opened(progressive_chest(item, self.chains, self.pouch), chain, owned, self.kept,
+                                  self.pouch))
+                owned.add(got[-1])
+            self.assertEqual(got, chain)
 
     def _patch(self, kinds):
         """Patch with the three gauntlets, each in a chest or a gift, and the Hookshot / Longshot in chests."""
@@ -71,12 +100,12 @@ class ProgressiveChestTests(unittest.TestCase):
         self.assertIn("Drop__CheckActor", changes[10])  # the Hookshot chain is still progressive
         self.assertIn("Item_Gauntlet_Silver", progressive_scrubs(patch))
 
-    def test_chests_skip_the_middle_step_next_to_gifts(self):
-        changes = chest_changes(self._patch(("chest", "gift", "chest")))
-        for h in (1, 3):
-            self.assertEqual(changes[h]["Drop__DropActor_Substitute"], "Item_Gauntlet_Gold")
-        changes = chest_changes(self._patch(("chest", "chest", "chest")))
-        self.assertEqual(changes[2]["Drop__DropActor_Substitute"], "Item_Gauntlet_Silver")
+    def test_chests_next_to_gifts_stay_exact(self):
+        for kinds in (("chest", "gift", "chest"), ("chest", "chest", "chest")):
+            changes = chest_changes(self._patch(kinds))
+            for h in (1, 3):
+                self.assertEqual(changes[h]["Drop__DropActor_Substitute"], "Item_Gauntlet_Silver")
+                self.assertIsInstance(changes[h][PROGRESSIVE_CHEST], list)
 
     def test_gift_questions(self):
         patch = self._patch(("chest", "gift", "chest"))
@@ -99,54 +128,38 @@ class ProgressiveChestTests(unittest.TestCase):
         self.assertIn("Npc", progressive_gifts(patch, edits))
 
     def test_mixed_sources_never_ahead_of_the_logic(self):
-        """Chests and exact gifts mixed, any order: the real level is never below the logic's count."""
+        """Chests and exact gifts mixed, any order: Goron Bracelet, Silver, then Gold Gauntlets."""
+        chain = next(c for c in self.chains if c[0] == "Item_Gauntlet_Goron")
         for kinds in itertools.product(("chest", "gift"), repeat=3):
-            patch = self._patch(kinds)
-            chain = next(c for c in self.chains if c[0] == "Item_Gauntlet_Goron")
-            chests = chest_changes(patch)
+            chests = chest_changes(self._patch(kinds))
             for order in itertools.permutations(range(3)):
-                owned = set()
-                for n, i in enumerate(order, 1):
+                owned, got = set(), []
+                for i in order:
                     if kinds[i] == "gift":
                         top = max((chain.index(x) for x in owned), default=-1)
-                        owned.add(chain[min(top + 1, 2)])
+                        got.append(chain[min(top + 1, 2)])
                     else:
-                        c = chests[i + 1]
-                        owned.add(c["Drop__DropActor_Substitute"] if chain[0] in owned else c["Drop__DropActor"])
-                    self.assertGreaterEqual(max(chain.index(x) for x in owned) + 1, n, (kinds, order, owned))
-
-    def test_logic_chains_never_ahead_of_the_logic(self):
-        """All copies in chests, any order: the real level is never below the number of copies (what the logic
-        counts). Game model: the bracelet stays in the pouch [hypothesis], the level is the best owned step."""
-        for chain in (c for c in self.chains if c[0] in self.logic):
-            chests = [progressive_chest(item, self.chains, self.pouch, self.kept) for item in chain]
-            for order in itertools.permutations(chests):
-                owned = set()
-                for n, c in enumerate(order, 1):
-                    owned.add(c["Drop__DropActor_Substitute"] if chain[0] in owned else c["Drop__DropActor"])
-                    self.assertGreaterEqual(max(chain.index(x) for x in owned) + 1, n, (chain, owned))
+                        got.append(opened(chests[i + 1], chain, owned, self.kept, self.pouch))
+                    owned.add(got[-1])
+                self.assertEqual(got, chain, (kinds, order))
 
     def test_every_opening_order(self):
-        """Game model (validated in game, Longshot 2026-11-15): the chest gives Substitute if the pouch counts
-        CheckActor; a smaller upgrade never replaces a bigger one; the pouch counts the kept first step and only
-        the biggest of the other steps. Any order: step 1 first, last step reached."""
-        reverse = {v: k for k, v in self.pouch.items()}
+        """Every chain, every copy in a chest, any order: the steps come in order, one per chest (the logic's count
+        is always the real level)."""
         for chain in self.chains:
-            chests = [progressive_chest(item, self.chains, self.pouch, self.kept) for item in chain]
+            chests = [progressive_chest(item, self.chains, self.pouch) for item in chain]
             for order in itertools.permutations(chests):
-                owned = set()
-                got = []
+                owned, got = set(), []
                 for c in order:
-                    counted = {i for i in owned if i == chain[0] and i in self.kept}
-                    rest = [i for i in owned if i not in counted]
-                    if rest:
-                        counted.add(max(rest, key=chain.index))
-                    check = reverse.get(c["Drop__CheckActor"], c["Drop__CheckActor"])
-                    item = c["Drop__DropActor_Substitute"] if check in counted else c["Drop__DropActor"]
-                    got.append(item)
-                    owned.add(item)
-                self.assertEqual(got[0], chain[0], (chain, got))
-                self.assertIn(chain[-1], owned, (chain, got))
+                    got.append(opened(c, chain, owned, self.kept, self.pouch))
+                    owned.add(got[-1])
+                self.assertEqual(got, chain)
+
+    def test_weapon_chest_after_a_bag(self):
+        """A quiver owned without the bow (a ground item gives the last step first): the next chest gives the bow."""
+        chain = next(c for c in self.chains if c[0] == "Item_Range_Bow")
+        chest = progressive_chest("Item_Quiver_Medium", self.chains, self.pouch)
+        self.assertEqual(opened(chest, chain, {"Item_Quiver_Large"}, self.kept, self.pouch), "Item_Range_Bow")
 
     def test_other_items(self):
         self.assertIsNone(progressive_chest("Item_HoverBoot", self.chains))

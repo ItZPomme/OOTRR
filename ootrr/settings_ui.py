@@ -28,12 +28,11 @@ PAGES: list[tuple[str, list[str]]] = [
 MAX_ROWS = 8
 
 # settings that only the native module can apply (the generator refuses them for a PC-built mod): not shown
-NATIVE_ONLY: dict[str, str] = {
-    "shuffle_shops": "shops are applied by the native module in game (token items and the PouchAdd hook)",
-    "shop_prices": "only used with shuffle_shops",
-}
+NATIVE_ONLY: dict[str, str] = {}
 # settings the app does not show: they always keep the generator's default
 HIDDEN: dict[str, str] = {
+    "shuffle_shops": "PC-built shops (shops.pc_item_changes) to validate in game before the app shows them",
+    "shop_prices": "only used with shuffle_shops",
     "shuffle_gifts": "always on (gifts are always in the item pool)",
     "shuffle_hearts": "always all (Pieces of Heart and Heart Containers are always in the item pool)",
     "open_kakariko": "not supported by the patcher (settings.GAME_LOCKED)",

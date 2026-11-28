@@ -181,3 +181,56 @@ def gated_board_hashes(romfs: Path, codec) -> list[int]:
 def bombchu_keeper_hashes(romfs: Path, codec) -> list[int]:
     data = read_byml(codec.decompress(romfs / "Banc" / "Market" / "Market_Child_Static.bcett.byml.zs"))
     return [a["Hash"] for a in data["Actors"] if a["Gyaml"] == BOMBCHU_KEEPER]
+
+
+# ---------------------------------------------------------------- PC-built mod (no in-game menu)
+# The seed is known when the mod is built: each shuffled shop item becomes its own article (a copy of
+# PC_TOKEN_BASE selling the placed item, ModBuilder._write_pickups "ITEM@Shop_..."), the map actor takes that
+# type (the merchant's ForSale / Reference links keep pointing at it) and the merchant's list names it.
+PC_TOKEN_BASE = "Shop_Weapon_Shield_Deku"  # always shown, sold one at a time (as the native menu's tokens)
+PC_TOKEN_PREFIX = "Shop_OoTRR_"
+
+
+def pc_shopkeeper_changes(romfs: Path, codec, slots: dict[str, dict[int, str]]) -> dict[str, dict[str, dict]]:
+    """pack_changes for the merchants of a PC-built mod: every item unlocked (no "Coming Soon" nor sold-out
+    condition, as shopkeeper_changes), and the shuffled slots name their article. slots: {shop: {index: article}}."""
+    changes: dict[str, dict[str, dict]] = {}
+    for keeper, shop in SHOPKEEPERS.items():
+        sarc = Sarc(codec.decompress(romfs / "Pack" / "Actor" / f"{keeper}.pack.zs"))
+        for name, data in sarc.files.items():
+            if not name.startswith(SHOP_PARAM_DIR):
+                continue
+            goods = read_byml(data).get("GoodsList")
+            if not goods:
+                continue  # inherits another file's list
+            if len(goods) != 8:
+                raise ValueError(f"{keeper} {name}: {len(goods)} items")
+            new = []
+            for i, g in enumerate(goods):
+                g = dict(g)
+                if "Release" in g:  # only where it exists (see shopkeeper_changes)
+                    g["Release"] = dict(NO_RELEASE)
+                if i in slots.get(shop, {}):
+                    g["Actor"] = actor_path(slots[shop][i])
+                new.append(g)
+            changes.setdefault(keeper, {})[name] = {"GoodsList": new}
+    return changes
+
+
+def pc_item_changes(romfs: Path, codec, articles: dict[int, str]) -> dict[int, dict]:
+    """Map changes for the shuffled shop items of a PC-built mod: {item hash: article}. The item actor becomes
+    the article; the quantity boards it points at (Reference links, e.g. "x10") are removed with the links."""
+    changes: dict[int, dict] = {}
+    for path in sorted((romfs / "Banc").rglob("*Static.bcett.byml.zs")):
+        for a in read_byml(codec.decompress(path)).get("Actors", []):
+            if a["Hash"] not in articles:
+                continue
+            links = a.get("Links", [])
+            boards = [l["Dst"] for l in links if l.get("Name") == "Reference"]
+            change: dict = {"Gyaml": articles[a["Hash"]]}
+            if boards:
+                change["__links"] = [dict(l) for l in links if l.get("Name") != "Reference"]
+                for b in boards:
+                    changes[b] = {"__delete": True}
+            changes[a["Hash"]] = change
+    return changes

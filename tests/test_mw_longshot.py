@@ -285,10 +285,10 @@ class ProgressiveMixTest(unittest.TestCase):
                 for order in itertools.permutations(range(len(chain))):
                     owned: set[str] = set()
                     for n, i in enumerate(order, 1):
-                        if kinds[i] == "chest":
-                            c = changes[i + 1]
+                        c = changes.get(i + 1) if kinds[i] == "chest" else None
+                        if c and c["__progressive_chest"] is True:  # 2 steps: one condition
                             owned.add(c["Drop__DropActor_Substitute"] if chain[0] in owned else c["Drop__DropActor"])
-                        else:  # gifts and the bridge: the step after the highest one
+                        else:  # gifts, the bridge, 3-step chests: the step after the highest one
                             top = max((chain.index(x) for x in owned), default=-1)
                             owned.add(chain[min(top + 1, len(chain) - 1)])
                         self.assertGreaterEqual(max(chain.index(x) for x in owned) + 1, n, (kinds, order, owned))

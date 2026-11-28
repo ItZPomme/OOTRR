@@ -31,9 +31,10 @@ class SettingsTableTest(unittest.TestCase):
                     for value in settings_ui.choices(name):
                         self.assertTrue(settings_ui.value_label(name, value))
 
-    def test_native_only_refused_for_pc_mod(self):
+    def test_shops_accepted_for_pc_mod(self):
+        """Shuffled shops are built by the PC generator too (shops.pc_item_changes)."""
         from ootrr.__main__ import main
-        self.assertEqual(main(["--set", "shuffle_shops=2", "--check"]), 2)
+        self.assertEqual(main(["--set", "shuffle_shops=2", "--check"]), 0)
 
 
 if __name__ == "__main__":

@@ -160,6 +160,8 @@ class ModBuilder:
             flows.add(self.WINDMILL_FLOW)
         if self.ground_chains:
             flows |= set(self.GROUND_FLOWS)
+        if self.shop_sold:
+            flows.add(self.SHOP_FLOW)
         for flow in sorted(flows):
             mapping = event_changes.get(flow, {})
             path = self.romfs / "Event" / "EventFlow" / f"{flow}.bfevfl.zs"
@@ -236,6 +238,9 @@ class ModBuilder:
             if self.given_flags and flow == self.WINDMILL_FLOW:
                 new, given_report = self._given_flag(new, flow, *self.WINDMILL_GIVEN)
                 report += given_report
+            if self.shop_sold and flow == self.SHOP_FLOW:
+                new, shop_report = self._shop_sold_flags(new)
+                report += [f"{flow}: {r}" for r in shop_report]
             if self.ground_chains and flow in self.GROUND_FLOWS:
                 new, ground_report = self._progressive_ground(new, self.GROUND_FLOWS[flow])
                 report += [f"{flow}: {r}" for r in ground_report]
@@ -785,7 +790,7 @@ class ModBuilder:
     # [[item, pouch name], ...]]]}
     gift_progressive: dict = {}
 
-    def _progressive_gift(self, flow: bytes, entries: list) -> tuple[bytes, list[str]]:
+    def _progressive_gift(self, flow: bytes, entries: list, containers: bool = True) -> tuple[bytes, list[str]]:
         """Before each gift step, questions from the last step down: "does Link own step k?" -> a copy of the gift
         step that gives step k+1 (the last step once owned); none -> step 1. The copies go on where the gift
         step went. Pouch question: PouchSystemActor.EventQueryIsExistInPouch (0 = yes), as at Dampe's exit."""
@@ -808,7 +813,8 @@ class ModBuilder:
             # a weapon first (bow, slingshot): no weapon, whatever bag Link has -> the weapon, then its small
             # container (SMALL_CONTAINERS), added last so that it sits after the 2n+1 nodes below
             base = 2 if first.startswith("Weapon_") and first != steps[0][0] else 0
-            container = SMALL_CONTAINERS.get(steps[0][0]) if base else None
+            # containers=False: a step that only shows the item (a song scene's window), the bag is added elsewhere
+            container = SMALL_CONTAINERS.get(steps[0][0]) if base and containers else None
             if base:
                 nodes = [{"actor": "PouchSystemActor", "query": "EventQueryIsExistInPouch", "template": ask,
                           "set": {"Actor": first}, "cases": {0: 2, 1: 1}},
@@ -1193,6 +1199,9 @@ class ModBuilder:
     # de la Berceuse sert aussi à tester si Link la connaît (EventQueryCheckIsGet).
     SONG_FLOW = "Dm_SY_Ocarina"
     song_gives: dict[str, str] | None = None
+    # song locations holding an item of a progressive chain (patch.progressive_songs): {vanilla song: steps}; the
+    # gift in Dm_SY_Ocarina and the scene's window get the questions of the progressive gifts (_progressive_gift)
+    song_progressive: dict[str, list] = {}
     # each song scene also calls GetPouchContent:GetPouchContentByActorName with its own song, which really adds
     # it (Malon gave Epona's Song on top of the seed's song). The PC mod turns that call into
     # DisplayGetByActorName (same get window, no gift) naming the seed's item. The native menu blocks that
@@ -1223,10 +1232,15 @@ class ModBuilder:
         if not found:
             raise KeyError(f"{src}:{entry} of {song} not found")
         flow = retarget_subflows(flow, [(i, display, {"ActorName": item}) for i in found])
-        return flow, [f"{song}: {len(found)} scene gift(s) -> {display} {item}"]
+        report = [f"{song}: {len(found)} scene gift(s) -> {display} {item}"]
+        steps = self.song_progressive.get(song)
+        if steps:  # the window names the step Link gets (the bag of a weapon is added by Dm_SY_Ocarina)
+            flow, r = self._progressive_gift(flow, [[i, "ActorName", item, steps] for i in found], containers=False)
+            report += r
+        return flow, report
 
     def _song_gives(self, flow: bytes) -> tuple[bytes, list[str]]:
-        from .formats.evfl import find_action_event, insert_flow
+        from .formats.evfl import _flowchart_full, find_action_event, insert_flow
 
         report = []
         found = {}
@@ -1235,9 +1249,16 @@ class ModBuilder:
             if idx is None:
                 raise KeyError(f"{self.SONG_FLOW} : don de {song} introuvable")
             found[song] = idx
+        progressive = []
         for song, idx in found.items():  # copie de l'action avec l'autre objet, l'originale est sautée
+            copy_at = _flowchart_full(flow)["n_events"]  # insert_flow appends the copy
             flow, r = insert_flow(flow, None, [{"copy_event": idx, "set": {"Actor": self.song_gives[song]},
                                                 "next": "after"}], before=idx)
+            report += r
+            if self.song_progressive.get(song):
+                progressive.append([copy_at, "Actor", self.song_gives[song], self.song_progressive[song]])
+        if progressive:
+            flow, r = self._progressive_gift(flow, progressive)
             report += r
         return flow, report
 
@@ -1396,22 +1417,167 @@ class ModBuilder:
                                             "set": {"GameDataName": flag, "Value": 1}, "next": "old"}], before=gives[0])
         return flow, [f"{name}: {len(questions)} questions read {flag} (set before event {gives[0]})"]
 
-    # Ground items of the progressive chains (patch.ground_chains): they give the chain's last step, and right after
-    # the pouch add the pickup script checks each chain: last step owned without the step before -> the last step is
-    # removed and the missing step added. The check is on the pouch, not on the item just taken: if one pickup path
-    # is not covered, the next item taken anywhere puts it right. (flow: step after "add to the pouch")
+    # Ground items of the progressive chains (patch.ground_chains): they give the chain's last step.
+    # 1. Before the get window, the pickup script waits a few frames, then asks "is the item taken
+    #    (UI_MessageTargetActorName) the last step of a chain?", then reads the pouch from the top step down: the
+    #    next step is named in the window and added instead of the item itself (AddOwnToPouch skipped). The pouch is
+    #    read before the add: the pouch queries do not see an item added in the same event (GAME_KNOWLEDGE,
+    #    "Common pouch add GetPouchContent"), which made the old check below act one pickup late [game].
+    #    EventTriggerSetOwnNameToMessage is a command of the item's own event AI (AI/PouchContentUtuwa.event.root.ainb:
+    #    OneShotSetNonStructGameDataString64 UI_MessageTargetActorName = QueryGenericGetActorName.ActorName): it is
+    #    written at the AI's next update, so a question right after it still read the previous name [game]. Hence
+    #    the wait (WAIT_FRAMES copies of the flow's own 1-frame EventWait).
+    # 2. After the pouch add, the old check: last step owned without the step before -> the last step is removed and
+    #    the missing step added (a fallback, it acts at the next pickup).
+    # (flow: (get window after the name is set, "add to the pouch", the step after it))
     ground_chains: list = []
-    GROUND_FLOWS = {"Dm_SY_Get": (7, 183)}
+    GROUND_FLOWS = {"Dm_SY_Get": (11, 7, 183), "Dm_SY_Get_WithoutPlayer": (4, 0, 10)}
     REMOVE_TEMPLATE = ("Goto_HyruleCastle", "Item_WeirdEgg")  # AddOrRemovePouchContent, Num -1
+    STRING_TEMPLATE = "Enemy_Scrub_Business_Common"  # EventQueryIsGameDataString64, EventTriggerSetGameDataString64
+    STRING_QUERY = 162
+    PICKUP_NAME = "UI_MessageTargetActorName"
+    SET_FOR_WINDOW = "EventTriggerSetForGetWindow"
+    WINDOW_TEMPLATE = ("SubEvent_AllBossBattle", 83)
+    WAIT_FRAMES = 3
 
-    def _progressive_ground(self, flow: bytes, steps: tuple[int, int]) -> tuple[bytes, list[str]]:
+    # Gold Skulltula drops of the progressive chains (patch.progressive_drops): drop tables added to the Skulltula's
+    # pack (a marker per chain and a table per step) and a brain AI that writes Drop__DropTableOverWrite = the table
+    # of the step Link gets next (ainb_graph.progressive_drop_ai), so the item on the ground, in Link's hands and in
+    # the window is that step. The pickup script still corrects a last step (see GROUND_FLOWS). To validate in game.
+    drop_chains: list = []
+    DROP_ACTOR = "Enemy_Skulltula_Gold"
+    DROP_AI = ("AI/Enemy_Skulltula_Gold.brain.root.ainb", 11)  # file, Enter group of the root
+    DROP_PARAM = "Component/DropParam/Enemy_Skulltula_Gold.game__component__DropParam.bgyml"
+    DROP_TEMPLATE = ("Drop/DropSubTable/DropTable_Token_Gold.game__drop__DropSubTable.bgyml",
+                     "Drop/DropTable/DropTable_Token_Gold.game__drop__DropTable.bgyml")
+
+    def _write_progressive_drops(self, out_romfs: Path) -> list[str]:
+        from . import ainb_graph
+        from .formats.byml import byml_version, read_byml, write_byml
+        from .formats.sarc import Sarc
+
+        templates = ainb_graph.Templates(self.romfs, self.codec)
+        path = self.romfs / "Pack" / "Actor" / f"{self.DROP_ACTOR}.pack.zs"
+        rel = path.relative_to(self.romfs).as_posix()
+        dest = out_romfs / rel
+        raw = self.codec.decompress(dest if dest.exists() else path)
+        sarc = Sarc(raw)
+        sub_src, table_src = (sarc.files[f] for f in self.DROP_TEMPLATE)
+        files: dict[str, bytes] = {}
+        param = read_byml(sarc.files[self.DROP_PARAM])
+
+        def table(name: str, pickup: str) -> None:
+            sub = read_byml(sub_src)
+            sub["Items"][0]["DropActorName"] = f"Work/Actor/{pickup}.engine__actor__ActorParam.gyml"
+            sub_path = f"Drop/DropSubTable/{name}.game__drop__DropSubTable.bgyml"
+            files[sub_path] = write_byml(sub, byml_version(sub_src))
+            table_path = f"Drop/DropTable/{name}.game__drop__DropTable.bgyml"
+            files[table_path] = write_byml({"DropTableName": name, "SubTableList": [
+                "Work/" + sub_path.removesuffix(".bgyml") + ".gyml"]}, byml_version(table_src))
+            param["DropTableResourceList"].append("Work/" + table_path.removesuffix(".bgyml") + ".gyml")
+
+        for drop in self.drop_chains:
+            table(drop["marker"], drop["steps"][-1][0])
+            for pickup, _, name in drop["steps"]:
+                table(name, pickup)
+        files[self.DROP_PARAM] = write_byml(param, byml_version(sarc.files[self.DROP_PARAM]))
+        inner, enter = self.DROP_AI
+        files[inner] = ainb_graph.progressive_drop_ai(sarc.files[inner], templates, self.drop_chains, enter)
+        for name, data in files.items():
+            sarc.files[name] = data
+            sarc.align.setdefault(name, 8)
+            known = self.restbl.get(name) if self.restbl.has(name) else 0
+            self.restbl.set(name, max(known, len(data) + ainb_graph.INNER_MARGIN))
+        new = sarc.to_bytes()
+        self.restbl.resize_like(rel[:-3], len(raw), len(new) + ainb_graph.INNER_MARGIN)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(self.codec.compress(path.name, new))
+        names = ", ".join("/".join(s[0] for s in d["steps"]) for d in self.drop_chains)
+        return [f"{self.DROP_ACTOR}: progressive drops by table ({names})"]
+
+    def _ground_pre_add(self, flow: bytes, window: int, after: int, templates: dict) -> bytes:
+        """Step 1 of the ground chains (see GROUND_FLOWS)."""
+        from .formats.evfl import ensure_actor_member, insert_flow
+
+        pq = ("PouchSystemActor", "EventQueryIsExistInPouch")
+        sq, sa = ("GameDataActor", "EventQueryIsGameDataString64"), ("GameDataActor", "EventTriggerSetGameDataString64")
+        for actor, kind, member in ((pq[0], "query", pq[1]), (sq[0], "query", sq[1]), (sa[0], "action", sa[1]),
+                                    (self.POUCH_ACTION[0], "action", self.POUCH_ACTION[1]),
+                                    (self.POUCH_ACTION[0], "action", self.SET_FOR_WINDOW)):
+            flow = ensure_actor_member(flow, actor, kind, member)
+        blocks = []  # per chain: questions (step, yes, no), targets ("q", k) / ("fix", s) / "old"
+        for chain in self.ground_chains:
+            n, weapon = len(chain), chain[0][1].startswith("Weapon_")
+            questions: list = []
+            if weapon:  # the weapon first (a quiver owned without the bow: the bow), then the bags from the top
+                questions.append((chain[0], ("q", 1), ("fix", 0)))
+            lowest = 1 if weapon else 0
+            questions.append((chain[-1], "old", ("q", len(questions) + 1) if n - 2 >= lowest else ("fix", lowest)))
+            for i in range(n - 2, lowest - 1, -1):
+                yes = "old" if i + 1 == n - 1 else ("fix", i + 1)
+                no = ("q", len(questions) + 1) if i > lowest else ("fix", lowest)
+                questions.append((chain[i], yes, no))
+            blocks.append((chain, questions))
+        nodes: list[dict] = [{"actor": "EventSystemActor", "action": "EventWait", "template": templates["wait"],
+                              "next": k + 1} for k in range(self.WAIT_FRAMES)]
+        for number, (chain, questions) in enumerate(blocks):
+            start = len(nodes)
+            fixes = sorted({t[1] for _, yes, no in questions for t in (yes, no)
+                            if isinstance(t, tuple) and t[0] == "fix"})
+            container = SMALL_CONTAINERS.get(chain[0][0])
+            # a weapon (bow, slingshot) dropped by a Skulltula: a pickup of its small bag with the weapon's look
+            # (patch.WEAPON_DROPS; a bow pickup froze Link in the get animation [game]): the fix gives both
+            weapon = chain[0][1].startswith("Weapon_")
+            head = 2 if weapon else 1
+            fix_at, at = {}, start + head + len(questions)
+            for s in fixes:
+                fix_at[s] = at
+                at += 4 + (1 if s == 0 and container else 0)
+            nxt = "old" if number == len(blocks) - 1 else at
+
+            def target(t, start=start, fix_at=fix_at, head=head):
+                if t == "old":
+                    return "old"
+                return start + head + t[1] if t[0] == "q" else fix_at[t[1]]
+
+            if weapon:  # its drop: the small bag with the weapon's look (patch.WEAPON_DROPS)
+                nodes.append({"actor": sq[0], "query": sq[1], "template": templates["string"],
+                              "set": {"GameDataName": self.PICKUP_NAME, "Value": container},
+                              "cases": {0: fix_at[0], 1: start + 1}})
+            nodes.append({"actor": sq[0], "query": sq[1], "template": templates["string"],
+                          "set": {"GameDataName": self.PICKUP_NAME, "Value": chain[-1][0]},
+                          "cases": {0: start + head, 1: nxt}})
+            for step, yes, no in questions:
+                nodes.append({"actor": pq[0], "query": pq[1], "template": templates["has"], "set": {"Actor": step[1]},
+                              "cases": {0: target(yes), 1: target(no)}})
+            for s in fixes:
+                at = fix_at[s]
+                extra = s == 0 and container
+                # the steps of GetPouchContent (name, window set-up, window, add), then past the item's own add.
+                # Calling GetPouchContent:GetPouchContentByActorName from here crashed the game (evfl
+                # "pActor != NULL"); a bare add + window gave the Hookshot but froze Link with the bow [game]
+                nodes += [{"actor": sa[0], "action": sa[1], "template": templates["set_string"],
+                           "set": {"GameDataName": self.PICKUP_NAME, "Value": chain[s][0]}, "next": at + 1},
+                          {"actor": self.POUCH_ACTION[0], "action": self.SET_FOR_WINDOW, "template": templates["window"],
+                           "set": {"Actor": chain[s][0]}, "next": at + 2},
+                          {"copy_event": window, "next": at + 3},
+                          {"actor": self.POUCH_ACTION[0], "action": self.POUCH_ACTION[1], "template": templates["add"],
+                           "set": {"Actor": chain[s][0]}, "next": at + 4 if extra else {"event": after}}]
+                if extra:  # see SMALL_CONTAINERS
+                    nodes.append({"actor": self.POUCH_ACTION[0], "action": self.POUCH_ACTION[1],
+                                  "template": templates["add"], "set": {"Actor": container},
+                                  "next": {"event": after}})
+        new, _ = insert_flow(flow, None, nodes, before=window)
+        return new
+
+    def _progressive_ground(self, flow: bytes, steps: tuple[int, int, int]) -> tuple[bytes, list[str]]:
         from .formats.evfl import (ensure_actor_member, event_params, find_action, find_action_event, find_query,
                                    insert_flow)
         from .tools.events import event_line
 
-        add_own, before = steps
+        window, add_own, before = steps
         if "EventTriggerAddOwnToPouch" not in event_line(flow, add_own)[0] or \
-                event_line(flow, add_own)[1] != [before]:
+                event_line(flow, add_own)[1] != [before] or "OpenGetWindow" not in event_line(flow, window)[0]:
             raise KeyError("pickup script: unexpected steps")
         folder = self.romfs / "Event" / "EventFlow"
         load = lambda n: self.codec.decompress(folder / f"{n}.bfevfl.zs")
@@ -1426,6 +1592,21 @@ class ModBuilder:
         templates = {"has": (dampe, find_query(dampe, *pq)), "flag": (door, find_query(door, *gq)),
                      "set": (timeline, find_action(timeline, *ga)), "add": (pouch, find_action(pouch, *self.POUCH_ACTION)),
                      "remove": (egg, event_params(egg, remove_at))}
+        strings = load(self.STRING_TEMPLATE)
+        # a query whose GameDataName is written in the step (the first one of the file reads an argument)
+        line = event_line(strings, self.STRING_QUERY)[0]
+        if "EventQueryIsGameDataString64" not in line or "'Scrub_Business_TempItemName_00'" not in line:
+            raise KeyError(f"{self.STRING_TEMPLATE}: unexpected step {self.STRING_QUERY}")
+        templates["string"] = (strings, event_params(strings, self.STRING_QUERY))
+        templates["set_string"] = (strings, find_action(strings, "GameDataActor", "EventTriggerSetGameDataString64"))
+        get = load("Dm_SY_Get")  # EventSystemActor.EventWait, Frames 1
+        templates["wait"] = (get, find_action(get, "EventSystemActor", "EventWait"))
+        boss = load(self.WINDOW_TEMPLATE[0])  # SetForGetWindow with a written Actor (GetPouchContent's reads an argument)
+        line = event_line(boss, self.WINDOW_TEMPLATE[1])[0]
+        if self.SET_FOR_WINDOW not in line or "'Item_Arrow_Light'" not in line:
+            raise KeyError(f"{self.WINDOW_TEMPLATE[0]}: unexpected step {self.WINDOW_TEMPLATE[1]}")
+        templates["window"] = (boss, event_params(boss, self.WINDOW_TEMPLATE[1]))
+        flow = self._ground_pre_add(flow, window, before, templates)
         nodes: list[dict] = []
 
         def owned(step: list[str], yes, no) -> dict:
@@ -1462,6 +1643,117 @@ class ModBuilder:
                               "template": templates["add"], "set": {"Actor": container}, "next": after})
         new, _ = insert_flow(flow, None, nodes, before=before)
         return new, ["progressive ground items: " + ", ".join("/".join(s[0] for s in c) for c in self.ground_chains)]
+
+    # Per-level shop articles of a PC-built mod (shop_levels): the article is the step Link gets, the shop adds it.
+    # In DisplayShop, right after every add (EventTriggerGetItemAtShop 16 / 156 / 461, EventTriggerShopItemPutInPouch
+    # 144 / 250; bottles aside): a weapon bought gets its small bag, and the place bought gets its saved flag "sold"
+    # (the shop by its merchant's <area>_Shop_Talking flag, true during the purchase; the place by the item bought,
+    # Shop_SelectItemName, a step of its chain; two places of one chain in a shop: the first one not sold yet).
+    # EventQueryCheckShopSelectItemName answers the item's kind (2 seeds, 3 arrows, 4 bombs, 5 bottle), not its index
+    # in the list: a check on it never matched, the place stayed for sale [game].
+    # Before (first try, [game]): the article sold the last step and the script gave the right one instead of the
+    # shop's add: the article could then be bought forever (that add also marks it sold); taking the last step
+    # back after the add kept its capacity (ExpansionAvility: 50 arrows, 1000 rupees) and lost the smaller bag.
+    shop_sold: list = []  # [{"talking", "steps", "flag"}]
+    SHOP_FLOW = "DisplayShop"
+    # {step after the add: the add steps leading to it}: 430 joins 461 and 16 (through Dm_SY_Get:CheckHeart_Shop, 462)
+    SHOP_AFTER_ADD = {430: (461, 462), 277: (156,), 248: (144,), 254: (250,)}
+
+    def _shop_sold_flags(self, flow: bytes) -> tuple[bytes, list[str]]:
+        from .formats.evfl import (_flowchart_full, ensure_actor_member, event_params, find_action, find_query,
+                                   insert_flow)
+        from .tools.events import event_line
+
+        n_events = _flowchart_full(flow)["n_events"]
+        for after, adds in self.SHOP_AFTER_ADD.items():
+            preds = sorted(i for i in range(n_events) if after in event_line(flow, i)[1])
+            if preds != sorted(adds):
+                raise KeyError(f"{self.SHOP_FLOW}: unexpected purchase steps before {after} ({preds})")
+        folder = self.romfs / "Event" / "EventFlow"
+        load = lambda n: self.codec.decompress(folder / f"{n}.bfevfl.zs")
+        door, timeline, pouch, strings = (load(n) for n in (
+            "DoorOfTime", self.TIMELINE_TEMPLATE, self.POUCH_TEMPLATE, self.STRING_TEMPLATE))
+        gq, ga = ("GameDataActor", "EventQueryIsGameDataBool"), ("GameDataActor", "EventTriggerSetGameDataBool")
+        sq = ("GameDataActor", "EventQueryIsGameDataString64")
+        for actor, kind, member in ((gq[0], "query", gq[1]), (ga[0], "action", ga[1]), (sq[0], "query", sq[1]),
+                                    (self.POUCH_ACTION[0], "action", self.POUCH_ACTION[1])):
+            flow = ensure_actor_member(flow, actor, kind, member)
+        if "'Scrub_Business_TempItemName_00'" not in event_line(strings, self.STRING_QUERY)[0]:
+            raise KeyError(f"{self.STRING_TEMPLATE}: unexpected step {self.STRING_QUERY}")
+        t = {"flag": (door, find_query(door, *gq)), "set": (timeline, find_action(timeline, *ga)),
+             "add": (pouch, find_action(pouch, *self.POUCH_ACTION)),
+             "string": (strings, event_params(strings, self.STRING_QUERY))}
+
+        def nodes_for() -> list[dict]:
+            nodes: list[dict] = []
+            # a weapon bought: its small bag (the shop only adds the weapon)
+            for weapon, bag in SMALL_CONTAINERS.items():
+                at = len(nodes)
+                nodes += [{"actor": sq[0], "query": sq[1], "template": t["string"],
+                           "set": {"GameDataName": "Shop_SelectItemName", "Value": weapon},
+                           "cases": {0: at + 1, 1: at + 2}},
+                          {"actor": self.POUCH_ACTION[0], "action": self.POUCH_ACTION[1], "template": t["add"],
+                           "set": {"Actor": bag}, "next": at + 2}]
+            for number, place in enumerate(self.shop_sold):
+                # this shop? the item bought one of the chain's steps? the place not sold yet? -> sold, done
+                at, m = len(nodes), len(place["steps"])
+                nxt = "old" if number == len(self.shop_sold) - 1 else at + m + 3
+                nodes.append({"actor": gq[0], "query": gq[1], "template": t["flag"],
+                              "set": {"GameDataName": place["talking"]}, "cases": {0: at + 1, 1: nxt}})
+                for j, step in enumerate(place["steps"]):
+                    nodes.append({"actor": sq[0], "query": sq[1], "template": t["string"],
+                                  "set": {"GameDataName": "Shop_SelectItemName", "Value": step},
+                                  "cases": {0: at + m + 1, 1: at + j + 2 if j + 1 < m else nxt}})
+                nodes += [{"actor": gq[0], "query": gq[1], "template": t["flag"],
+                           "set": {"GameDataName": place["flag"]}, "cases": {0: nxt, 1: at + m + 2}},
+                          {"actor": ga[0], "action": ga[1], "template": t["set"],
+                           "set": {"GameDataName": place["flag"], "Value": 1}, "next": "old"}]
+            return nodes
+
+        for before in self.SHOP_AFTER_ADD:
+            flow, _ = insert_flow(flow, None, nodes_for(), before=before)
+        return flow, [f"shop places marked sold after a purchase: {len(self.shop_sold)}"]
+
+    # merchant copies of the per-level shops (shop_levels): [{"name", "keeper", "file", "list"}]
+    merchant_variants: list = []
+    extra_saved_bools: list = []
+    extra_bool_exps: dict = {}
+
+    def _write_merchant_variants(self, out_romfs: Path) -> dict[str, dict[str, dict]]:
+        """A copy of the merchant's pack (as built, its own list edited) with an ActorParam whose $parent is the
+        merchant's and whose ShopRef is its own list, like Npc_Kokiri_001_Shop_Child_ShortStock; RSDB rows copied
+        from the merchant (ActorName stays the merchant's: same talk scripts)."""
+        from . import ainb_graph
+        from .formats.sarc import Sarc
+
+        rsdb: dict[str, dict[str, dict]] = {"ActorInfo": {}, "GameActorInfo": {}}
+        for v in self.merchant_variants:
+            keeper, name = v["keeper"], v["name"]
+            src = self.romfs / "Pack" / "Actor" / f"{keeper}.pack.zs"
+            built = out_romfs / "Pack" / "Actor" / f"{keeper}.pack.zs"
+            raw = self.codec.decompress(built if built.exists() else src)
+            margin = self.restbl.get(f"Pack/Actor/{keeper}.pack") - len(self.codec.decompress(src))
+            sarc = Sarc(raw)
+            version = byml_version(sarc.files[v["file"]])
+            shop_file = f"Component/ShopParam/{name}.game__component__ShopParam.bgyml"
+            files = {f"Actor/{name}.engine__actor__ActorParam.bgyml": write_byml(
+                         {"$parent": f"Work/Actor/{keeper}.engine__actor__ActorParam.gyml",
+                          "Components": {"ShopRef": "?" + shop_file}}, version),
+                     shop_file: write_byml(v["list"], version)}
+            for inner, data in files.items():
+                sarc.files[inner] = data
+                sarc.align.setdefault(inner, 8)
+                known = self.restbl.get(inner) if self.restbl.has(inner) else 0
+                self.restbl.set(inner, max(known, len(data) + ainb_graph.INNER_MARGIN))
+            data = sarc.to_bytes()
+            rel = f"Pack/Actor/{name}.pack"
+            self.restbl.set(rel, len(data) + max(margin, 0x1000))
+            dest = out_romfs / (rel + ".zs")
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(self.codec.compress(dest.name, data))
+            rsdb["ActorInfo"][name] = {"__new": True, "__copy_from": keeper}
+            rsdb["GameActorInfo"][name] = {"__new": True, "__copy_from": keeper}
+        return rsdb
 
     # course de Dampé : la sortie de la salle d'arrivée demande le Grappin, qui est dans le coffre de la course
     # (mélangé : on peut l'ouvrir sans recevoir le Grappin). Après ce coffre (état OpenedHookShot), parler à
@@ -1702,28 +1994,34 @@ class ModBuilder:
     PICKUP_BASE = "Obj_Heart_Container"
     SHOP_ONCE = "?Component/ActorGameDataSetting/NoRespawn.game__component__ActorGameDataSetting.bgyml"
     pickup_models = True  # l'objet ramassable prend le modèle 3D de l'objet donné
+    SONG_MODEL = "Item_Ocarina_Fairy"  # look of a song on the ground or in a shop
+    pickup_prices: dict[str, int] = {}  # shop articles of a PC-built mod: {actor: price} (PouchActorInfo.BuyingPrice)
     pickup_pouch = True  # ... et ses paramètres d'inventaire (traitement spécial de l'ocarina, etc.)
     # jetons « SELF » : fichiers ajoutés à chaque archive de jeton (modèles des objets possibles, sous
     # leur chemin d'origine) ; le module natif redirige le modèle du jeton vers celui de l'objet placé
     token_model_files: dict[str, bytes] | None = None
 
     def _use_item_model(self, sarc, param_path: str, name: str, item: str, pouch_params: bool = True,
-                        rupee: bool = False) -> bool:
+                        rupee: bool = False, model_item: str | None = None) -> bool:
         """Remplace le modèle et l'animation du réceptacle par ceux de l'objet donné.
 
         Les fichiers de l'objet sont copiés sous le nom du nouvel acteur (un même
         chemin doit avoir le même contenu dans toutes les archives du jeu).
-        Rien n'est changé si l'objet n'a pas son propre modèle (chants : rubis)."""
+        Rien n'est changé si l'objet n'a pas son propre modèle (chants : rubis).
+        model_item: the model and animation of another item (the pouch parameters stay those of `item`)."""
         from .formats.sarc import read_sarc
 
-        item_pack = self.romfs / "Pack" / "Actor" / f"{item}.pack.zs"
-        if not item_pack.exists():
-            return False
-        files = read_sarc(self.codec.decompress(item_pack))
+        packs = {}
+        for actor in {item, model_item or item}:
+            item_pack = self.romfs / "Pack" / "Actor" / f"{actor}.pack.zs"
+            if not item_pack.exists():
+                return False
+            packs[actor] = read_sarc(self.codec.decompress(item_pack))
 
-        def component(key: str) -> str | None:
+        def component(key: str, actor: str) -> str | None:
             # suit la chaîne $parent dans l'archive de l'objet
-            path = f"Actor/{item}.engine__actor__ActorParam.bgyml"
+            files = packs[actor]
+            path = f"Actor/{actor}.engine__actor__ActorParam.bgyml"
             while path in files:
                 param = read_byml(files[path])
                 ref = param.get("Components", {}).get(key)
@@ -1734,7 +2032,8 @@ class ModBuilder:
             return None
 
         param = read_byml(sarc.files[param_path])
-        pouch = component("PouchContentRef")
+        files = packs[item]
+        pouch = component("PouchContentRef", item)
         if self.pickup_pouch and pouch_params and pouch and pouch in files:
             # paramètres d'inventaire de l'objet (et non ceux du réceptacle) : son traitement
             # spécial (SpecialDeal, ex. l'ocarina) et sa catégorie. Fichiers copiés sous leur
@@ -1747,7 +2046,9 @@ class ModBuilder:
                 p = "Component/PouchContentParam/" + parent.split("/")[-1].replace(".gyml", ".bgyml") if parent else ""
             param["Components"]["PouchContentRef"] = "?" + pouch
             sarc.files[param_path] = write_byml(param, byml_version(sarc.files[param_path]))
-        model, anim = component("ModelInfoRef"), component("AnimationRef")
+        model_item = model_item or item
+        files = packs[model_item]
+        model, anim = component("ModelInfoRef", model_item), component("AnimationRef", model_item)
         if not model or model not in files:
             return False
         if read_byml(files[model]).get("ModelProjectName") == "Obj_Rupee" and not rupee:
@@ -1916,6 +2217,61 @@ class ModBuilder:
         self.mw_models = models
         return rsdb
 
+    TBOX_AI = "AI/Obj_TBox_A_06.root.ainb"
+    TBOX_HOLDER = "Component/ActorHolderParam/Obj_TBox_A_06.game__component__ActorHolderParam.bgyml"
+
+    def _write_three_step_chests(self, chests: dict[str, list], out_romfs: Path) -> dict[str, dict[str, dict]]:
+        """Conditional chests of the 3-step chains (patch.progressive_chest_gyaml): a copy of the Obj_TBox_A_06 pack
+        (or its _NoBake one) per chain, with its own AI (ainb_graph.three_step_chest), AIInfo and holder list
+        (+ SubContent2). The new inner files have new names, so the vanilla chests keep theirs. Writes the archives,
+        returns the RSDB rows (copies of the chest's)."""
+        from . import ainb_graph
+        from .formats.sarc import Sarc
+
+        rsdb: dict[str, dict[str, dict]] = {"ActorInfo": {}, "GameActorInfo": {}}
+        for name, steps in sorted(chests.items()):
+            nobake = name.endswith("_NoBake")
+            stem = name.removesuffix("_NoBake")
+            base = "Obj_TBox_A_06_NoBake" if nobake else "Obj_TBox_A_06"
+            raw = self.codec.decompress(self.romfs / "Pack" / "Actor" / f"{base}.pack.zs")
+            margin = self.restbl.get(f"Pack/Actor/{base}.pack") - len(raw)
+            sarc = Sarc(raw)
+            version = byml_version(sarc.files[self.TBOX_HOLDER])
+
+            def put(inner: str, data: bytes) -> None:
+                try:
+                    known = self.restbl.get(inner)
+                except KeyError:
+                    known = 0
+                self.restbl.set(inner, max(known, len(data) + ainb_graph.INNER_MARGIN))
+                sarc.align.setdefault(inner, 8)
+                sarc.files[inner] = data
+
+            ai = f"AI/{stem}.root.ainb"
+            info = f"AI/AIInfo/{stem}.engine__actor__AIInfo.bgyml"
+            holder = f"Component/ActorHolderParam/{stem}.game__component__ActorHolderParam.bgyml"
+            put(ai, ainb_graph.three_step_chest(sarc.files[self.TBOX_AI], f"{stem}.root", steps))
+            put(info, write_byml({"RootAIRef": f"Work/AI/Root/{stem}.root.ain"}, version))
+            holders = read_byml(sarc.files[self.TBOX_HOLDER])
+            holders["ActorHoldSettings"][ainb_graph.TBOX_THIRD_HOLDER] = dict(holders["ActorHoldSettings"]["SubContent"])
+            put(holder, write_byml(holders, version))
+            put(f"Actor/{stem}.engine__actor__ActorParam.bgyml", write_byml(
+                {"$parent": "Work/Actor/Obj_TBox_A_06.engine__actor__ActorParam.gyml",
+                 "Components": {"AIInfoRef": "?" + info, "ActorHolderRef": "?" + holder}}, version))
+            if nobake:  # the _NoBake model on top of the chain's chest
+                param = read_byml(sarc.files[f"Actor/{base}.engine__actor__ActorParam.bgyml"])
+                param["$parent"] = f"Work/Actor/{stem}.engine__actor__ActorParam.gyml"
+                put(f"Actor/{name}.engine__actor__ActorParam.bgyml", write_byml(param, version))
+            data = sarc.to_bytes()
+            rel = f"Pack/Actor/{name}.pack"
+            self.restbl.set(rel, len(data) + margin)
+            dest = out_romfs / (rel + ".zs")
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(self.codec.compress(dest.name, data))
+            rsdb["ActorInfo"][name] = {"__new": True, "__copy_from": base}
+            rsdb["GameActorInfo"][name] = {"__new": True, "__copy_from": base}
+        return rsdb
+
     def _write_pickups(self, pickups: dict[str, str], out_romfs: Path) -> dict[str, dict[str, dict]]:
         """Crée des objets ramassables sur mesure : copie du réceptacle de cœur qui donne un autre objet.
 
@@ -1931,6 +2287,7 @@ class ModBuilder:
         rsdb: dict[str, dict[str, dict]] = {"ActorInfo": {}, "GameActorInfo": {}, "PouchActorInfo": {}}
         for name, spec in sorted(pickups.items()):
             item, _, base = spec.partition("@")
+            item, _, model_item = item.partition("%")  # ITEM%MODEL: another item's look (patch.WEAPON_DROPS)
             base = base or self.PICKUP_BASE
             pouch_from = item
             if item == "SELF":
@@ -1950,7 +2307,12 @@ class ModBuilder:
                     sarc.files[path] = data
                     sarc.align[path] = 8
             elif self.pickup_models:
-                self._use_item_model(sarc, new_param, name, item, pouch_params=not base.startswith("Shop_"))
+                # a song has no model of its own (its pack shows a rupee): the Fairy Ocarina's; a rupee sold in a
+                # shop is a real rupee: its own model (not the base article's)
+                if not model_item and item.startswith("Item_Melody_"):
+                    model_item = self.SONG_MODEL
+                self._use_item_model(sarc, new_param, name, item, pouch_params=not base.startswith("Shop_"),
+                                     rupee=item.startswith("TBox_Rupee_"), model_item=model_item or None)
             if base.startswith("Shop_"):
                 # article de boutique : vendu une seule fois (le bouclier Mojo d'origine réapparaît toujours)
                 param = read_byml(sarc.files[new_param])
@@ -1965,6 +2327,8 @@ class ModBuilder:
             rsdb["ActorInfo"][name] = {"__new": True, "__copy_from": base, "ActorName": item}
             rsdb["GameActorInfo"][name] = {"__new": True, "__copy_from": base}
             rsdb["PouchActorInfo"][name] = {"__new": True, "__copy_from": pouch_from}
+            if name in self.pickup_prices:  # shop article of a PC-built mod: the shop reads this row's price
+                rsdb["PouchActorInfo"][name]["BuyingPrice"] = self.pickup_prices[name]
         return rsdb
 
     def build(self, changes: dict[int, dict], out_romfs: Path | str,
@@ -2010,6 +2374,7 @@ class ModBuilder:
             }
         report = []
         applied: set[int] = set()
+        three_step_chests: dict[str, list] = {}  # {chest actor: [[step, pouch name]] x 3}
         for path in self.find_files_with(set(changes)):
             raw = self.codec.decompress(path)
             root = read_byml(raw)
@@ -2046,6 +2411,10 @@ class ModBuilder:
                 for key, value in change.items():
                     if key == "__clone":
                         continue
+                    if key == "__links":  # the actor's links replaced (a shop article without its boards)
+                        actor["Links"] = [dict(l) for l in value]
+                        report.append(f"{path.parent.name}/{path.name}: {actor['Hash']} {len(value)} links")
+                        continue
                     if key == "__add_links":  # liens ajoutés (ex. marchand -> copie d'un article)
                         actor.setdefault("Links", []).extend(dict(l) for l in value)
                         report.append(f"{path.parent.name}/{path.name}: {actor['Hash']} {len(value)} liens ajoutés")
@@ -2059,8 +2428,11 @@ class ModBuilder:
                         report.append(f"{path.parent.name}/{path.name}: {actor['Hash']} {key}: {value}")
                         continue
                     if key == "__progressive_chest":  # progressive item: conditional chest (patch.progressive_chest)
+                        from .patch import progressive_chest_gyaml
                         old = actor.get("Gyaml", "")
-                        actor["Gyaml"] = "Obj_TBox_A_06_NoBake" if old.endswith("NoBake") else "Obj_TBox_A_06"
+                        actor["Gyaml"] = progressive_chest_gyaml(value, old)
+                        if value is not True:  # 3 steps: the chain's own chest, written below
+                            three_step_chests[actor["Gyaml"]] = value
                         if old != actor["Gyaml"]:
                             report.append(f"{path.parent.name}/{path.name}: {actor['Hash']} Gyaml: {old} -> "
                                           f"{actor['Gyaml']} (progressive item)")
@@ -2128,6 +2500,9 @@ class ModBuilder:
             from .world import DAMPE_FLAG, GIVEN_MODULES, WINDMILL_FLAG
             saved_bools = [DAMPE_FLAG, WINDMILL_FLAG]
             logic_patches = {**(logic_patches or {}), **GIVEN_MODULES}
+        saved_bools = saved_bools + list(self.extra_saved_bools)
+        if self.extra_bool_exps:
+            bool_exps = {**(bool_exps or {}), **self.extra_bool_exps}
         if start_flags or bool_exps or saved_ints or saved_bools:
             report += self._write_gamedata(start_flags or {}, out_romfs, bool_exps, saved_ints, saved_bools)
         if True:  # ERA_FLOW (épée Kokiri au changement d'époque) est toujours modifié
@@ -2163,6 +2538,8 @@ class ModBuilder:
             report += self._write_packs(pack_changes, out_romfs)
         if ainb_edits:
             report += self._write_ainb_edits(ainb_edits, out_romfs, pack_changes)
+        if self.drop_chains:
+            report += self._write_progressive_drops(out_romfs)
         rsdb_all: dict[str, dict[str, dict]] = {t: dict(rows) for t, rows in (rsdb_changes or {}).items()}
         if navi:
             navi_report, rows_by_table = self._write_navi_return(navi, out_romfs)
@@ -2178,6 +2555,14 @@ class ModBuilder:
             for table, rows in self._write_pickups(pickups, out_romfs).items():
                 rsdb_all.setdefault(table, {}).update(rows)
             report.append(f"{len(pickups)} objets ramassables créés : {pickups}")
+        if self.merchant_variants:
+            for table, rows in self._write_merchant_variants(out_romfs).items():
+                rsdb_all.setdefault(table, {}).update(rows)
+            report.append(f"shop merchant copies: {len(self.merchant_variants)}")
+        if three_step_chests:
+            for table, rows in self._write_three_step_chests(three_step_chests, out_romfs).items():
+                rsdb_all.setdefault(table, {}).update(rows)
+            report.append(f"3-step progressive chests: {', '.join(sorted(three_step_chests))}")
         if mw_actors:
             for table, rows in self._write_mw_actors(mw_actors, out_romfs).items():
                 rsdb_all.setdefault(table, {}).update(rows)

@@ -218,8 +218,10 @@ and play) is validated in game on one PC.
 ## Shops (shopsanity)
 - Native menu: 4 items per shop (8 shops), setting 0 to 4, prices Vanilla / Affordable / Random; validated in game
   in the Kokiri shop.
-- **To do**: check the other shops, the single sale after saving, the item model that goes through the shelf, the
-  Python version (mod without menu), and wallets in the logic for prices above 99.
+- PC-built mod (no menu): articles built per seed (`shops.pc_item_changes`, 2026-11-28), **validated in game**
+  (Kokiri shop, Market bazaar); still hidden in the app (`settings_ui.HIDDEN`).
+- **To do**: check the other shops, the single sale after saving, the item model that goes through the shelf,
+  and wallets in the logic for prices above 99.
 
 ## Rainbow bridge
 - Conditions implemented (open, vanilla, stones, medallions, dungeons, hearts): **to test in game**.
@@ -249,7 +251,13 @@ and play) is validated in game on one PC.
 - First-obtain animation of consumables: not removed (decided by the engine).
 - Progressive items: done in the native menu (`ingame::AdjustItem`), **to validate in game** (each chain, and the
   bow / slingshot "owned" flags). PC-built mod: chests as `Obj_TBox_A_06` conditional chests (Hookshot chain and
-  slingshot `CheckActor` validated in game; to validate: a converted big chest, a whole seed). Gifts: questions
+  slingshot `CheckActor` validated in game; to validate: a converted big chest, a whole seed); 3-step chains in
+  their own chest copy `Obj_OoTRR_TBox3_*`, exact and showing the given step (2026-11-28, validated in game for every chain, 2026-11-28). Other sources [game] (2026-11-28): NPC gifts and the Lost Woods
+  scrub exact; ground items (Skulltula drops) give the right step at once, and Gold Skulltulas drop the step's own
+  pickup (bow included: its small quiver with the bow's look) (validated in game). Freestanding and boss hearts
+  give the right step but show the last step's model. Song locations: progressive (validated with Malon; not the
+  Song of Time's, given at the moat too). Shops (PC-built): one article per step shown by Link's level, merchant
+  copies, sold once (validated in game, `shop_levels`). Gifts: questions
   before the gift (validated in game, 2026-11-16). Not done in the PC-built mod: scrubs, ground items and
   Skulltulas (fixed items).
 - Shuffled NPCs and songs (replacing the item name in their scenes — validated for one NPC).

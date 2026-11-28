@@ -7,7 +7,7 @@ from typing import Any
 from . import __version__
 from .fill import Result
 from . import keys as keys_mod
-from .world import Location, World
+from .world import SONG_OF_TIME_LOCATION, Location, World
 
 PATCH_FORMAT = "ootrr-patch"
 PATCH_VERSION = 4
@@ -39,6 +39,7 @@ def build_patch(world: World, result: Result, seed_hash: str, remote_chains: boo
 
     chests = []
     rank = {name: i for i, name in enumerate(world.locations)}  # same order as the native kLocations
+    start_names = set(world.start_location_names())
     for loc in sorted(world.shuffled_locations(), key=lambda l: l.name):
         item = result.placements[loc.name]
         chests.append({
@@ -57,6 +58,8 @@ def build_patch(world: World, result: Result, seed_hash: str, remote_chains: boo
             "price": loc.price,
             "ocarina": loc.ocarina,
             "gift": loc.gift,
+            "song": loc.kind == "song",
+            "start": loc.name in start_names,  # given by the intro (skip_child_zelda, Link's pocket...)
             "key_dungeon": world.location_game_dungeon(loc),
         })
     key_events = keys_mod.foreign_events(chests)
@@ -114,6 +117,8 @@ def build_patch(world: World, result: Result, seed_hash: str, remote_chains: boo
         "progressive_remote": remote_chains,
         "chests": chests,
     }
+    # chain items given at the start: the first steps, in order (Link owns nothing else yet)
+    patch["start_items"] = progressive_start(patch["start_items"], progressive_chains(patch))
     # progressive gifts (PC-built mod): their events get questions instead of a plain text change
     patch["gift_progressive"] = progressive_gifts(patch, world.gift_edits)
     for flow, entries in patch["gift_progressive"].items():
@@ -147,36 +152,47 @@ PROGRESSIVE_CHEST = "__progressive_chest"
 OCARINA_FAIRY, OCARINA_TIME = "Item_Ocarina_Fairy", "Item_Ocarina_Time"
 
 
-def progressive_chest(item: str, chains: list[list[str]], pouch: dict[str, str] | None = None,
-                      kept: list[str] | tuple[str, ...] = (), skip_middle: bool = False) -> dict[str, Any] | None:
-    """Chest fields for an item of a progressive chain, or None. A chest has one condition ("if Link owns
-    CheckActor, give Substitute, else DropActor") and every copy must give step 1 when nothing is owned, so a
-    3-step chain cannot be exact; what the game does (validated in game, Longshot 2026-11-15): a smaller
-    upgrade received after a bigger one changes nothing, and the pouch only counts the biggest bag.
-    - 2 steps: step 1, or step 2 if Link owns step 1 (exact).
-    - 3 steps whose step 1 stays in the pouch (`kept`: the bow and slingshot, the upgrades are bags): the copy
-      of step 2 gives step 2 after step 1, the two others step 3. Step 1 always comes first and step 3 is always
-      reached; step 2 shows up only when its copy is the second one found.
-    - 3 steps whose step 1 is replaced (bomb bags): step 1, then step 3; the third copy gives step 1 (no effect).
-    skip_middle: every copy gives step 1, then the last step (3-step logic chains mixed with gifts, _skip_middle).
+def progressive_chest(item: str, chains: list[list[str]], pouch: dict[str, str] | None = None) -> dict[str, Any] | None:
+    """Chest fields for an item of a progressive chain, or None: every copy gives the step after the best one Link
+    owns, and the chest shows that step (model, get window).
+    - 2 steps: Obj_TBox_A_06 ("if Link owns CheckActor, give Substitute, else DropActor"; PROGRESSIVE_CHEST = True).
+    - 3 steps: a copy of that chest per chain whose AI has a third holder with step 3 (ainb_graph.three_step_chest;
+      PROGRESSIVE_CHEST = the chain as [[step, pouch name]], see progressive_chest_gyaml). To validate in game.
     pouch = name of a step in Link's pouch when it differs (Weapon_Range_Bow for Item_Range_Bow)."""
+    pouch = pouch or {}
     for chain in chains:
         if item not in chain:
             continue
-        check, give = chain[0], chain[1]
-        if len(chain) > 2 and (skip_middle or not (chain[0] in kept and item == chain[1])):
-            give = chain[2]
-        return {"Drop__DropActor": chain[0], "Drop__CheckActor": (pouch or {}).get(check, check), "Drop__DropActor_Substitute": give,
-                PROGRESSIVE_CHEST: True}
+        marker: Any = True if len(chain) == 2 else [[s, pouch.get(s, s)] for s in chain]
+        return {"Drop__DropActor": chain[0], "Drop__CheckActor": pouch.get(chain[0], chain[0]),
+                "Drop__DropActor_Substitute": chain[1], PROGRESSIVE_CHEST: marker}
     return None
 
 
+THREE_STEP_CHEST_PREFIX = "Obj_OoTRR_TBox3_"
+
+
+def progressive_chest_gyaml(marker: Any, old: str) -> str:
+    """Actor type of a progressive chest (PROGRESSIVE_CHEST value): Obj_TBox_A_06 for 2 steps, the chain's own copy
+    of it for 3 steps (named after step 1); `_NoBake` kept from the chest's own type."""
+    base = "Obj_TBox_A_06" if marker is True else THREE_STEP_CHEST_PREFIX + marker[0][0].removeprefix("Item_")
+    return base + "_NoBake" if old.endswith("NoBake") else base
+
+
 def _source(chest: dict) -> str | None:
-    """How a PC-built mod makes this location progressive: "gift", "chest", "ground", "scrub", or None."""
+    """How a PC-built mod makes this location progressive: "start", "gift", "song", "chest", "ground", "scrub", or
+    None. The Song of Time's location is also given directly at the moat (World.moat_items): not progressive.
+    A location given by the intro (World.start_location_names) gives the chain's first steps (progressive_start)."""
+    if chest.get("start"):
+        return "start"
     if chest.get("gift"):
         return "gift"
+    if chest.get("song"):
+        return "song" if chest["location"] != SONG_OF_TIME_LOCATION else None
     if chest.get("scrub"):
         return "scrub"
+    if chest.get("shop"):
+        return "shop"  # sells the chain's last step, put right after the purchase (ModBuilder._progressive_shop)
     if chest.get("hashes") and not any(chest.get(k) for k in ("pickup", "scrub", "skulltula", "shop", "ocarina")):
         return "chest"
     if chest.get("pickup") or chest.get("skulltula"):
@@ -186,7 +202,28 @@ def _source(chest: dict) -> str | None:
 
 def progressive_location(loc: Location) -> bool:
     """`_source` of a Location is not None: a chain item placed there is given as the next step."""
-    return loc.gift or bool(loc.pickup) or loc.scrub or loc.skulltula or (loc.is_chest and not loc.ocarina)
+    return (loc.gift or bool(loc.pickup) or loc.scrub or loc.skulltula or bool(loc.shop)
+            or (loc.is_chest and not loc.ocarina)
+            or (loc.kind == "song" and loc.name != SONG_OF_TIME_LOCATION))
+
+
+def progressive_start(items: list[str], chains: list[list[str]]) -> list[str]:
+    """Items added by the intro: the copies of a progressive chain become its first steps, in order."""
+    out = list(items)
+    for chain in chains:
+        at = [i for i, item in enumerate(out) if item in chain]
+        for k, i in enumerate(at):
+            out[i] = chain[min(k, len(chain) - 1)]
+    return out
+
+
+def progressive_songs(patch: dict[str, Any]) -> dict[str, list[list[str]]]:
+    """{vanilla song: [[step, pouch name], ...]}: song locations holding an item of a progressive chain
+    (ModBuilder.song_progressive), given as the next step like the gifts."""
+    pouch = patch.get("progressive_pouch") or {}
+    chains = {item: chain for chain in progressive_chains(patch) for item in chain}
+    return {c["vanilla"]: [[s, pouch.get(s, s)] for s in chains[c["item"]]] for c in patch["chests"]
+            if _source(c) == "song" and c["item"] in chains}
 
 
 def _sources(patch: dict[str, Any], chain: list[str]) -> list[str | None]:
@@ -209,16 +246,6 @@ def progressive_chains(patch: dict[str, Any]) -> list[list[str]]:
                 continue
         out.append(chain)
     return out
-
-
-def _skip_middle(patch: dict[str, Any], chain: list[str]) -> bool:
-    """Chests of a 3-step logic chain mixed with gifts give step 1, then the last step: a gift gives the exact
-    next step, so a chest that gives step 2 after a gift's step 2 would add nothing while the logic counts it.
-    Same with copies received from other worlds (exact too)."""
-    where = _sources(patch, chain)
-    return (len(chain) > 2 and chain[0] in set(patch.get("progressive_logic") or ())
-            and (bool({"gift", "scrub"} & set(where))
-                 or bool(patch.get("progressive_remote") and len(where) < len(chain))))
 
 
 def progressive_scrubs(patch: dict[str, Any]) -> dict[str, list[list[str]]]:
@@ -271,8 +298,7 @@ def chest_changes(patch: dict[str, Any]) -> dict[int, dict]:
                                    "GetEventName": chest["remote"]["event"]}
             continue
         chain = next((c for c in chains if chest["item"] in c), None)
-        progressive = chain and progressive_chest(chest["item"], chains, patch.get("progressive_pouch"),
-                                                  patch.get("progressive_kept") or (), _skip_middle(patch, chain))
+        progressive = chain and progressive_chest(chest["item"], chains, patch.get("progressive_pouch"))
         if chest["item"] == chest["vanilla"] and not progressive:
             continue
         change = {"Drop__DropActor": chest["item"]}
@@ -341,6 +367,43 @@ def skulltula_changes(patch: dict[str, Any], pickups: dict[str, str]) -> dict[in
         for h in loc["hashes"]:
             changes[int(h)] = {"Drop__DropActor": actor}
     return changes
+
+
+DROP_TABLE_PREFIX = "OoTRR_Drop_"
+# a weapon step dropped by a Skulltula: a pickup of its small bag with the weapon's look ("ITEM%MODEL",
+# ModBuilder._write_pickups); the pickup script gives the weapon and the bag, the window naming the weapon
+# (ModBuilder._ground_pre_add). A pickup of the bow itself froze Link in the get animation [game] (2026-11-28)
+WEAPON_DROPS = {"Item_Range_Bow": "Item_Quiver_Small", "Item_Range_SlingShot": "Item_BulletBag_Small"}
+
+
+def progressive_drops(patch: dict[str, Any], pickups: dict[str, str]) -> tuple[list[dict], dict[int, dict]]:
+    """Gold Skulltulas holding a copy of a chain: the item on the ground and in Link's hands is the step he gets.
+    Returns ([{"marker": table, "steps": [[pickup actor, pouch name, table], ...]}], map changes {hash: fields}).
+    - a pickup for every step (added to `pickups`, as skulltula_changes does) and a drop table per step, plus the
+      chain's "marker" table (its last step): ModBuilder._write_progressive_drops adds them to the Skulltula;
+    - on the map, the Skulltula loses Drop__DropActor (it beats any table) and gets Drop__DropTable = the marker;
+    - its AI writes Drop__DropTableOverWrite = the table of the step Link gets next (ainb_graph.progressive_drop_ai).
+    The pickup script still corrects a last step (ModBuilder.GROUND_FLOWS)."""
+    made: dict[str, str] = {v: k for k, v in pickups.items()}
+    drops, changes = [], {}
+    for chain in patch.get("ground_chains") or []:
+        items = {s[0] for s in chain}
+        spots = [c for c in patch["chests"] if c.get("skulltula") and c["item"] != c["vanilla"] and c["item"] in items]
+        if not spots:
+            continue
+        marker = f"{DROP_TABLE_PREFIX}{len(drops)}"
+        steps = []
+        for k, (item, pouch) in enumerate(chain):
+            spec = f"{WEAPON_DROPS[item]}%{item}" if item in WEAPON_DROPS else item
+            if spec not in made:
+                made[spec] = f"{PICKUP_PREFIX}{len(pickups):03d}"
+                pickups[made[spec]] = spec
+            steps.append([made[spec], pouch, f"{marker}_{k}"])
+        drops.append({"marker": marker, "steps": steps})
+        for c in spots:
+            for h in c["hashes"]:
+                changes[int(h)] = {"Drop__DropActor": None, "Drop__DropTable": marker}
+    return drops, changes
 
 
 PICKUP_PREFIX = "Obj_OoTRR_Pickup_"

@@ -53,29 +53,135 @@ confirmed.
   tested; the reported order still needs in-game validation).
 - **Progressive items, PC-built mod [files]** (2026-11-15): a chest with
   an item of a chain becomes `Obj_TBox_A_06` (`_NoBake` kept), so big chests become small ones and invisible
-  chests become visible. One condition per chest: 2-step chains are exact; 3-step chains always give step 1 first
-  and always reach the last step (bow / slingshot: the medium quiver / bag only when its copy is found second;
-  bomb bags: small, then big). Gifts and ground pickups have their own progressive paths below. The logic chains
-  (`progressive_logic`) are progressive only when every copy is in a supported source (`patch.progressive_chains`);
-  otherwise a chest opened first could give step 1 again before an unsupported source's fixed step 1 (two Hookshots,
-  the logic counting a Longshot). A 3-step logic chain mixed with gifts gives step 1, then the last step from chests.
+  chests become visible. 2-step chains: one condition, exact. 3-step chains (2026-11-28; **[game]** for strength and
+  bomb bags: Mido's chests with Gold, Silver, Goron and a Large Bomb Bag gave Goron, Silver, Gold and the small bag,
+  each chest showing its step; same for the bow, slingshot, scale, wallet and nut chains, 2026-11-28, each chain's
+  biggest step opened first; sticks, magic and ocarina too, the Ocarina of Time replacing the Fairy Ocarina):
+  the chain's own copy of the chest, `Obj_OoTRR_TBox3_<step 1>` (+ `_NoBake`), whose AI opens a third holder
+  (`ainb_graph.three_step_chest`, see "Conditional chest AI"): exact too, and the chest shows the step it gives
+  (before: one condition, step 1 then the last step). Gifts and ground pickups have their own progressive paths below.
+  The logic chains (`progressive_logic`) are progressive only when every copy is in a supported source
+  (`patch.progressive_chains`); otherwise a chest opened first could give step 1 again before an unsupported
+  source's fixed step 1 (two Hookshots, the logic counting a Longshot).
 - **Progressive gifts, PC-built mod [game]** (Longshot, 2026-11-16, plando test: Mido's chests, man on the roof,
   market shooting gallery and potion shop bottle): before each gift step of
   `data/gifts.json`, questions `PouchSystemActor.EventQueryIsExistInPouch` from the last step down lead to copies
   of the step (`insert_flow` `copy_event` + `set`) that give the next step (`ModBuilder._progressive_gift`,
   `patch.progressive_gifts`). Exact for every chain. Re-read with `tools.events`: e.g. the man on the roof
   (`Npc_Hylia_001_Adult`, entry `Get_HeartPiece`).
-- **Progressive ground items, PC-built mod [files]** (2026-11-25, to test in game): the biggest quiver on Gohma's heart
-  came before the bow **[game]** (2026-11-24), a ground item giving its item as placed. Now a chain item on the ground
-  (hearts, Skulltula drops) always gives the chain's **last** step, and the pickup script `Dm_SY_Get` (after
-  `EventTriggerAddOwnToPouch`, every pickup) checks each chain: last step owned without the step before -> last step
-  removed (`AddOrRemovePouchContent` -1, `IsGet` false) and the missing step added (`ModBuilder._progressive_ground`).
-  Link can have too much for a moment, never too little. The get window still names the last step. The pickup event
-  is asked for by the engine (`Dm_SY_Get` in main.bin) and no query compares the item's name, hence the pouch check.
-  `Dm_SY_Get_WithoutPlayer` is not edited: its pickups are put right at the next one.
+- **Progressive ground items, PC-built mod** (2026-11-25): the biggest quiver on Gohma's heart came before the bow
+  **[game]** (2026-11-24), a ground item giving its item as placed. A chain item on the ground (hearts, Skulltula drops)
+  gives the chain's **last** step.
+  **First version [game]** (Longshot, 2026-11-28, plando `output/plando/sources.json`): the pickup script `Dm_SY_Get`
+  checked each chain after `EventTriggerAddOwnToPouch` (last step owned without the step before -> last step removed,
+  missing step added). It acted one pickup late, like the post-add fix of `GetPouchContent` below: the Large Wallet
+  (Market guard house Skulltula) and the Longshot (castle tree Skulltula) stayed until a zone change, then became the
+  Medium Wallet and the Hookshot. The potion shop gift (Medium Wallet copy) then gave the Large Wallet, which the late
+  fix would have taken back if it came first. The Gold Scale (ranch tree Skulltula) was never put right.
+  **Now [files]** (`ModBuilder._ground_pre_add`, in `Dm_SY_Get` and `Dm_SY_Get_WithoutPlayer`): after
+  `EventTriggerSetOwnNameToMessage`, before the get window, a question `EventQueryIsGameDataString64` on
+  `UI_MessageTargetActorName` = the chain's last step. That command belongs to the item's own event AI
+  (`AI/PouchContentUtuwa.event.root.ainb` in the pickup's pack: `OneShotSetNonStructGameDataString64`
+  `UI_MessageTargetActorName` = `QueryGenericGetActorName`.ActorName of the item itself) and is applied at the AI's
+  next update: asked right after it, the question never matched **[game]** (castle tree Skulltula: Longshot kept,
+  Gold Scale kept, 2026-11-28). Three 1-frame `EventWait` now come first: **[game]** (2026-11-28, castle tree Skulltula with the Longshot, nothing owned) the window says Hookshot and the inventory has the Hookshot; Link still holds the Longshot's model (the pickup's own model). Then
+  pouch questions from the top step down (the weapon first), read **before** any add. The next step is written to
+  `UI_MessageTargetActorName` (so the window names it), added by `AddOrRemovePouchContent` (with the small quiver /
+  seed bag for the bow / slingshot), and the window is opened; the flow then jumps past `EventTriggerAddOwnToPouch`.
+  The old post-add check stays as a fallback. To test in game.
+- **Progressive Gold Skulltula drops, PC-built mod** (2026-11-28): the dropped item should show the step Link gets.
+  No drop table depends on the pouch (no condition in any `DropSubTable`), and only `Obj_TBox_A_06` has
+  `Drop__DropActor_Substitute` / `Drop__CheckActor`.
+  **Tried and failed [game]**: writing the Skulltula's blackboard string `Drop__DropActor` (an instance parameter of
+  the map, `Component/Blackboard/BlackboardParamTable/Drop`) from its brain AI
+  (`AI/Enemy_Skulltula_Gold.brain.root.ainb`). The game crashed as soon as Kokiri Forest loaded (access violation,
+  a write to -1, inside the AI node update: guest `0x8076d954` recursion then `0x807cc2b8`). Bisection: the file only
+  read and rewritten by the `ainb` library is fine (the library rebuilds the query index table in another order,
+  harmless); a single `ExecuteBlackboardSetString` of `Drop__DropActor` with a constant crashes, in the Update group
+  (with or without the `Is Root Node` flag its siblings carry) or in the Enter group.
+  **Works [game]**: writing `Drop__DropTableOverWrite` (not an instance parameter; the Like Like does it,
+  `AI/Enemy_LikeLike.utility.root.ainb` node 7, BlackboardType 1) from the Enter group, with a drop table added to
+  the pack (`Drop/DropTable` + `Drop/DropSubTable` + the Skulltula's `DropParam` list): no crash. But a map's
+  `Drop__DropActor` beats it (the castle Skulltula still dropped its Longshot; the pickup script then gave the
+  Hookshot).
+  **Now [game]** (2026-11-28, plando `output/plando/sources.json`: castle, guard house, ranch and Kakariko tree
+  Skulltulas dropped the Hookshot, the Medium Wallet, the Silver Scale and the bow, each with its own model)
+  (`patch.progressive_drops`, `ModBuilder._write_progressive_drops`, `ainb_graph.progressive_drop_ai`): a chain's
+  Skulltulas lose `Drop__DropActor` and get `Drop__DropTable` =
+  the chain's marker table (`OoTRR_Drop_<n>`, its last step); a table per step (`OoTRR_Drop_<n>_<step>`); in the
+  Enter group, `QueryBlackboardGetString` (BlackboardType 1, copied from `Npc_Hylia_Dampe_001`) reads
+  `Drop__DropTable`, and on a marker `Drop__DropTableOverWrite` = the table of the next step, read from the pouch
+  (`QueryGetPouchContentNumByActorName`, the weapon first); "" otherwise. Every step has its own pickup. A pickup of
+  the bow itself froze Link in the get animation **[game]**: the weapon step drops a pickup of its small bag
+  (`Item_Quiver_Small` / `Item_BulletBag_Small`) with the weapon's model (`patch.WEAPON_DROPS`, pickup spec
+  `ITEM%MODEL`), and the pickup script's fix gives the weapon and the bag, the window naming the weapon. That froze
+  Link the same way **[game]**: the fix gave the step with a bare `AddOrRemovePouchContent` + `OpenGetWindow` (fine
+  for the Hookshot). Every fix now calls `GetPouchContent:GetPouchContentByActorName` (window set-up, window, add,
+  autosave), as chests and gifts give a bow: the game closed when Link took it **[game]** (`FATAL: indirect call to
+  an address with no function`, ModuleSystemWorker). The common factor of the three failures is the bow's look:
+  `Item_Range_Bow` has no model of its own (`ModelInfoRef` = the weapon's, `Weapon_Range_Bow`), unlike the Hookshot
+  (`Item_Hookshot`). The small bag with its own model then crashed the same way **[game]**: the decompiled crash
+  site holds the evfl assertion `pActor != NULL` (`evfl_FlowchartContext.cpp`), so the `GetPouchContent` call from
+  the pickup script is what crashes, whatever the look; the bare add gave the Hookshot fine but froze Link with the
+  bow. `GetPouchContent` is already in the event's `SubFlowList` (RSDB `GameAnalyzedEventInfo`), so the call is not
+  undeclared. Now **[game]** (2026-11-28, Kakariko tree Skulltula with the Large Quiver, no bow owned: it dropped
+  the small quiver with the bow's look, and Link got the bow, the small quiver and arrows, the window naming the
+  bow) the fix runs GetPouchContent's own steps inline, without calling it: name,
+  `PouchSystemActor.EventTriggerSetForGetWindow` (template `SubEvent_AllBossBattle` step 83, whose Actor is written;
+  GetPouchContent's reads an argument), the get window, the pouch add (+ the small bag), then past the item's own
+  add. The bare add had no `SetForGetWindow`; the bow's window may need it. The weapon step drops its small bag with
+  the weapon's look again (`ITEM%MODEL`). A restriction keeping the bow and slingshot bags off the ground was tried
+  and dropped: every item may be on the ground or dropped by a Skulltula.
+  Node copies from other files get their input plugs reset (`_fix_plugs`).
+- **Common pouch add `GetPouchContent` [files]** (2026-11-28): entry `GetPouchContent` = `SetForGetWindow` (6),
+  `OpenGetWindow` (3), `OpenRupeeUIIfNeed` (69), then the real add `AddOrRemovePouchContent` (0, `Actor` = argument)
+  -> 70. It is called by the chests (`Dm_SY_TreasureboxSmall` / `Dm_SY_Treasurebox`, `ItemDisplay` ->
+  `GetPouchContentByActorNameForTreasureBox`), NPC gifts (`Dm_SY_GetInEvent`), shops (`Dm_SY_ShopGet`), songs
+  (`Dm_MelodyGet_*`), many scenes (`Dm_Kokiri_0155`, `Dm_Awake_*_Get`...) and `Dm_SY_Get`: 36 flows. A fix after
+  event 0 would be the PC-built equivalent of OoTR's single get-item hook. `EventQueryCheckUIMessageTargetActorName`
+  only answers a category (heart piece, token, bottle...), not the item's name.
+  **First try [game]** (Longshot, 2026-11-28, Mido's chests with Longshot x2 and Gold Gauntlets x2, the ground-pickup
+  fix `_progressive_ground` after event 0): a script after a chest's add does run (the get window still names the
+  placed item), but every copy became step 1, even after setting `IsGet.Item_Hookshot` itself: after the add, the
+  `IsGet` flags cannot tell the level Link had (and `IsGet.Item_Gauntlet_Silver` / `_Gold` do not exist).
+  Now (`ModBuilder._pouch_fix`, `--test-pouch-fix Item_Hookshot`): before the add, pouch questions write the level
+  owned into a saved Int (`OoTRR_ProgLevel_<step 1>`); after it, last step in the pouch with a level below n-1 ->
+  last step taken back, step `level` given. **Failed [game]** (same test, new game): Hookshot and Goron Bracelet
+  again, the Longshot turning into the Hookshot only at the next chest (Gold Gauntlets, with a fade to black): the
+  pouch questions in GetPouchContent do not see the item just added by event 0 (the add seems applied later), so a
+  fix after the add acts one get late. Dropped: it could never show the right item in the chest either (window and
+  model come before the add).
+- **Conditional chest AI [files]** (`AI/Obj_TBox_A_06.root.ainb`): nodes 9-12 create the candidate actors in actor
+  holders beforehand ("Content" = `Drop__DropActor`, "SubContent" = `Drop__DropActor_Substitute`); node 16
+  `QueryGetPouchContentNumByActorName` (`Drop__CheckActor`) -> 30 `QueryMathLessS32` -> 29 XOR -> 34 / 32 / 25
+  `QuerySelectStringByBool` -> `HolderKey` of the `TreasureBox.module` (node 13): the chest opens with the chosen
+  holder, so its model and get window are the right item. `QuerySelectStringByBool` gives `A` when its Bool is true
+  (node 25: Bool = XOR(owned, `Drop__CheckCondition` = true) -> A = "Content"). The inputs come from the actor's
+  blackboard (string 2 `CheckActorName`, 3 `Drop__DropActor`, 4 `Drop__DropActor_Substitute`), shared by every
+  A_06 chest, hence one copy of the chest per 3-step chain with the names as constants (`three_step_chest`: new
+  holder `SubContent2` in the copy's `ActorHolderParam`, its creation added to node 7, two more pouch counts).
+  The copy's inner files get new names (AI, AIInfo, ActorHolderParam, ActorParam with `$parent` = the A_06 one),
+  as resources are shared by path between packs.
 - **Progressive Deku Scrub sales, PC-built mod [files]** (2026-11-25, not yet validated in game): shuffled chain items
   sold by scrubs use pouch queries in the scrub's sale flow, selecting the next step before the item is handed over
   (`ModBuilder._scrub_sales`). This lets the logic chains remain progressive when a copy is sold by a scrub.
+  **[game]** (2026-11-28): the Lost Woods stick-upgrade scrub sold the Medium Quiver as placed, the bow being owned.
+- **Progressive song locations, PC-built mod** (2026-11-28, `shuffle_songs = random`; **[game]**: with the Hookshot given at
+  the start, Malon's song with a Hookshot gave the Longshot, window included; Saria's not tested, see below): a
+  chain item on a song location is given as the next step, like the gifts. `Dm_SY_Ocarina`: the copy of the song's
+  gift action (`ModBuilder._song_gives`) gets the gift questions (`_progressive_gift`); the scene's window
+  (`Dm_MelodyGet_*`, `GetPouchContent:DisplayGetByActorName`, see "song scenes" below) gets the same questions
+  without the weapon's bag (`containers=False`), so it names the step Link gets if the window is shown before the
+  add. The Song of Time's location is not progressive (`patch._source`): with the door open the moat gives its
+  item directly (`World.moat_items`). Locations given by the intro (`World.start_location_names`: with
+  `skip_child_zelda` the Song from Impa and Zelda's Letter, Link's pocket, the open door's) were given as placed;
+  their chain copies now become the chain's first steps, in order (`patch.progressive_start`, source "start").
+  **[game]**: Impa's Longshot arrived as the Hookshot at the start. Plando `output/plando/songs.json`
+  (`skip_child_zelda`; Impa: Longshot -> Hookshot at the start, Malon: Hookshot, Saria: Large Quiver).
+  **Saria absent from Sacred Forest Meadow [game]** (2026-11-28, `skip_child_zelda` + open forest, daytime): her
+  module (`SacredForestMeadow_Child_Prefab_3265`, ActorLogicNpc created by `DoorOfTime_IsAfter_Step01_Exp`, code 12 =
+  "from") should create her; the save had DoorOfTime = Step01, Goto_HyruleCastle = Complete, Zelda's Letter owned,
+  `Dm_MelodyGet_Saria` not played, and the meadow map is vanilla but one chest. Cause unknown (to investigate live).
 - **Values the game derives when it adds an item [files]** (RSDB `ExpansionAvility`): strength =
   `PlayerStatus.LiftGrade` (Enum None / Low / Middle / High), magic = `PlayerStatus.MPMax` / `MP` (240 with the single
   magic in a save, double = 480). Writing only the pouch leaves a bracelet that lifts nothing **[game]** (2026-11-24).
@@ -354,6 +460,56 @@ The five bottles that exist in the game files (scan of every `Event/EventFlow` s
   `PouchActorInfo.BuyingPrice`. Single sale: saved integer `OoTRR.ShopSold` (one bit per item), price 999 after
   purchase, refund of a repurchase **[game]** (2026-11-12).
 
+- **Shuffled shops, PC-built mod [game]** (2026-11-28, Longshot, plando `output/plando/shops.json`: Kokiri shop and
+  Market bazaar sold their shuffled articles once at 10 rupees, the Sun's Song with the Fairy Ocarina's look; `__main__._shop_changes`,
+  `shops.pc_item_changes` / `pc_shopkeeper_changes`): the seed is known at build time, so no token or flag. Each
+  shuffled item becomes its own article `Shop_OoTRR_<n>`, a copy of `Shop_Weapon_Shield_Deku` (always shown, as the
+  native tokens) selling the placed item with its model (`ModBuilder._write_pickups` "ITEM@Shop_..."), sold once
+  (`NoRespawn`), priced in its RSDB `PouchActorInfo.BuyingPrice` (`shop_price`, as the native module). The map's
+  item actor takes that type (the merchant's ForSale / Reference links still point at it); its quantity boards
+  (Reference links) are removed. The merchant's `GoodsList` names the article, every `Release` lifted; the Kokiri
+  shop's two sets are merged, the gated boards removed and the Bombchu merchant always present (as the native
+  menu). **[game]** (2026-11-28): the Kokiri shop sold its two shuffled articles at 10 rupees; the Sun's Song showed
+  the Deku Shield (a song's pack has a rupee model). Now a song, on the ground or in a shop, has the Fairy Ocarina's
+  model (`ModBuilder.SONG_MODEL`) and a rupee sold in a shop its own rupee model. `shuffle_shops` /
+  `shop_prices` are hidden in the app until validated (`settings_ui.HIDDEN`). Plando `output/plando/shops.json`.
+- **Progressive items in shops, PC-built mod, first tries [game]** (2026-11-28; replaced by the per-level articles below): the
+  purchase is in `DisplayShop`. First purchase of an item: `Dm_SY_ShopGet:ShopGet` (293) plays the get demo that
+  adds the **article itself** (`EventTriggerShopItemGetDemoStart` / `...DemoEnd` 312), then the payment (140).
+  Later purchases: `EventQueryHavePlayedGetEventAtShop` -> payment (139) and `EventTriggerShopItemPutInPouch` (250).
+  `Shop_SelectItemName` holds the item's name (`DisplayShop` compares it with `Item_Bottle_Fish`), but rewriting it at
+  the start of `ShopGet` changed neither the item given nor the window **[game]** (probe: the Boomerang article
+  renamed to the Hookshot gave the Boomerang). The usual purchase (entry at step 22) runs `ShopGet`, the payment, then
+  the add `EventTriggerGetItemAtShop` (16 or 461, joined at 430); other adds: 156 (`GetItemAtShop`), 144 and 250
+  (`ShopItemPutInPouch`); bottles: 19, 258. A first version hooked only after 293's demo and after 250: the Kokiri
+  shop gave the Large Quiver and the Large Wallet as placed **[game]**. Second version, the fix right after every add
+  (last step removed, next step added): the bow came with no quiver icon but 50 arrows, and the Large Wallet left no
+  wallet icon but a 1000-rupee capacity **[game]**: the capacity is applied by the add (`ExpansionAvility`), a removal
+  does not undo it, and the smaller bag added next was ignored. Now (to test) the questions come **before** each add
+  (16, 156, 461, 144, 250): if `Shop_SelectItemName` is a chain's last step, the step Link gets is read from `IsGet`
+  (bags) or the pouch (the weapon), the last step first; unless it is the last step, that step is added (+ the small
+  bag with a weapon) and the shop's add is skipped (whether the article then stays sold is to check). The window and
+  the shelf show the last step. Plando `output/plando/shops_progressive.json`.
+- **Per-level shop articles, PC-built mod [game]** (2026-11-28, validated; `ootrr/shop_levels.py`,
+  `ModBuilder._shop_sold_flags` / `_write_merchant_variants`): the shelf shows the step Link gets. The game swaps a
+  merchant's list without code: `Npc_Kokiri_001_Shop_Child_ShortStock` is an ActorParam whose `$parent` is
+  `Npc_Kokiri_001_Shop_Child` and which only sets `ShopRef` (its own ShopParam); its RSDB `ActorInfo.ActorName` stays
+  the merchant's (same talk scripts), and only `ActorInfo` / `GameActorInfo` have its rows. So a chain's place gets
+  one article per step (`Shop_OoTRR_<place>_<step>`, at the vanilla article's position, present while BoolExp
+  "next step is k" over `IsGet` flags, `IsGet.Weapon_*` for the weapon, and not sold), the vanilla article stays for
+  "sold", and each merchant gets a copy per combination of its chain places' states (`<merchant>_OoTRR<n>`, own list
+  and links, present for that combination; the vanilla merchant for "all sold"). The shop adds the article itself
+  (sold once); right after each add, `DisplayShop` adds a weapon's small bag and sets the saved flag
+  `OoTRR.ShopSold.<place>`: the shop by the flag its merchant's script passes (`<area>_Shop_Talking`, one per shop:
+  `KokiriForest_`, `Market_Hylia_018_` / `020_` / `021_`, `KakarikoVillage_Hylia_018_` / `020_`, `GoronCity_`,
+  `ZoraDomain_Shop_Talking`), the place by the item bought (`Shop_SelectItemName`, one of its chain's steps; two
+  places of one chain in a shop: the first one not sold yet).
+  **[game]** (2026-11-28): the shelves showed the right step, and switched at once after a purchase (the bow's
+  article became the Medium Quiver's: presence is re-read in place, not only when the area loads). But the places
+  stayed for sale: the first version checked the place with `EventQueryCheckShopSelectItemName`, which answers the
+  item's kind (DisplayShop: 2 seeds -> `IsGet.Item_BulletBag_Small`, 3 arrows -> `IsGet.Item_Quiver_Small`, 4 bombs,
+  5 bottle), not its index. Now by the item's name: each place sold once, then back to its vanilla article **[game]**
+  (Kokiri shop bow and wallet, Market bazaar Hookshot, plando `output/plando/shops_progressive.json`).
 - Shop item = actor `Shop_*`; `ActorInfo.ActorName` = item sold; price in the archive's `PriceParam`. Copy of an item
   = another item sold **[game]**; `ActorGameDataSetting` = `NoRespawn` for a single sale **[game]**.
 - Deku Scrub salesmen (`Enemy_Scrub_Business`): `Dynamic.ScrubBusiness_ShopItemActorName0..2`, `TalkEventName`. The

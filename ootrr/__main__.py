@@ -63,6 +63,68 @@ def _preserve_native_module(mod_dir: Path, load_dir: Path, mod_name: str) -> boo
     return False
 
 
+def _shop_changes(patch: dict, romfs: Path, changes: dict[int, dict], pickups: dict[str, str]
+                  ) -> tuple[dict[str, dict[str, dict]], dict[str, int], dict]:
+    """Shuffled shops of a PC-built mod (shops.pc_item_changes): each shuffled item becomes its own article
+    selling the placed item (a pickup "ITEM@<base>" added to `pickups`, sold once), at the price the native module
+    would compute (shop_prices). A place selling an item of a progressive chain gets one article per step instead,
+    shown by Link's level, and merchant copies (shop_levels.plan). Map changes go into `changes`; returns
+    (merchant pack changes, {article: price}, the shop_levels plan or {})."""
+    from . import shop_levels
+    from . import shops as shops_mod
+    from .formats.zs import ZsCodec
+    from .patch import progressive_chains
+    from .world import DATA_DIR, shop_price
+
+    locs = sorted((c for c in patch["chests"] if c.get("shop")), key=lambda c: c["location"])
+    if not locs:
+        return {}, {}, {}
+    pouch = patch.get("progressive_pouch") or {}
+    chains = {item: chain for chain in progressive_chains(patch) for item in chain}
+    codec = ZsCodec(romfs)
+    slot_of = {name: body["slot"] for name, body in
+               json.loads((DATA_DIR / "world" / "shops.json").read_text(encoding="utf-8"))["locations"].items()}
+    settings = patch.get("settings") or {}
+    gate, removed = shops_mod.kokiri_gate_changes(romfs, codec)  # Kokiri shop: the "after the Deku Tree" set
+    for h, change in gate.items():
+        changes.setdefault(h, {}).update(change)
+    for h in shops_mod.gated_board_hashes(romfs, codec):
+        changes[h] = {"__delete": True}
+    for h in shops_mod.bombchu_keeper_hashes(romfs, codec):
+        changes.setdefault(h, {})["Presence"] = None
+    articles: dict[int, str] = {}
+    slots: dict[str, dict[int, str]] = {}
+    prices: dict[str, int] = {}
+    places: list[dict] = []
+    for k, loc in enumerate(locs):
+        shop = loc["location"].rsplit(" Item ", 1)[0]
+        price = shop_price(settings, int(patch.get("seed", 0)), loc["index"], loc["price"])
+        hashes = [int(h) for h in loc["hashes"] if int(h) not in removed]
+        if loc["item"] in chains:  # one article per step (shop_levels)
+            places.append({"place": k, "location": loc["location"], "shop": shop, "slot": slot_of[loc["location"]],
+                           "hashes": hashes, "price": price,
+                           "chain": [[st, pouch.get(st, st)] for st in chains[loc["item"]]]})
+            continue
+        name = f"{shops_mod.PC_TOKEN_PREFIX}{k:02d}"
+        pickups[name] = f"{loc['item']}@{shops_mod.PC_TOKEN_BASE}"
+        prices[name] = price
+        slots.setdefault(shop, {})[slot_of[loc["location"]]] = name
+        for h in hashes:
+            articles[h] = name
+    for h, change in shops_mod.pc_item_changes(romfs, codec, articles).items():
+        changes.setdefault(h, {}).update(change)
+    levels: dict = {}
+    if places:
+        levels = shop_levels.plan(romfs, codec, places, slots)
+        pickups.update(levels["pickups"])
+        prices.update(levels["prices"])
+        for h, change in levels["changes"].items():
+            changes.setdefault(h, {}).update(change)
+    print(f"Boutiques mélangées : {len(locs)} articles ({len(places)} par niveau, "
+          f"{len(levels.get('variants', []))} copies de marchands)")
+    return shops_mod.pc_shopkeeper_changes(romfs, codec, slots), prices, levels
+
+
 def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: Path | None,
               test_pickups: list[str] | None = None, test_chests: list[str] | None = None,
               test_sets: list[str] | None = None, test_flags: list[str] | None = None,
@@ -85,8 +147,7 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
         item, _, event = item.strip().partition("@")
         change = {"Drop__DropActor": item}
         # an item of a progressive chain: conditional chest, as in a seed (patch.progressive_chest)
-        change.update(progressive_chest(item, patch.get("progressive") or [], patch.get("progressive_pouch"),
-                                        patch.get("progressive_kept") or ()) or {})
+        change.update(progressive_chest(item, patch.get("progressive") or [], patch.get("progressive_pouch")) or {})
         if event:
             change["GetEventName"] = event
         changes[int(h)] = change
@@ -101,10 +162,15 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
     # Peste Mojo de test : HASH=OBJET[:PRIX] -> vend OBJET (vente unique) via le script commun
     from .patch import scrub_changes, skulltula_changes
     gs = skulltula_changes(patch, pickups)
+    from .patch import progressive_drops
+    drop_chains, drop_changes = progressive_drops(patch, pickups)
+    for h, change in drop_changes.items():  # after skulltula_changes: the chain's Skulltulas drop by table
+        gs.setdefault(h, {}).update(change)
     for h, change in gs.items():
         changes.setdefault(h, {}).update(change)
     if gs:
         print(f"Skulltulas d'or mélangées : {len(gs)} acteurs")
+    shop_packs, shop_prices, shop_levels_plan = _shop_changes(patch, romfs, changes, pickups)
     from .world import SCRUB_SECRET_LOCATION
     scrubs, scrub_sales = scrub_changes(patch)
     scrub_progressive = progressive_scrubs(patch)
@@ -172,9 +238,18 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
             builder.moat_items = tuple(patch["moat_items"])
         builder.ocarina_guard = bool(patch.get("ocarina_guard", True))
         builder.song_gives = patch.get("song_gives") or None
+        from .patch import progressive_songs
+        builder.song_progressive = progressive_songs(patch)
         builder.gift_edits = {f: [tuple(e) for e in v] for f, v in (patch.get("gift_changes") or {}).items()}
         builder.gift_progressive = patch.get("gift_progressive") or {}
         builder.ground_chains = patch.get("ground_chains") or []
+        builder.pickup_prices = shop_prices
+        if shop_levels_plan:
+            builder.shop_sold = shop_levels_plan["sold"]
+            builder.merchant_variants = shop_levels_plan["variants"]
+            builder.extra_saved_bools = shop_levels_plan["saved_bools"]
+            builder.extra_bool_exps = shop_levels_plan["bool_exps"]
+        builder.drop_chains = drop_chains
         builder.given_flags = True
         builder.event_ints = {f: [tuple(e) for e in v] for f, v in (patch.get("event_ints") or {}).items()}
         builder.event_bools = {f: [tuple(e) for e in v] for f, v in (patch.get("event_bools") or {}).items()}
@@ -194,7 +269,7 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
                                 scrub_progressive=scrub_progressive or None,
                                 questions=patch.get("ingame_questions") or None,
                                 rsdb_changes=patch.get("rsdb_changes") or None,
-                                pack_changes=patch.get("pack_changes") or None,
+                                pack_changes={**(patch.get("pack_changes") or {}), **shop_packs} or None,
                                 ainb_edits=patch.get("ainb_edits") or None,
                                 key_events={e: tuple(k) for e, k in (patch.get("key_events") or {}).items()}
                                 or None,
@@ -293,10 +368,6 @@ def main(argv: list[str] | None = None) -> int:
                     ] + list(args.set)
     try:
         settings = settings_mod.load(args.settings, args.set)
-        if settings.get("shuffle_shops", "off") != "off":
-            # les boutiques ne sont appliquées que par le menu dans le jeu (module natif)
-            raise settings_mod.SettingsError("shuffle_shops : boutiques disponibles seulement avec le menu "
-                                             "dans le jeu (python -m ootrr.tools.menutest)")
         world = World(settings)
     except (settings_mod.SettingsError, DataError) as exc:
         print(f"Erreur : {exc}", file=sys.stderr)
