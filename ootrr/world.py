@@ -396,6 +396,23 @@ SKIP_FLAGS = (
 # her usual places), module KokiriForest_Child_Level_All_02_5b4e (her warp standby), a line of Npc_Kokiri_005_Child.
 # Listed as "logic_played" in cutscenes.json, so never marked seen by the automatic sort. Validated in game (2026-11-27).
 SARIA_HOUSE_STOP_SEEN = "HavePlayedEvent.Dm_Kokiri_0060"
+# Saria in Sacred Forest Meadow inherits the village Saria's NpcSpecialParam (Npc_Kokiri_Saria_Child), whose
+# OffScreenWarpList warps her off screen to (-18.86, 110.05, 1.06) while Npc_Kokiri_Saria_Child_WarpStandby is true and
+# Npc_Kokiri_Saria_Child_WarpDone is false (the spot of the village Saria holding the ocarina). WarpStandby is set by
+# KokiriForest_Child_Level_All_02_5b4e once Dm_Kokiri_0060 is seen and Link leaves the area near his house; the village
+# Saria then warps and sets WarpDone. With Goto_HyruleCastle Complete from the start (Zelda skipped / door open + open
+# forest) the village Saria is deleted before warping, WarpDone stays false and the meadow Saria warps instead, into the
+# maze cliffs: absent from her stump (seen in game 2026-11-28, save WarpStandby 1, WarpDone 0). Her own file now
+# skips that parent (same values otherwise), so she never warps; in vanilla WarpDone is always set before she exists.
+SARIA_MEADOW_ACTOR = "Npc_Kokiri_Saria_Child_SacredForestMeadow"
+SARIA_MEADOW_SPECIAL_PARAM = ("GameParameter/NpcSpecialParam/"
+                              "Npc_Kokiri_Saria_Child_SacredForestMeadow.game__npc__NpcSpecialParam.bgyml")
+SARIA_MEADOW_NO_WARP = {
+    "$parent": "Work/GameParameter/NpcSpecialParam/Npc_Kokiri_WC_Common.game__npc__NpcSpecialParam.gyml",
+    # the other fields of Npc_Kokiri_Saria_Child.game__npc__NpcSpecialParam
+    "EnableClothParallel": True, "EnableClothParallelEventOnly": True,
+    "SongOfTheStormIndoorMsg": {"WaitForRequestShowBalloonTime": 300},
+}
 # Départ de la forêt sans scènes de Saria (Dm_Kokiri_0045 vue : ses zones de déclenchement sont supprimées par le
 # module de Saria, Dm_Kokiri_0050 ne suit plus), comme avec skip_cutscenes=safe
 KOKIRI_START_SEEN = {
@@ -1552,8 +1569,8 @@ class World:
         return out
 
     def pack_changes(self, romfs: Path | None = None, codec=None) -> dict[str, dict[str, dict]]:
-        """Paramètres modifiés dans des archives d'acteurs : {acteur: {fichier: {clé: valeur}}}."""
-        return {}
+        """Parameters changed inside actor archives: {actor: {inner file: {key: value}}}."""
+        return {SARIA_MEADOW_ACTOR: {SARIA_MEADOW_SPECIAL_PARAM: dict(SARIA_MEADOW_NO_WARP)}}
 
     def extra_pickups(self) -> dict[str, str]:
         return {}
