@@ -637,7 +637,11 @@ Navi's short lines ("You OK?" after a fall: `Near_18`, `Return000`) are balloons
 - Saria at the bridge (`Dm_Kokiri_0155`) gives the Fairy Ocarina through an inventory action.
 - **Saria absent from Sacred Forest Meadow** (seen in game 2026-11-28, Longshot, `skip_child_zelda` + open forest,
   daytime). Her creation is fine (module `SacredForestMeadow_Child_Prefab_3265`: ActorLogicNpc created by
-  `DoorOfTime_IsAfter_Step01_Exp` alone) **[files]**. Cause **[files]**: her pack
+  `DoorOfTime_IsAfter_Step01_Exp` alone) **[files]**. **Cause still unknown**: with the warp below removed she was
+  still absent (2026-11-28, new game teleported to the meadow, save WarpStandby 0, DoorOfTime Step01). Her AI
+  schedule (base RomFS `Component/AIScheduleParam/Npc_Kokiri_Saria_Child_SacredForestMeadow`: sits all day, no
+  condition), her map entry, the mod's GameData BoolExp and RSDB rows are as in the game **[files]**. A second
+  problem, found on the way **[files]**: her pack
   `Npc_Kokiri_Saria_Child_SacredForestMeadow` takes its NpcSpecialParam from the village Saria's
   (`Npc_Kokiri_Saria_Child.game__npc__NpcSpecialParam`), whose `OffScreenWarpList` warps the actor off screen to
   (-18.86, 110.05, 1.06) while `Npc_Kokiri_Saria_Child_WarpStandby` is true, then sets
