@@ -504,10 +504,9 @@ def insert_flow(d: bytes, entry: str | None, nodes: list[dict], before: int | No
             struct.pack_into("<Q", body, o + 0x10, params)
             if params:
                 slots.append(o + 0x10)
-            if node.get("flow"):
-                pending.append((o + 0x18, node["flow"]))
-            else:
-                struct.pack_into("<Q", body, o + 0x18, 0)
+            # a local call names the empty string, as in the game's files: a null pointer here crashed the game
+            # (Kakariko arrival gate, Longshot 2026-11-29)
+            pending.append((o + 0x18, node.get("flow") or ""))
             pending.append((o + 0x20, node["entry"]))
             report.append(f"{entry} : sous-flux {node.get('flow') or '(local)'}:{node['entry']}")
         else:

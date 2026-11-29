@@ -147,6 +147,10 @@ SETTINGS: dict[str, tuple[Any, Any, str]] = {
     "skip_tower_collapse": (False, bool,
                             "No escape from the collapsing tower: after Ganondorf, Link goes straight to Ganon's "
                             "arena (no pots to refill between the two fights)"),
+    # PC-built mod only (parent scripts of the song scenes); hidden in the app until validated in game
+    "fast_songs": (False, bool,
+                   "Song locations give their item at once, straight into the inventory: no song scene, no lesson "
+                   "(Saria, Malon, windmill, every Sheik, the moat); Navi says the item"),
 }
 # settings that are a condition with a count: {condition: count setting}; the count's limit per condition
 COUNT_SETTINGS = {"bridge": "bridge_count", "ganon_boss_key": "ganon_boss_key_count"}

@@ -238,6 +238,7 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
             builder.moat_items = tuple(patch["moat_items"])
         builder.ocarina_guard = bool(patch.get("ocarina_guard", True))
         builder.song_gives = patch.get("song_gives") or None
+        builder.fast_songs = patch.get("fast_songs") or {}
         from .patch import progressive_songs
         builder.song_progressive = progressive_songs(patch)
         builder.gift_edits = {f: [tuple(e) for e in v] for f, v in (patch.get("gift_changes") or {}).items()}

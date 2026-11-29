@@ -33,6 +33,7 @@ NATIVE_ONLY: dict[str, str] = {}
 HIDDEN: dict[str, str] = {
     "shuffle_shops": "PC-built shops (shops.pc_item_changes) to validate in game before the app shows them",
     "shop_prices": "only used with shuffle_shops",
+    "fast_songs": "song scenes replaced with a direct gift (PC-built mod), to validate in game before the app shows it",
     "shuffle_gifts": "always on (gifts are always in the item pool)",
     "shuffle_hearts": "always all (Pieces of Heart and Heart Containers are always in the item pool)",
     "open_kakariko": "not supported by the patcher (settings.GAME_LOCKED)",

@@ -93,7 +93,6 @@ START_CONSUMABLES = (("Item_DekuStick", 10), ("Item_DekuNut", 20))
 START_CONSUMABLE_BAGS = ("Item_StickBag_Small", "Item_NutBag_Small")
 MEET_ZELDA_DOOR_STEP = ("Enum", 931730378, "Step01")
 # l'Ocarina du Temps n'apparaît dans les douves qu'à l'étape Step04 de la quête : Step06 avec la porte ouverte
-OPEN_DOOR_OCARINA = {"HyruleField_Child_Prefab_91f9": {"Step04": "Step06"}}
 # ... et seulement quand Link a les 3 pierres : nouvelle expression booléenne + condition de présence
 HAS_ALL_STONES_EXP = "OoTRR_HasAllStones_Exp"
 BOOL_EXPS = {HAS_ALL_STONES_EXP: [("Bool", "IsGet.Item_Stone_Forest"), ("Bool", "IsGet.Item_Stone_Fire"), ("AND",),
@@ -103,6 +102,17 @@ PRELUDE_EXPS = {PRELUDE_MEDALLION_EXP: [("Bool", "IsGet.Item_Medal_Forest")]}
 PRELUDE_MODULES = {
     "Market_Adult_Prefab_edc2": {"SageOfForest_IsCompleted_Exp": PRELUDE_MEDALLION_EXP}
 }
+# Saria in Sacred Forest Meadow: her actor (module _3265) and her song's event area (module _bbc3) are created by
+# DoorOfTime_IsAfter_Step01_Exp. With the quest at Step01 from the start (skip_child_zelda), both stayed absent [game,
+# 2026-11-28, also with the game's own files: Link standing in the event area, nothing]; the quest is at Step01 in the
+# save and in memory, so that expression is false at Step01 (operator 12 is likely "strictly after"). The logic gives
+# her song to a child with Zelda's Letter: the modules read this expression instead (same length), letter owned OR the
+# game's own condition.
+SARIA_MEADOW_EXP = "OoTRR_HasZeldaLetterSaria_Exp"
+SARIA_MEADOW_EXPS = {SARIA_MEADOW_EXP: [("Bool", "IsGet.Item_ZeldaLetter"), ("Exp", "DoorOfTime_IsAfter_Step01_Exp"),
+                                        ("OR",)]}
+SARIA_MEADOW_MODULES = {m: {"DoorOfTime_IsAfter_Step01_Exp": SARIA_MEADOW_EXP}
+                        for m in ("SacredForestMeadow_Child_Prefab_3265", "SacredForestMeadow_Child_Prefab_bbc3")}
 LIGHT_ARROW_MEDALLIONS_EXP = "OoTRR_HasShadowSpiritMedallions_Exp"
 NOCTURNE_MEDALLIONS_EXP = "OoTRR_CanGetNocturne_Exp"
 CRATER_SHEIK_EXP = "OoTRR_CanGetFireBolero_Exp"
@@ -126,8 +136,9 @@ RUNTIME_EVENT_EXPS = {
         ("Bool", "Sequence_IsChildhood"),
         ("NOT",),
         ("AND",),
-        ("Bool", "HavePlayedEvent.Dm_Kakariko_0040"),
-        ("AND",),
+        # no HavePlayedEvent.Dm_Kakariko_0040 (the burning village): that scene only plays once the three sage quests
+        # are complete (SageOfShadow_BurningEventShouldPlayed: SageOfForest/Fire/Water_IsCompleted_Exp), so medallions
+        # found elsewhere never brought Sheik [game, 2026-11-29]. The logic asks for the same medallions.
         ("Bool", "HavePlayedEvent.Dm_MelodyGet_Shadow"),
         ("NOT",),
         ("AND",),
@@ -158,19 +169,23 @@ LIGHT_ARROW_LOGIC_GRAPH_EDITS = {
                        "source_output": 2}],
     }
 }
+# fast_songs: the Desert Colossus actors that request Requiem's scene (child and adult maps) request the mod's event
+# instead (ModBuilder.FAST_REQUIEM)
+REQUIEM_REQUESTS = (5908239113959309063, 6553787065434503832)
+REQUIEM_FAST_EVENT = "OoTRR_FastRequiem"
 KAKARIKO_NOCTURNE_ENTRY = "KakarikoVillage_MelodyGet_Shadow"
-KAKARIKO_NOCTURNE_ENTRIES = {
-    "Dm_SY_BancChangeArrive": {
-        "Dm_SY_BancChangeArrive_KakarikoVillage_01": {
-            "condition": NOCTURNE_MEDALLIONS_EXP,
-            "entry": KAKARIKO_NOCTURNE_ENTRY,
-        },
-        "Dm_SY_BancChangeArrive_KakarikoVillage_02": {
-            "condition": NOCTURNE_MEDALLIONS_EXP,
-            "entry": KAKARIKO_NOCTURNE_ENTRY,
-        },
-    }
-}
+# Nocturne of Shadow: the entrances of Kakariko (FieldAndDungeonEntranceEventRequestActor, in Hyrule Field, Death
+# Mountain Trail and the Graveyard, child and adult maps) play AddEventName instead of their arrival event while
+# AddEventFlag is true: KakarikoVillage_Arrive (the burning village, then a map change whose boot event is Nocturne's
+# entry) while SageOfShadow_BurningEventShouldPlayed (adult AND SageOfForest/Fire/Water_IsCompleted_Exp AND NOT
+# Dm_Kakariko_0030), i.e. only once the three temples are finished. They now play Nocturne's entry itself while the
+# player owns the three medallions (NOCTURNE_MEDALLIONS_EXP): the burning village no longer plays. Tried first [game,
+# 2026-11-29]: calling the entry as a sub-flow of the arrival event froze Link (even a bare pouch add), and a copy of
+# the game's map change (step 324) inside the arrival stayed reserved, Link frozen without his position.
+KAKARIKO_ENTRANCES = (16566774110649795047, 1945315880155119726,  # Hyrule Field adult / child
+                      1632227756266432214, 10989174152306720554,  # Death Mountain Trail adult / child
+                      14053432579658385329, 1143018541481239924, 10276125012873389869)  # Graveyard
+KAKARIKO_NOCTURNE_ARRIVAL = {"AddEventFlag": NOCTURNE_MEDALLIONS_EXP, "AddEventName": KAKARIKO_NOCTURNE_ENTRY}
 # Sheik in the crater: the game's own trigger (module DeathMountainCrater_Adult_Prefab_e63c) creates the area
 # Area_c294 while Dm_MelodyGet_Fire has not played AND the SageOfFire quest is before EnterTemple; Link walking in
 # requests SageOfFire_MelodyGetFire (EventRequestActor_0220) as a standalone event, then the end of the event sets the
@@ -195,6 +210,30 @@ CRATER_SHEIK_LOGIC_GRAPH_EDITS = {
                        "source_output": 1}],  # IsBefore
         "string_inputs": [{"node": 5, "expected": "TriggerChallengeSetStep", "input": "StepName",
                            "old": "EnterTemple", "new": "EnterTemp__"}],
+    }
+}
+# Moat ocarina (module HyruleField_Child_Prefab_91f9): created while the DoorOfTime quest equals Step04, set by
+# Zelda's escape (DoorOfTime_Escape), which needs Step03 (Goron and Zora quests completed) after Step02 (Zelda's send-off).
+# With skip_child_zelda the quest stays at Step01: no ocarina even with the three stones [game, 2026-11-29]. The step
+# check becomes "owns the three stones and the Song of Time scene has not played" (fast_songs sets that flag when it
+# gives the items; the module deletes the ocarina once taken anyway). Replaces OPEN_DOOR_OCARINA (Step04 -> Step06).
+MOAT_OCARINA_EXP = "OoTRR_MoatOcarina_Exp"
+MOAT_OCARINA_EXPS = {MOAT_OCARINA_EXP: [("Bool", "IsGet.Item_Stone_Forest"), ("Bool", "IsGet.Item_Stone_Fire"), ("AND",),
+                                        ("Bool", "IsGet.Item_Stone_Water"), ("AND",),
+                                        ("Bool", "HavePlayedEvent.Dm_MelodyGet_Time"), ("NOT",), ("AND",)]}
+MOAT_OCARINA_LOGIC_GRAPH_EDITS = {
+    "HyruleField_Child_Prefab_91f9": {
+        "node": 0,
+        "expected": "HoldChallengeCurrentStepCheckOrder",
+        "expected_inputs": {"ChallengeName": "Work/Challenge/DoorOfTime.game__challenge__Challenge.gyml",
+                            "ChallengeStepName": "Step04"},
+        "template_module": "Market_Adult_Prefab_edc2",
+        "template_node": 3,
+        "template_node_name": "HoldGameDataGetBoolExpSimple",
+        "expression": MOAT_OCARINA_EXP,
+        "output": "Bool",
+        "consumers": [{"node": 2, "expected": "ActorLogicOcarinaTime", "input": "Logic_Create",
+                       "source_output": 2}],  # IsEqual
     }
 }
 # Darunia's Joy: Saria's Song in front of Darunia always runs Get_StoneOfFire:Get_StoneOfFire_PlayOcarina (RSDB
@@ -1403,6 +1442,13 @@ class World:
         return {l.vanilla: placements.get(l.name, l.vanilla) for l in self.song_locations()
                 if placements.get(l.name, l.vanilla) != l.vanilla}
 
+    def fast_songs(self, placements: dict[str, str]) -> dict[str, str]:
+        """fast_songs: {vanilla song: item placed at its location} for every song location (the builder gives it
+        directly in place of the song scene, ModBuilder.FAST_SONGS); empty when the setting is off."""
+        if not self.settings.get("fast_songs"):
+            return {}
+        return {l.vanilla: placements.get(l.name, l.vanilla) for l in self.song_locations()}
+
     def reward_event_changes(self, placements: dict[str, str]) -> dict[str, dict[str, str]]:
         """{scène: {récompense d'origine: nouvelle récompense}} pour les boss dont la récompense change."""
         out: dict[str, dict[str, str]] = {}
@@ -1450,10 +1496,9 @@ class World:
         """Chaînes à remplacer dans les modules de logique (Logic/<module>.logic.module.ainb)."""
         out: dict[str, dict[str, str]] = {}
         out.update(PRELUDE_MODULES)
+        out.update(SARIA_MEADOW_MODULES)
         if self.settings.get("free_time_travel"):
             out.update(FREE_TIME_TRAVEL)
-        if self.settings.get("open_door_of_time"):
-            out.update(OPEN_DOOR_OCARINA)  # l'ocarina des douves apparaît à l'étape Step06
         if self.settings.get("bridge", "vanilla") != "vanilla":
             out.update(BRIDGE_MODULE)
         out.update(ROLLING_GORON_MODULES)
@@ -1462,15 +1507,12 @@ class World:
 
     def logic_graph_edits(self) -> dict[str, dict]:
         """Runtime AI-module gates that cannot be represented by same-length string replacements."""
-        return {**LIGHT_ARROW_LOGIC_GRAPH_EDITS, **CRATER_SHEIK_LOGIC_GRAPH_EDITS}
+        return {**LIGHT_ARROW_LOGIC_GRAPH_EDITS, **CRATER_SHEIK_LOGIC_GRAPH_EDITS, **MOAT_OCARINA_LOGIC_GRAPH_EDITS}
 
     def event_entry_gates(self) -> dict[str, dict[str, dict[str, str]]]:
         """Conditions inserted in scripts: call an existing entry ("entry") or jump to an event ("skip_to") when true."""
-        out = {flow: {entry: dict(gate) for entry, gate in entries.items()}
-               for flow, entries in KAKARIKO_NOCTURNE_ENTRIES.items()}
-        out.update({flow: {entry: dict(gate) for entry, gate in entries.items()}
-                    for flow, entries in DARUNIA_JOY_STEP_GATES.items()})
-        return out
+        return {flow: {entry: dict(gate) for entry, gate in entries.items()}
+                for flow, entries in DARUNIA_JOY_STEP_GATES.items()}
 
     def event_strings(self) -> dict[str, list[tuple[int, str, str, str]]]:
         """Text parameters of precise script events: {flow: [(event, parameter, vanilla text, new text)]}."""
@@ -1506,7 +1548,7 @@ class World:
 
     def bool_exps(self) -> dict[str, list[tuple]]:
         """Expressions booléennes ajoutées aux données de sauvegarde (non sauvegardées)."""
-        out = {**RUNTIME_EVENT_EXPS, **LAKE_OWL_EXPS, **(BOOL_EXPS if self.settings.get("open_door_of_time") else {})}
+        out = {**RUNTIME_EVENT_EXPS, **LAKE_OWL_EXPS, **SARIA_MEADOW_EXPS, **MOAT_OCARINA_EXPS, **(BOOL_EXPS if self.settings.get("open_door_of_time") else {})}
         out.update(bridge_exps(self.settings.get("bridge", "vanilla"), self.settings.get("bridge_count", 0)))
         out.update(ganon_key_exps(self.ganon_key, self.settings.get("ganon_boss_key_count", 0)))
         if self.settings.get("fast_bunny_hood"):
@@ -1559,6 +1601,11 @@ class World:
                                                    "IsNegation": True}}
         out[SHADOW_FALLING_FLOOR] = {"PreFallTime": SHADOW_FALLING_FLOOR_DELAY}
         out[LAKE_OWL] = {"Presence": None}  # see LAKE_OWL
+        if self.settings.get("fast_songs"):
+            for h in REQUIEM_REQUESTS:
+                out[h] = {"RequestEventName": REQUIEM_FAST_EVENT}
+        for h in KAKARIKO_ENTRANCES:  # see KAKARIKO_NOCTURNE_ARRIVAL
+            out[h] = dict(KAKARIKO_NOCTURNE_ARRIVAL)
         if self.settings.get("skip_cutscenes") == "safe":
             for h in KOKIRI_INTERRUPTIONS:
                 out[h] = {"Presence": dict(NEVER_AFTER_INTRO)}

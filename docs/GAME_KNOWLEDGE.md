@@ -184,7 +184,8 @@ confirmed.
   **Saria absent from Sacred Forest Meadow [game]** (2026-11-28, `skip_child_zelda` + open forest, daytime): her
   module (`SacredForestMeadow_Child_Prefab_3265`, ActorLogicNpc created by `DoorOfTime_IsAfter_Step01_Exp`, code 12 =
   "from") should create her; the save had DoorOfTime = Step01, Goto_HyruleCastle = Complete, Zelda's Letter owned,
-  `Dm_MelodyGet_Saria` not played, and the meadow map is vanilla but one chest. Cause unknown (to investigate live).
+  `Dm_MelodyGet_Saria` not played, and the meadow map is vanilla but one chest. Cause: see "Saria absent from Sacred
+  Forest Meadow" below (`DoorOfTime_IsAfter_Step01_Exp` false at Step01).
 - **Values the game derives when it adds an item [files]** (RSDB `ExpansionAvility`): strength =
   `PlayerStatus.LiftGrade` (Enum None / Low / Middle / High), magic = `PlayerStatus.MPMax` / `MP` (240 with the single
   magic in a save, double = 480). Writing only the pouch leaves a bracelet that lifts nothing **[game]** (2026-11-24).
@@ -310,11 +311,20 @@ confirmed.
   `AllSage:Step02`. The runtime graph now replaces that check with `OoTRR_HasShadowSpiritMedallions_Exp`
   (`IsGet.Item_Medal_Shadow` AND `IsGet.Item_Medal_Spirit`) and keeps a guard against replaying
   `Dm_TimeTemple_0130` **[files]** (to test in game).
-- **Nocturne of Shadow (Kakariko, adult)**: on arrival through `Dm_SY_BancChangeArrive`, the runtime gate checks the
-  Forest, Fire, and Water Medallions, adult era, the Kakariko burn event, and that `Dm_MelodyGet_Shadow` has not
-  already played. It then calls the existing local `KakarikoVillage_MelodyGet_Shadow` entry and resumes the arrival
-  flow **[files]** (to test in game). These Sheik/Ocarina reward changes affect in-game triggers only, not placement
-  or reachability rules.
+- **Nocturne of Shadow (Kakariko, adult)** **[game]** (2026-11-29, Longshot, three medallions given by hand, entering
+  from Hyrule Field: Nocturne received, Link free). The entrances of Kakariko (`FieldAndDungeonEntranceEventRequestActor`
+  in Hyrule Field, Death Mountain Trail and the Graveyard, child and adult maps, `world.KAKARIKO_ENTRANCES`) play
+  `AddEventName` instead of their arrival event while `AddEventFlag` is true. The game's values: `KakarikoVillage_Arrive`
+  (the burning village `Dm_Kakariko_0030` + `Dm_Kakariko_0040`, then a map change whose boot event is
+  `Dm_SY_BancChangeArrive:KakarikoVillage_MelodyGet_Shadow`) while `SageOfShadow_BurningEventShouldPlayed` (adult AND
+  `SageOfForest/Fire/Water_IsCompleted_Exp` AND NOT `Dm_Kakariko_0030` played), i.e. only once the three temples are
+  finished: with the medallions alone Sheik never came. They now play `KakarikoVillage_MelodyGet_Shadow` itself while
+  `OoTRR_CanGetNocturne_Exp` (the three medallions, adult, Nocturne's scene not played); the burning village no longer
+  plays. Tried first and dropped: a gate in the arrival entries (`Dm_SY_BancChangeArrive_KakarikoVillage_01/02`)
+  calling Nocturne's entry as a sub-flow crashed (the inserted local sub-flow call had a null script name, see
+  Formats pitfalls), then froze Link (even on a bare pouch add), and a copy of the game's map change (step 324) in the
+  arrival stayed reserved, Link frozen. The logic (`Sheik in Kakariko`) now asks for the three medallions (was the
+  three temples), and `Sheik at Temple` for the Forest Medallion (was `Forest_Temple_Clear`), as the in-game gates.
 - **Sheik in Crater (Fire Bolero)**: the location is adult-only (`is_adult`). The game's own trigger is module
   `DeathMountainCrater_Adult_Prefab_e63c`: the area `Area_c294` exists while `Dm_MelodyGet_Fire` has not played AND
   the `SageOfFire` quest is before `EnterTemple`; Link walking in makes `EventRequestActor_0220` (hash
@@ -343,6 +353,51 @@ confirmed.
   seed's one (seen at Malon: Serenade + Epona's Song). The native module blocks that add; the PC mod retargets the
   call to `GetPouchContent:DisplayGetByActorName` (window only) naming the seed's item
   (`ModBuilder.song_scene_display`) **[files]** (to test in game).
+
+- **`fast_songs`** (2026-11-28): the parent script's `EventTransition` of each song scene is replaced
+  (`ModBuilder._fast_songs`) with a fade-in when `FadeInTypeEventEnd` != 2, a bare pouch add of the seed's item
+  (`PouchSystemActor.EventTriggerAddOrRemovePouchContent`, no get window), then `HavePlayedEvent.<scene>` and the
+  scene's own flags read elsewhere. **[game]** (Longshot, plando `output/plando/fast_songs.json`): Saria gave a Piece of
+  Heart and Sheik in the meadow Saria's Song, Link free after both; Nocturne (Kakariko) and Requiem too (2026-11-29). Parents: Saria `SacredForestMeadow` 0 (a fade-out
+  runs just before), Minuet `SageOfForest` 3, Bolero `SageOfFire` 26, Serenade `SageOfWater` 273 / 275, Nocturne
+  `Dm_SY_BancChangeArrive` 308, Prelude `AllSage` 17, Storms `Npc_Hylia_009_Adult` 55 (after
+  `Dm_SY_Ocarina:PlayOcarinaFree` and the man's talk), Epona `SubEvent_GetEponaSong` 0 (others **[files]**).
+  Navi says the item **[game]** (2026-11-29): right after the gift, `Npc_Navi.EventNaviRequestBallonMessage {Index}`
+  (template `DisplayShop` step 415) asks for one of the mod's balloons ("You got X!", built as the multiworld ones,
+  numbered from the bottom of the free numbers, `ModBuilder._fast_balloons`); Link keeps control.
+  Pitfalls met, all in these area-requested events **[game]**:
+  - **Flags last.** Set first, `HavePlayedEvent.<scene>` deleted the event's own requester (module `_bbc3`: the
+    `EventRequestActor` exists while the scene has not played) and switched Saria's schedule: the event froze.
+  - **No get window.** Every gift with a window froze Link: `Dm_SY_GetInEvent:GetInEvent_NotTurn_NotNpc` (Skull
+    Kid's, item held up), `GetPouchContent:GetPouchContentByActorName` (the song scenes' own) and GetPouchContent's
+    steps inline. Probe flags put the freeze inside `GetPouchContent:OpenGetWindow` (`EventCloseMessageDialog`,
+    `SystemTextNPC.EventTalk`), with or without the fade-out before it, also with `GetPouchContent` added to the
+    event's RSDB `GameAnalyzedEventInfo.SubFlowList` (it is read at boot anyway, `HOS_FS_TRACE`) and with
+    `SystemTextNPC` / `EventCamera` / `Npc_Navi` declared. Cause unknown.
+  - **No call to another script.** `AllSage:MeetSheik_And_Gone` called from Sheik's event crashed the game (`FATAL:
+    indirect call to an address with no function`, as the pickup script's `GetPouchContent` call above). Its two
+    steps are written inline (`AllSage_AwakeSage_Fire_Or_Forest` -> `AllSage_MeetSheik_And_Gone`).
+  Scene side effects kept: `AllSage_MeetSheik_And_Gone` (Sheik scenes), `Market_Adult_GetLightPrelude` (Sheik and his
+  area go), the windmill's `Npc_Hylia_009_Adult_IsStormSongPlayed` and `..._OcarinaStormSong_PlayedFront`,
+  `Forbid_MelodyGet_Epona`. Not kept: `AllSage_MeetSheikCount` + 1 (lines of the skipped Sheik scenes), Bolero's
+  `IsGet.Item_Melody_FireBolero`, the windmill's `IsHighSpeed` / `After_GetStormSong` (talk, slowdown, quest step02),
+  `SageOfWater:Dm_MelodyGet_WaterAfter` (Navi's talk); Prelude and Requiem may chain into the light-arrow scenes
+  (`AllSage:MelodyOfShine` / `MelodyOfSpirit_*`, left to the Temple of Time trigger). The Song of Time's scene also
+  gives the Ocarina of Time: not handled yet.
+  **Requiem [game]** (2026-11-29, Requiem received, Link free): no script plays its scene; a map actor
+  (`Banc/DesertColossus/*_Static`, `EventRequestActor` 5908239113959309063 / 6553787065434503832, module
+  `DesertColossus_Common_665d`, which sets `SageOfSpirit` to Step05 when the event ends) requests the timeline
+  `Dm_MelodyGet_Spilit` itself. It now requests `OoTRR_FastRequiem` (`world.REQUIEM_REQUESTS`), a new EventSetting /
+  GameAnalyzedEventInfo row built exactly as the Navi way back (`ModBuilder._fast_requiem`): rows copied from
+  `NaviTips_Gauntlet_00` unchanged but the flowchart, entry `Stop` of a renamed copy of `WarpEvent` (participate, pouch
+  add, flags). Not run at all (probe flags): a copy of `Market_Child_Field_ChildToAdult` (entry named after the
+  script); the scene's own timeline row turned into a flowchart event (event began, Link held, nothing ran); the
+  `WarpEvent` copy on entry `FaroreWind` with the row's `SubFlowList` emptied. Which of the last two changes mattered
+  is not known.
+  **Pitfall [files + game]**: `insert_flow` wrote a null script-name pointer for a local sub-flow call; the game's own
+  local calls name the empty string, and the null one crashed the game (Kakariko arrival, `CRASH ... read
+  0x100000000000`). Fixed in `formats/evfl.py`. The Kakariko arrival events
+  that once called Nocturne's entry are no longer touched (see Nocturne of Shadow).
 
 ## Gifts (minigames, Great Fairies…) **[files]**
 
@@ -810,12 +865,22 @@ Navi's short lines ("You OK?" after a fall: `Near_18`, `Return000`) are balloons
   Fix: her own NpcSpecialParam takes the grandparent (`Npc_Kokiri_WC_Common`) as `$parent` and copies the other
   fields, so it has no warp list (`world.SARIA_MEADOW_NO_WARP`, applied to every mod). **Validated in game**
   (2026-11-28, Longshot, control pipe): with WarpStandby true and WarpDone false, she stays on her stump, WarpDone
-  stays false, and she gives her song. Not used: setting WarpDone at the start, because module `a766` would then
+  stays false, and she gives her song (that save's state is not known; a new game kept failing, see below). Not used:
+  setting WarpDone at the start, because module `a766` would then
   create the ocarina-holding Saria in the village (WarpDone and the forest stone before `GoToWarpPoint`).
   Pitfalls met on the way: the first build crashed the game in the meadow (`GeneralFormatAsync_`, write to guest
   0x10). The file grew from 196 to 348 bytes and its own RESTBL entry inside the pack was not raised;
   `ModBuilder._write_packs` now raises it (`_raise_inner_entry`). Then a test with the mod reinstalled while Longshot
   was running still showed no Saria (the size table is read at boot): restart Longshot after every install.
+  **Main cause [game, 2026-11-28, Longshot, control pipe]**: on a new game with `skip_child_zelda` (forest open), save
+  and memory at `DoorOfTime = Step01`, `Goto_HyruleCastle = Complete`, Zelda's Letter owned, Saria was absent **with no
+  mod at all**, and Link walking out of and back into her song's event area (`Area_0b11`, module `_bbc3`) started
+  nothing: `DoorOfTime_IsAfter_Step01_Exp` (op 12 on the enum) is false at Step01, so op 12 is most likely "strictly
+  after" (not verified in the code: memory writes to test Step02 were not allowed). Every `*_IsAfter_<step>_Exp` may
+  then mean "past that step". Fix: both meadow modules read `OoTRR_HasZeldaLetterSaria_Exp` = `IsGet.Item_ZeldaLetter`
+  OR the game's expression (`world.SARIA_MEADOW_*`, all mods), as the logic (`Song from Saria`: child + letter)
+  **[game]** (2026-11-28: on the stump, her song's event starts). Also found: `Longshot.get_enum` read the enum's default (+0x18) instead of its current
+  value (+0x1c); fixed.
 
 ## Door of Time, sword, time travel
 

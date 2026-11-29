@@ -127,7 +127,7 @@ class WorldTests(unittest.TestCase):
         self.assertEqual(self.world.start_items(), [])
         door = World(settings_mod.build({"open_door_of_time": True}))
         self.assertEqual(door.start_items(), ["Item_ZeldaLetter", "Item_Melody_ZeldaLullaby"])
-        self.assertIn("HyruleField_Child_Prefab_91f9", door.logic_patches())
+        self.assertIn("HyruleField_Child_Prefab_91f9", door.logic_graph_edits())
         self.assertEqual(door.locations["Song from Ocarina of Time"].region,
                          self.world.locations["Song from Ocarina of Time"].region)
         self.assertEqual(door.start_flags()["#931730378"], "Step06")

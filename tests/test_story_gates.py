@@ -25,14 +25,16 @@ class StoryGateTests(unittest.TestCase):
         state = State(self.world, items)
         return state._check(self.world.locations[location].rule, age)
 
-    def test_sheik_locations_use_temple_clears(self):
-        self.assertFalse(self.can_access("Sheik at Temple", "adult", ["Forest_Medallion"]))
-        self.assertTrue(self.can_access("Sheik at Temple", "adult", ["Forest_Temple_Clear"]))
+    def test_sheik_locations_use_medallions(self):
+        """As the runtime gates (world.PRELUDE_*, NOCTURNE_MEDALLIONS_EXP): with shuffled rewards a temple clear does
+        not bring its medallion, and the game's own quest gates are replaced."""
+        self.assertTrue(self.can_access("Sheik at Temple", "adult", ["Forest_Medallion"]))
+        self.assertFalse(self.can_access("Sheik at Temple", "adult", ["Forest_Temple_Clear"]))
 
         medallions = ["Forest_Medallion", "Fire_Medallion", "Water_Medallion"]
         clears = ["Forest_Temple_Clear", "Fire_Temple_Clear", "Water_Temple_Clear"]
-        self.assertFalse(self.can_access("Sheik in Kakariko", "adult", medallions))
-        self.assertTrue(self.can_access("Sheik in Kakariko", "adult", clears))
+        self.assertTrue(self.can_access("Sheik in Kakariko", "adult", medallions))
+        self.assertFalse(self.can_access("Sheik in Kakariko", "adult", clears))
 
     def test_light_arrow_cutscene_uses_shadow_and_spirit_medallions(self):
         temple_clears = ["Shadow_Temple_Clear", "Spirit_Temple_Clear"]
@@ -74,12 +76,13 @@ class StoryGateTests(unittest.TestCase):
         self.assertEqual(patch["event_strings"]["Get_StoneOfFire"],
                          [[16, "GameDataName", "Get_StoneOfFire_IsAfter_SariaMelodyPlay_Exp", DARUNIA_JOY_DONE_EXP]])
 
-    def test_ocarina_checks_use_child_dungeon_clears(self):
+    def test_ocarina_checks_use_stones(self):
+        """As the moat module (world.MOAT_OCARINA_*): the ocarina is there once Link owns the three stones."""
         stones = ["Kokiri_Emerald", "Goron_Ruby", "Zora_Sapphire"]
         clears = ["Deku_Tree_Clear", "Dodongos_Cavern_Clear", "Jabu_Jabus_Belly_Clear"]
         for location in ("HF Ocarina of Time Item", "Song from Ocarina of Time"):
-            self.assertFalse(self.can_access(location, "child", stones), location)
-            self.assertTrue(self.can_access(location, "child", clears), location)
+            self.assertTrue(self.can_access(location, "child", stones), location)
+            self.assertFalse(self.can_access(location, "child", clears), location)
 
         event_names = {event.name for event in self.world.events}
         self.assertTrue(set(clears) <= event_names)

@@ -181,8 +181,8 @@ class Longshot:
         mgr = self.gamedata_manager()
         index = self._lookup(h, mgr, ENUM_TABLE, ENUM_TABLE_SIZE)
         if index is None:
-            return Nonec
-        current = self.u32(self.u64(mgr + 0x258) + index * 0x38 + 0x18)
+            return None
+        current = self.u32(self.u64(mgr + 0x258) + index * 0x38 + 0x1c)
         return next((v for v in values if flag_hash(v) == current), None)
 
     # ---- writes (HOS_CONTROL_MEM=rw) ----

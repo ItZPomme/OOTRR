@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from ootrr import settings as settings_mod  # noqa: E402
 from ootrr.search import RETURN_TO_CHILD, State  # noqa: E402
-from ootrr.world import (LIGHT_ARROW_MEDALLIONS_EXP, NOCTURNE_MEDALLIONS_EXP, World)  # noqa: E402
+from ootrr.world import (KAKARIKO_ENTRANCES, LIGHT_ARROW_MEDALLIONS_EXP, NOCTURNE_MEDALLIONS_EXP, World)  # noqa: E402
 
 
 class PreludeTest(unittest.TestCase):
@@ -49,30 +49,16 @@ class PreludeTest(unittest.TestCase):
                 ("Bool", "Sequence_IsChildhood"),
                 ("NOT",),
                 ("AND",),
-                ("Bool", "HavePlayedEvent.Dm_Kakariko_0040"),
-                ("AND",),
                 ("Bool", "HavePlayedEvent.Dm_MelodyGet_Shadow"),
                 ("NOT",),
                 ("AND",),
             ],
         )
-        arrival_gates = world.event_entry_gates()["Dm_SY_BancChangeArrive"]
-        self.assertEqual(
-            {name: arrival_gates[name] for name in (
-                "Dm_SY_BancChangeArrive_KakarikoVillage_01",
-                "Dm_SY_BancChangeArrive_KakarikoVillage_02",
-            )},
-            {
-                "Dm_SY_BancChangeArrive_KakarikoVillage_01": {
-                    "condition": NOCTURNE_MEDALLIONS_EXP,
-                    "entry": "KakarikoVillage_MelodyGet_Shadow",
-                },
-                "Dm_SY_BancChangeArrive_KakarikoVillage_02": {
-                    "condition": NOCTURNE_MEDALLIONS_EXP,
-                    "entry": "KakarikoVillage_MelodyGet_Shadow",
-                },
-            },
-        )
+        changes = world.actor_changes()
+        for h in KAKARIKO_ENTRANCES:
+            self.assertEqual(changes[h], {"AddEventFlag": NOCTURNE_MEDALLIONS_EXP,
+                                          "AddEventName": "KakarikoVillage_MelodyGet_Shadow"})
+        self.assertNotIn("Dm_SY_BancChangeArrive", world.event_entry_gates())
         light_arrow_edit = world.logic_graph_edits()["Market_Adult_Prefab_c668"]
         self.assertEqual(light_arrow_edit["expected"], "HoldChallengeCurrentStepCheckOrder")
         self.assertEqual(light_arrow_edit["expected_inputs"]["ChallengeStepName"], "Step02")

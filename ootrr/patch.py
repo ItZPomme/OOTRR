@@ -90,6 +90,7 @@ def build_patch(world: World, result: Result, seed_hash: str, remote_chains: boo
         "gift_progressive": {},  # filled below (needs the chests)
         "moat_items": list(world.moat_items(result.placements)),
         "song_gives": world.song_gives(result.placements),
+        "fast_songs": world.fast_songs(result.placements),
         "ocarina_guard": not world.settings.get("shuffle_ocarinas"),
         "start_warp": _start_warp(world),
         "logic_patches": world.logic_patches(),

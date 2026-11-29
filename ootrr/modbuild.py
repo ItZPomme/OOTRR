@@ -131,6 +131,7 @@ class ModBuilder:
         event_skips = event_skips or {}
         timeline_skips = timeline_skips or {}
         song_scenes = self._song_scene_flows()
+        fast_songs = self._fast_song_flows()
         guards = [g for g in self.EVENT_GUARDS]
         if self.ocarina_guard:
             guards.append(None)  # garde de l'Ocarina des fées (OCARINA_GUARD)
@@ -148,12 +149,13 @@ class ModBuilder:
             | ({self.START_FLOW} if self.spawn_branch else set())
             | ({self.SONG_FLOW} if self.song_gives else set())
             | set(song_scenes)
+            | set(fast_songs)
             | set(event_skips)
             | set(timeline_skips)
             | set(event_entry_gates)
             | ({self.COLLAPSE_FLOW} if self.skip_collapse else set())
             | ({self.START_FLOW} if start_items or start_warp or questions else set())
-            | ({self.MOAT_FLOW} if moat_gate else set())
+            | ({self.MOAT_FLOW} if moat_gate or self._fast_moat_on() else set())
             | ({self.SCRUB_FLOW} if scrub_sales else set())
         )
         if self.given_flags:
@@ -276,6 +278,9 @@ class ModBuilder:
             if flow in song_scenes:
                 new, scene_report = self._song_scene_get(new, *song_scenes[flow])
                 report += [f"{flow}: {r}" for r in scene_report]
+            if flow in fast_songs:  # after _given_flag: its flag step leads to the scene step replaced here
+                new, fast_report = self._fast_songs(new, fast_songs[flow])
+                report += [f"{flow}: {r}" for r in fast_report]
             if self.spawn_branch and flow == self.START_FLOW:
                 new, spawn_nodes = self._spawn_nodes(new)
                 new, spawn_report = insert_flow(new, self.START_ENTRY, spawn_nodes)
@@ -283,6 +288,9 @@ class ModBuilder:
             if moat_gate and flow == self.MOAT_FLOW:
                 new, moat_report = insert_flow(new, self.MOAT_ENTRY, self._moat_gate(new))
                 report += moat_report
+            if flow == self.MOAT_FLOW and self._fast_moat_on():
+                new, moat_report = self._fast_moat(new, moat_gate)
+                report += [f"{flow}: {r}" for r in moat_report]
             for entry, gate in event_entry_gates.get(flow, {}).items():
                 from .formats.evfl import ensure_actor_member, find_query
 
@@ -1262,6 +1270,215 @@ class ModBuilder:
             report += r
         return flow, report
 
+    # fast_songs (PC-built mod): the parent script's step that plays a song scene (EventTransition Dm_MelodyGet_*) is
+    # replaced with: a fade-in (as _skip_timelines: when FadeInTypeEventEnd != 2), the seed's item added to the pouch,
+    # then HavePlayedEvent.<scene> and the scene's own flags that the rest of the game reads. No lesson, no text.
+    # {vanilla song: (parent script, scene, Bool flags set to true, Sheik leaves)}. Not here: Requiem (Desert Colossus
+    # map actor EventRequestActor), Song of Time (moat scene, also gives the Ocarina of Time), Lullaby and Sun's Song
+    # (not asked for). The scenes' AllSage light-arrow branches (MelodyOfShine / MelodyOfSpirit) are left to the
+    # Temple of Time trigger. Not copied: Bolero's IsGet.Item_Melody_FireBolero (the add sets the given item's flag),
+    # the windmill's IsHighSpeed (After_GetStormSong clears it again), SageOfWater:Dm_MelodyGet_WaterAfter (Navi's
+    # talk), AllSage_MeetSheikCount + 1 (picks the lines of the Sheik scenes skipped here).
+    # Found in game (Longshot, 2026-11-28, Saria and Sheik in Sacred Forest Meadow):
+    # - The flags come last: the maps read HavePlayedEvent.<scene> live to delete the actor that requested this event
+    #   and to change the NPC's schedule; set first, the event lost its requester and froze.
+    # - The gift is a bare pouch add (POUCH_ACTION, as at the start and at the moat): Saria's Piece of Heart arrived.
+    #   Every gift with a get window froze Link in these area-requested events: Dm_SY_GetInEvent:
+    #   GetInEvent_NotTurn_NotNpc (Skull Kid's, item held up), GetPouchContent:GetPouchContentByActorName (the song
+    #   scenes' own) and GetPouchContent's steps inline: probe flags put the freeze inside GetPouchContent:OpenGetWindow,
+    #   with or without the fade-out before it, with GetPouchContent in the event's RSDB SubFlowList and SystemTextNPC
+    #   declared. Cause unknown.
+    # - A call to another script (AllSage:MeetSheik_And_Gone) crashed the game at Sheik's (FATAL: indirect call to an
+    #   address with no function, as the pickup script's GetPouchContent call, see GAME_KNOWLEDGE): its two steps are
+    #   written here instead (AllSage_AwakeSage_Fire_Or_Forest -> AllSage_MeetSheik_And_Gone).
+    FAST_SONGS = {
+        "Item_Melody_SariaSong": ("SacredForestMeadow", "Dm_MelodyGet_Saria", (), False),
+        "Item_Melody_ForestMinuet": ("SageOfForest", "Dm_MelodyGet_Forest", (), True),
+        "Item_Melody_FireBolero": ("SageOfFire", "Dm_MelodyGet_Fire", (), True),
+        "Item_Melody_WaterSerenade": ("SageOfWater", "Dm_MelodyGet_Water", (), True),
+        "Item_Melody_ShadowNocturne": ("Dm_SY_BancChangeArrive", "Dm_MelodyGet_Shadow", (), False),
+        "Item_Melody_LightPrelude": ("AllSage", "Dm_MelodyGet_Shine", ("Market_Adult_GetLightPrelude",), False),
+        "Item_Melody_StormSong": ("Npc_Hylia_009_Adult", "Dm_MelodyGet_Storm",
+                                  ("Npc_Hylia_009_Adult_IsStormSongPlayed",
+                                   "KakarikoVillage_Npc_Hylia_009_OcarinaStormSong_PlayedFront"), False),
+        "Item_Melody_EponaSong": ("SubEvent_GetEponaSong", "Dm_MelodyGet_Epona", ("Forbid_MelodyGet_Epona",), False),
+    }
+    FAST_SHEIK_GONE = ("AllSage_AwakeSage_Fire_Or_Forest", "AllSage_MeetSheik_And_Gone")
+
+    fast_songs: dict[str, str] = {}  # {vanilla song: item given at its location} (patch "fast_songs")
+
+    # Requiem of Spirit: no script plays its scene. A map actor of Desert Colossus (EventRequestActor, module
+    # DesertColossus_Common_665d: while Link is in Area_3baa and the scene has not played; the module sets the
+    # SageOfSpirit quest to Step05 when the event ends) requests the timeline Dm_MelodyGet_Spilit itself. With
+    # fast_songs it requests the mod's event instead (world.REQUIEM_REQUESTS), built as the way back (_write_navi_return):
+    # new EventSetting / GameAnalyzedEventInfo rows copied from FAST_REQUIEM_ROW, on the first entry point of a renamed
+    # copy of FAST_REQUIEM_TEMPLATE, which gives the item, then sets the scene's flag and Sheik's departure.
+    # **[game]** (Longshot, 2026-11-29): works, Requiem received, Link free. On the way (probe flags): the map actor
+    # requests a new row fine (the way back's own Colossus row asked its question there). Not run at all: a copy of
+    # Market_Child_Field_ChildToAdult (entry named after the script); the scene's own (timeline) row turned into a
+    # flowchart event (event began, Link held, nothing ran); this copy on entry FaroreWind with the row's SubFlowList
+    # emptied. Run: entry Stop, row kept as its template (SubFlowList NaviEventCommon). Which of the two mattered is
+    # not known: keep both.
+    FAST_REQUIEM = ("Item_Melody_SpiritRequiem", "Dm_MelodyGet_Spilit", "OoTRR_FastRequiem")
+    FAST_REQUIEM_TEMPLATE = "WarpEvent"  # script, as the way back (RETURN_BASE)
+    FAST_REQUIEM_ENTRY = "Stop"  # the entry point the way back uses outside (asked in Desert Colossus, works)
+    FAST_REQUIEM_ROW = "NaviTips_Gauntlet_00"  # RSDB rows copied, as the way back (RETURN_ROW)
+
+    def _fast_requiem(self, out_romfs: Path) -> tuple[dict[str, dict[str, dict]], list[str]]:
+        from .formats.evfl import ensure_actor_member, find_action, find_query, insert_flow, rename_flow
+
+        song, scene, event = self.FAST_REQUIEM
+        item = (self.fast_songs or {}).get(song)
+        if not item:
+            return {}, []
+        folder = self.romfs / "Event" / "EventFlow"
+        load = lambda n: self.codec.decompress(folder / f"{n}.bfevfl.zs")
+        raw, door, pouch = load(self.FAST_REQUIEM_TEMPLATE), load(self.TIMELINE_TEMPLATE), load(self.POUCH_TEMPLATE)
+        gd = "GameDataActor"
+        from .formats.evfl import _dic_names, _flowchart_full
+        entry = self.FAST_REQUIEM_ENTRY
+        if entry not in _dic_names(raw, _flowchart_full(raw)["entry_dic"]):
+            raise KeyError(f"{self.FAST_REQUIEM_TEMPLATE}: no entry {entry}")
+        flow = rename_flow(raw, self.FAST_REQUIEM_TEMPLATE, event)
+        flow = ensure_actor_member(flow, *self.POUCH_ACTION[:1], "action", self.POUCH_ACTION[1])
+        setb = (door, find_action(door, gd, "EventTriggerSetGameDataBool"))
+        ask = (door, find_query(door, gd, "EventQueryIsGameDataBool"))
+        # Link joins first, as in the area-requested events that work (Saria's): without it the HUD went away but
+        # nothing ran and Link could walk out [game, 2026-11-29]
+        meadow = load("SacredForestMeadow")
+        flow = ensure_actor_member(flow, "Player_Event", "action", "EventTriggerParticipateEvent")
+        flow, navi = self._fast_navi_node(flow, song)
+        nodes = [{"actor": "Player_Event", "action": "EventTriggerParticipateEvent",
+                  "template": (meadow, find_action(meadow, "Player_Event", "EventTriggerParticipateEvent")), "next": 1},
+                 {"actor": self.POUCH_ACTION[0], "action": self.POUCH_ACTION[1],
+                  "template": (pouch, find_action(pouch, *self.POUCH_ACTION)), "set": {"Actor": item}, "next": 2},
+                 dict(navi, next=3),
+                 {"actor": gd, "action": "EventTriggerSetGameDataBool", "template": setb,
+                  "set": {"GameDataName": f"HavePlayedEvent.{scene}", "Value": 1}, "next": 4},
+                 {"actor": gd, "query": "EventQueryIsGameDataBool", "template": ask,
+                  "set": {"GameDataName": self.FAST_SHEIK_GONE[0]}, "cases": {0: 5, 1: None}},
+                 {"actor": gd, "action": "EventTriggerSetGameDataBool", "template": setb,
+                  "set": {"GameDataName": self.FAST_SHEIK_GONE[1], "Value": 1}, "next": None}]
+        new, _ = insert_flow(flow, entry, nodes)
+        src_rel = f"Event/EventFlow/{self.FAST_REQUIEM_TEMPLATE}.bfevfl"
+        rel = f"Event/EventFlow/{event}.bfevfl"
+        self.restbl.set(rel, self.restbl.get(src_rel) + max(0, len(new) - len(raw)))
+        dest = out_romfs / (rel + ".zs")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(self.codec.compress(dest.name, new))
+        rows = {"EventSetting": {event: {"__new": True, "__copy_from": self.FAST_REQUIEM_ROW, "EntryPointName": entry,
+                                         "FlowchartFileName": f"Work/Event/EventFlow/{event}.evfc"}},
+                "GameAnalyzedEventInfo": {event: {"__new": True, "__copy_from": self.FAST_REQUIEM_ROW}}}
+        return rows, [f"{event}.bfevfl: Requiem's location gives {item} (copy of {self.FAST_REQUIEM_TEMPLATE})"]
+
+    # Navi says what the fast gift gave (no get window works in these events): one balloon per check, asked for by
+    # Npc_Navi.EventNaviRequestBallonMessage {Index} (template FAST_NAVI_TEMPLATE) right after the gift. The balloons
+    # are built as the multiworld ones (_write_navi_balloons), numbered from the bottom of the free numbers
+    # (mw_navi.NUMBERS, whose multiworld balloons start from the top). Text in English, as the multiworld's.
+    FAST_NAVI_TEMPLATE = ("DisplayShop", "Npc_Navi", "EventNaviRequestBallonMessage")
+    FAST_MOAT_KEY = "moat"
+
+    def _fast_balloons(self) -> dict[str, tuple[int, tuple[str, ...]]]:
+        """{song or FAST_MOAT_KEY: (balloon number, items named)} for every fast gift of this mod."""
+        from .mw_navi import NUMBERS
+        fast = self.fast_songs or {}
+        keys = [s for s in sorted(fast) if s in self.FAST_SONGS or s == self.FAST_REQUIEM[0]]
+        gifts = {s: (fast[s],) for s in keys}
+        if self._fast_moat_on():
+            gifts[self.FAST_MOAT_KEY] = tuple(self.moat_items)
+        numbers = list(reversed(NUMBERS))
+        return {key: (numbers[i], items) for i, (key, items) in enumerate(sorted(gifts.items()))}
+
+    def _fast_navi_node(self, flow: bytes, key: str) -> tuple[bytes, dict]:
+        from .formats.evfl import ensure_actor_member, find_action
+        src_flow, actor, action = self.FAST_NAVI_TEMPLATE
+        src = self.codec.decompress(self.romfs / "Event" / "EventFlow" / f"{src_flow}.bfevfl.zs")
+        template = find_action(src, actor, action)
+        if template is None:
+            raise KeyError(f"{src_flow}: no {actor}.{action}")
+        flow = ensure_actor_member(flow, actor, "action", action)
+        return flow, {"actor": actor, "action": action, "template": (src, template),
+                      "set": {"Index": self._fast_balloons()[key][0]}}
+
+    def _fast_navi_texts(self) -> dict[str, bytes]:
+        from .formats.msbt import tag
+        from .mw_log import labeller
+        from .mw_navi import LINE
+        label, on, off = labeller(self.romfs), tag(0, 3, b"\x00\x00"), tag(0, 3, b"\xff\xff")
+        out = {}
+        for number, items in self._fast_balloons().values():
+            names = [self.MW_TEXT_FORBIDDEN.sub("", label(i)) or "an item" for i in items]
+            plain = "You got " + " and ".join(names) + "!"
+            body = b" and ".join(on + n.encode() + off for n in names)
+            gap = b" " if len(plain) <= LINE else b"\n"
+            out[self._navi_label(number)] = b"You got" + gap + body + b"!"
+        return out
+
+    def _fast_song_flows(self) -> dict[str, list[tuple[str, str]]]:
+        """{parent script: [(vanilla song, item)]} for the fast_songs this mod handles."""
+        out: dict[str, list[tuple[str, str]]] = {}
+        for song, item in sorted((self.fast_songs or {}).items()):
+            if song in self.FAST_SONGS:
+                out.setdefault(self.FAST_SONGS[song][0], []).append((song, item))
+        return out
+
+    def _fast_songs(self, flow: bytes, songs: list[tuple[str, str]]) -> tuple[bytes, list[str]]:
+        from .formats.evfl import (_flowchart_full, ensure_actor_member, find_action, find_action_events, find_query,
+                                   insert_flow)
+        from .tools.events import event_line
+
+        folder = self.romfs / "Event" / "EventFlow"
+        load = lambda n: self.codec.decompress(folder / f"{n}.bfevfl.zs")
+        door, pouch = load(self.TIMELINE_TEMPLATE), load(self.POUCH_TEMPLATE)
+        gd = "GameDataActor"
+        templates = {"set": (door, find_action(door, gd, "EventTriggerSetGameDataBool")),
+                     "ask": (door, find_query(door, gd, "EventQueryIsGameDataBool")),
+                     "fade": (door, find_action(door, "UISystemActor", "EventEventFadeIn")),
+                     "gift": (pouch, find_action(pouch, *self.POUCH_ACTION))}
+        if None in [t[1] for t in templates.values()]:
+            raise KeyError("fast_songs: template steps not found")
+        report = []
+        for song, item in songs:
+            _, scene, flags, gone = self.FAST_SONGS[song]
+            steps = find_action_events(flow, *self.TIMELINE_TRANSITION, scene)
+            if not steps:
+                raise KeyError(f"fast_songs: step of {scene} not found")
+            flow = ensure_actor_member(flow, gd, "action", "EventTriggerSetGameDataBool")
+            flow = ensure_actor_member(flow, self.POUCH_ACTION[0], "action", self.POUCH_ACTION[1])
+            if gone:
+                flow = ensure_actor_member(flow, gd, "query", "EventQueryIsGameDataBool")
+            for step in steps:
+                fade = "'FadeInTypeEventEnd': '2'" not in event_line(flow, step)[0]
+                if fade:
+                    flow = ensure_actor_member(flow, "UISystemActor", "action", "EventEventFadeIn")
+                nodes = []
+                if fade:
+                    nodes.append({"actor": "UISystemActor", "action": "EventEventFadeIn", "template": templates["fade"]})
+                gift_at = _flowchart_full(flow)["n_events"] + len(nodes)  # insert_flow appends the nodes in order
+                nodes.append({"actor": self.POUCH_ACTION[0], "action": self.POUCH_ACTION[1],
+                              "template": templates["gift"], "set": {"Actor": item}})
+                flow, navi = self._fast_navi_node(flow, song)
+                nodes.append(navi)
+                nodes += [{"actor": gd, "action": "EventTriggerSetGameDataBool", "template": templates["set"],
+                           "set": {"GameDataName": f, "Value": 1}} for f in (f"HavePlayedEvent.{scene}",) + tuple(flags)]
+                for k, node in enumerate(nodes):
+                    node["next"] = k + 1
+                if gone:
+                    at = len(nodes)
+                    nodes += [{"actor": gd, "query": "EventQueryIsGameDataBool", "template": templates["ask"],
+                               "set": {"GameDataName": self.FAST_SHEIK_GONE[0]}, "cases": {0: at + 1, 1: "after"}},
+                              {"actor": gd, "action": "EventTriggerSetGameDataBool", "template": templates["set"],
+                               "set": {"GameDataName": self.FAST_SHEIK_GONE[1], "Value": 1}}]
+                nodes[-1]["next"] = "after"
+                flow, _ = insert_flow(flow, f"FastSong_{scene}", nodes, before=step)
+                report.append(f"{scene}: step {step} -> {item} given directly"
+                              f"{' (+ fade-in)' if fade else ''}")
+                chain = self.song_progressive.get(song)
+                if chain:
+                    flow, r = self._progressive_gift(flow, [[gift_at, "Actor", item, chain]])
+                    report += r
+        return flow, report
+
     # menu natif : point d'apparition choisi en jeu ; l'introduction lit deux entiers GameData
     # `spawn_branch_entry` = (dizaines, unités) de k (0 = rien, k = téléportation vers spawn_branch[k - 1]).
     # Une question EventQueryGameDataIntBranch ne gère que 16 cas : avec 34, la valeur 22 a mené au cas 15
@@ -1844,6 +2061,51 @@ class ModBuilder:
                                                "cases": {0: "old", 1: "after"}}], before=idx)
         return new, report + [f"{name}: {value} seulement si {flag}"]
 
+    # fast_songs at the moat: the step of DoorOfTime_GetOcarinaOfTime that plays Dm_MelodyGet_Time (the ocarina and
+    # the Song of Time) becomes: Link joins, the two items (moat_items; already given by _moat_gate with the door
+    # open), the scene's flags, and with the door closed the quest step Step05 of Dm_MelodyGet_Time_After (copy of
+    # step 4: the door then opens with the Song of Time). Not kept: Dm_MelodyGet_Time_After's warp of Link to the end
+    # of Zelda's escape, camera, Navi and music.
+    FAST_MOAT_SCENE, FAST_MOAT_STEP05 = "Dm_MelodyGet_Time", 4
+    FAST_MOAT_FLAGS = ("HavePlayedEvent.Dm_MelodyGet_Time", "MelodyGet_Time_EndConversationWithZelda")
+
+    def _fast_moat_on(self) -> bool:
+        return "Item_Melody_TimeSong" in (self.fast_songs or {})
+
+    def _fast_moat(self, flow: bytes, door_open: bool) -> tuple[bytes, list[str]]:
+        from .formats.evfl import ensure_actor_member, find_action, find_action_events, insert_flow
+        from .tools.events import event_line
+
+        folder = self.romfs / "Event" / "EventFlow"
+        load = lambda n: self.codec.decompress(folder / f"{n}.bfevfl.zs")
+        door, pouch, meadow = load(self.TIMELINE_TEMPLATE), load(self.POUCH_TEMPLATE), load("SacredForestMeadow")
+        steps = find_action_events(flow, *self.TIMELINE_TRANSITION, self.FAST_MOAT_SCENE)
+        if len(steps) != 1:
+            raise KeyError(f"{self.MOAT_FLOW}: {len(steps)} steps play {self.FAST_MOAT_SCENE}")
+        if "'Step05'" not in event_line(flow, self.FAST_MOAT_STEP05)[0]:
+            raise KeyError(f"{self.MOAT_FLOW}: step {self.FAST_MOAT_STEP05} is not the quest's Step05")
+        gd = "GameDataActor"
+        for actor, action in (("Player_Event", "EventTriggerParticipateEvent"), self.POUCH_ACTION,
+                              (gd, "EventTriggerSetGameDataBool")):
+            flow = ensure_actor_member(flow, actor, "action", action)
+        nodes = [{"actor": "Player_Event", "action": "EventTriggerParticipateEvent",
+                  "template": (meadow, find_action(meadow, "Player_Event", "EventTriggerParticipateEvent"))}]
+        if not door_open:
+            nodes += [{"actor": self.POUCH_ACTION[0], "action": self.POUCH_ACTION[1],
+                       "template": (pouch, find_action(pouch, *self.POUCH_ACTION)), "set": {"Actor": item}}
+                      for item in self.moat_items]
+        flow, navi = self._fast_navi_node(flow, self.FAST_MOAT_KEY)
+        nodes.append(navi)
+        nodes += [{"actor": gd, "action": "EventTriggerSetGameDataBool",
+                   "template": (door, find_action(door, gd, "EventTriggerSetGameDataBool")),
+                   "set": {"GameDataName": f, "Value": 1}} for f in self.FAST_MOAT_FLAGS]
+        if not door_open:
+            nodes.append({"copy_event": self.FAST_MOAT_STEP05})
+        for k, node in enumerate(nodes):
+            node["next"] = k + 1 if k + 1 < len(nodes) else "after"
+        flow, _ = insert_flow(flow, "FastMoat", nodes, before=steps[0])
+        return flow, [f"{self.FAST_MOAT_SCENE}: step {steps[0]} -> {' + '.join(self.moat_items)} given directly"]
+
     def _moat_gate(self, flow: bytes) -> list[dict]:
         """Douves : avec les 3 pierres, l'Ocarina du Temps et le Chant du Temps sont donnés
         directement (sans dépendre de la scène de Zelda), puis la scène habituelle se joue."""
@@ -2178,7 +2440,7 @@ class ModBuilder:
             dest = out_romfs / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(self.codec.compress(dest.name, new) if rel.endswith(".zs") else new)
-        return [f"{self.NAVI_PACK}: {len(balloons)} multiworld balloons"]
+        return [f"{self.NAVI_PACK}: {len(balloons)} Navi balloons (multiworld, fast_songs)"]
 
     def _write_mw_actors(self, mw_actors: dict[str, dict[str, str]], out_romfs: Path) -> dict[str, dict[str, dict]]:
         """Actors dropped by the multiworld chests: copies of the placeholder key (multiworld.REMOTE_PLACEHOLDER,
@@ -2523,6 +2785,11 @@ class ModBuilder:
             report += self._write_logic_ints(logic_ints, out_romfs)
         navi = (ainb_edits or {}).get("navi_return")
         navi_texts = self._navi_texts(mw_navi["balloons"]) if mw_navi else None
+        fast_balloons = {str(n): [] for n, _ in self._fast_balloons().values()}
+        if fast_balloons:
+            if mw_navi and set(fast_balloons) & {str(n) for n in mw_navi["balloons"]}:
+                raise ValueError("fast_songs and multiworld balloons share numbers")
+            navi_texts = {**(navi_texts or {}), **self._fast_navi_texts()}
         if scrub_sales or questions or mw_actors or navi or navi_texts:
             progressive_items = {step[0] for chain in (scrub_progressive or {}).values() for step in chain}
             items = sorted(set(scrub_sales or {}) | progressive_items | set(self.scrub_message_items)) \
@@ -2530,8 +2797,8 @@ class ModBuilder:
             report += self._write_messages(items, out_romfs, questions or [],
                                            self._mw_texts(mw_actors) if mw_actors else None, bool(navi),
                                            navi_texts)
-        if mw_navi:
-            report += self._write_navi_balloons(mw_navi["balloons"], out_romfs)
+        if mw_navi or fast_balloons:
+            report += self._write_navi_balloons({**(mw_navi or {}).get("balloons", {}), **fast_balloons}, out_romfs)
         if key_events or mw_events:
             report += self._write_key_flows(key_events or {}, out_romfs, mw_events)
         if pack_changes:
@@ -2568,6 +2835,10 @@ class ModBuilder:
                 rsdb_all.setdefault(table, {}).update(rows)
             report.append(f"{len(mw_actors)} multiworld chest items created, {len(self.mw_models)} with their item's "
                           f"model")
+        requiem_rows, requiem_report = self._fast_requiem(out_romfs)
+        report += requiem_report
+        for table, rows in requiem_rows.items():
+            rsdb_all.setdefault(table, {}).update(rows)
         if rsdb_all:
             report += self._write_rsdb(rsdb_all, out_romfs)
 
