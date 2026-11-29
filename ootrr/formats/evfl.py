@@ -360,6 +360,15 @@ def find_subflow_events(d: bytes, flow: str, entry: str, param: str, value: str)
     return out
 
 
+def entry_event(d: bytes, entry: str) -> int:
+    """Index of the first event of an entry point."""
+    fc = _flowchart_full(d)
+    names = _dic_names(d, fc["entry_dic"])
+    if entry not in names:
+        raise KeyError(f"entry point not found: {entry} (known: {names})")
+    return struct.unpack_from("<H", d, fc["entries"] + names.index(entry) * ENTRY_SIZE + 0x1C)[0]
+
+
 def retarget_subflows(d: bytes, edits: list[tuple[int, str, dict[str, str]]]) -> bytes:
     """Points sub-flow calls at another entry of the same flow and rewrites text parameters:
     [(event, new entry, {parameter: new text})]. The flow name stays."""

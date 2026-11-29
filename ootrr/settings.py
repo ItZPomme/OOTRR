@@ -157,6 +157,10 @@ SETTINGS: dict[str, tuple[Any, Any, str]] = {
               "says where an important item of yours is (way of the hero first, each hint on three stones), and "
               "Ganondorf says where the Light Arrows are. In a multiworld seed a hint names the world of the "
               "player who holds the item"),
+    # PC-built mod only (common ocarina script Dm_SY_Ocarina); added last, see small_keys
+    "free_scarecrow": (False, bool,
+                       "Free Scarecrow: taking out the ocarina at a spot where Pierre the scarecrow can be called "
+                       "makes him appear at once, without playing the Scarecrow's Song"),
 }
 # settings that are a condition with a count: {condition: count setting}; the count's limit per condition
 COUNT_SETTINGS = {"bridge": "bridge_count", "ganon_boss_key": "ganon_boss_key_count"}

@@ -155,6 +155,7 @@ class ModBuilder:
             | set(timeline_skips)
             | set(event_entry_gates)
             | ({self.COLLAPSE_FLOW} if self.skip_collapse else set())
+            | ({self.SCARECROW_FLOW} if self.free_scarecrow else set())
             | ({self.GOSSIP_FLOW} if (self.hints or {}).get("stones") else set())
             | ({self.GANON_FLOW} if (self.hints or {}).get("ganon") else set())
             | ({self.START_FLOW} if start_items or start_warp or questions else set())
@@ -255,6 +256,9 @@ class ModBuilder:
             if self.skip_collapse and flow == self.COLLAPSE_FLOW:
                 new, collapse_report = self._skip_tower_collapse(new)
                 report += collapse_report
+            if self.free_scarecrow and flow == self.SCARECROW_FLOW:
+                new, scarecrow_report = self._free_scarecrow(new)
+                report += scarecrow_report
             if flow == self.GOSSIP_FLOW and (self.hints or {}).get("stones"):
                 new, hint_report = self._gossip_hints(new)
                 report += hint_report
@@ -2058,6 +2062,28 @@ class ModBuilder:
             {"copy_event": set_true, "set": {"GameDataName": self.COLLAPSE_FLAG}, "next": 1},
             {"copy_event": warp, "set": dict(self.COLLAPSE_WARP), "next": "after"}], before=warp)
         return new, report + [f"{self.COLLAPSE_FLOW}: tower collapse skipped (straight to Ganon's arena)"]
+
+    # Free Scarecrow (setting free_scarecrow). Taking out the ocarina runs Dm_SY_Ocarina:EntryPoint0 (free play). After
+    # the Scarecrow's Song, PlayAuto asks GameSystemActor.EventQueryCheckContactAreaCanCallPierre (0 = Link in no
+    # AreaCanCallPierre, 1 to 16 = which spot) and AppearPierreEventTransition (asks it again) plays that spot's
+    # AppearPierre_* event, which sets Appear_SCARECROW_* (Pierre present, the call areas gone). The same question is
+    # asked at the start of EntryPoint0, before the ocarina is raised: in a call area, straight to that transition.
+    SCARECROW_FLOW = "Dm_SY_Ocarina"
+    SCARECROW_ENTRY = "EntryPoint0"
+    SCARECROW_TRANSITION = "AppearPierreEventTransition"
+    SCARECROW_QUERY = ("GameSystemActor", "EventQueryCheckContactAreaCanCallPierre")
+    SCARECROW_SPOTS = 16
+    free_scarecrow = False  # setting free_scarecrow
+
+    def _free_scarecrow(self, flow: bytes) -> tuple[bytes, list[str]]:
+        """Pierre appears as soon as the ocarina is out in one of his call areas (no Scarecrow's Song)."""
+        from .formats.evfl import entry_event, insert_flow
+
+        transition = entry_event(flow, self.SCARECROW_TRANSITION)
+        cases = {0: "old", **{spot: {"event": transition} for spot in range(1, self.SCARECROW_SPOTS + 1)}}
+        new, report = insert_flow(flow, self.SCARECROW_ENTRY, [
+            {"actor": self.SCARECROW_QUERY[0], "query": self.SCARECROW_QUERY[1], "cases": cases}])
+        return new, report + [f"{self.SCARECROW_FLOW}: Pierre appears when the ocarina is taken out (free_scarecrow)"]
 
     # hints (setting `hints`, ootrr.hints): {"stones": {stone instance name: hint}, "ganon": hint or None}
     hints: dict | None = None

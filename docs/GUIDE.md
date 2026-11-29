@@ -255,12 +255,16 @@ Also PC-only: `skip_tower_collapse` ("Skip Tower Collapse" on the "Dungeons" pag
 straight to Ganon's arena instead of escaping the collapsing tower with Zelda. Nothing in the tower is randomized, but
 you lose its pots between the two fights. Validated in game.
 
-Also PC-only: `hints` ("Hints" on the "Comfort" page; command line `--set hints=items`). Every gossip stone talks to you, no Mask
+Also PC-only: `hints` ("Hints" on the "Logic" page; command line `--set hints=items`). Every gossip stone talks to you, no Mask
 of Truth needed, and tells you where one of your important items is ("They say that the Hookshot can be found in the
 Fire Temple."). Items you need to finish the seed come first; each hint is on three stones, in different areas, so you can
 find it again if you miss one. When you meet Ganondorf, he
 tells you where the Light Arrows are. In a multiworld seed you only get hints about your own items, and a hint names
 the player whose world holds the item. Texts in English, and in French in the French game. Validated in game.
+
+Also PC-only: `free_scarecrow` ("Free Scarecrow" on the "Comfort" page). On: where Pierre the scarecrow can be
+called (the spots with a scarecrow marker, e.g. in the Fire Temple or at Lake Hylia), just take out the ocarina and he
+appears; no need to learn or play the Scarecrow's Song. Validated in game (Lake Hylia).
 
 ### Stuck? Ask Navi for the way back
 

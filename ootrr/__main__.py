@@ -237,6 +237,7 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
         builder = ModBuilder(romfs)
         builder.scrub_secret = secret
         builder.skip_collapse = bool(patch.get("skip_tower_collapse"))
+        builder.free_scarecrow = bool(patch.get("free_scarecrow"))
         builder.hints = patch.get("hints") or None
         if patch.get("moat_items"):
             builder.moat_items = tuple(patch["moat_items"])

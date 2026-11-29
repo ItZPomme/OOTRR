@@ -294,6 +294,25 @@ confirmed.
   state has not been identified. A file-verified Multiworld test dispatcher now routes received ocarinas through the
   same native action; D-pad assignment remains to be tested in game.
 
+## Pierre the scarecrow (Scarecrow's Song) **[files]** (2026-11-29; `free_scarecrow` **[game]**)
+
+- Each of the 16 spots has an `Npc_Pierre_CallOcarina` (instance `SCARECROW_<AREA>_0N`, present while
+  `Appear_SCARECROW_<AREA>_0N`) and one or more `AreaCanCallPierre` (present while that flag is false). The area's AI
+  (`OneShotSetContactAreaCanCallPierre` / `Reset...`) records which spot Link stands in. The flags are saved like
+  `IsGet.*` (ResetTypeValue 8); `AppearPierre_ByScarecrowSong:AppearPierre_FlagReset` clears all 16 before a new spot is
+  set, so Pierre stands at one spot at a time. The marker `Obj_ScarecrowMarker_B_00` (module
+  `AppearPierre_Prefab_a308`) only shows near a call area. Song learnt: `IsGet.Item_Melody_ScarecrowSong`.
+- Calling him: taking out the ocarina runs `Dm_SY_Ocarina:EntryPoint0` -> `PlayOcarinaFree`. After the song,
+  `PlayAuto` asks `EventQueryMelodyTypeForNormal` (12 = Scarecrow's Song), then
+  `GameSystemActor.EventQueryCheckContactAreaCanCallPierre` (0 = in no call area, 1 to 16 = the spot), waits 80
+  frames and calls `AppearPierreEventTransition`, which asks the same question and plays the spot's
+  `AppearPierre_*` event (sets the flag, Pierre's balloon, camera).
+- **`free_scarecrow`** (`ModBuilder._free_scarecrow`): the same question is inserted at the start of `EntryPoint0`;
+  in a call area it jumps straight to `AppearPierreEventTransition` (event 134), otherwise free play as usual.
+  **[game]** (2026-11-29, test mod, adult at Lake Hylia, spot `LAKE_HYLIA_01`): Pierre appeared when the ocarina was
+  taken out; the other 15 spots not tried. The logic never asks for the Scarecrow's Song (no
+  rule names it), with or without the setting.
+
 ## Songs
 
 - **Sheik's Prelude of Light (Temple of Time, adult)**: the area in front of the pedestal (`Market_Adult_Static`,

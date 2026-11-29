@@ -254,10 +254,13 @@ and play) is validated in game on one PC.
   validated). To do: Navi's text in French too, the native menu. Nocturne without `fast_songs` (Sheik's scene from the
   Kakariko entrances) to test.
 - `hints` (gossip stones and Ganondorf, `ootrr/hints.py`): PC-built mod only, in the app
-  (Comfort page, race format 8), verified in the files (2026-11-29). Stones without the Mask of Truth and Ganondorf's line after his scene: **validated in game**
+  (Logic page since 2026-11-29, race format 8), verified in the files (2026-11-29). Stones without the Mask of Truth and Ganondorf's line after his scene: **validated in game**
   (2026-11-29). **To validate in game**: adult stones, French texts, Ganondorf's line after dying to him, a multiworld hint. Then:
   other languages than English / French (area names), hint kinds beyond item hints (barren areas, "way of the
   hero" areas), the native menu.
+- `free_scarecrow` (Pierre appears when the ocarina is out in a call area, `ModBuilder._free_scarecrow`): PC-built mod
+  only, in the app (Comfort page, race format 9), **validated in game** at Lake Hylia (adult, 2026-11-29); the
+  other spots not tried. To do: the native menu; the logic does not model the Scarecrow's Song at all.
 - Moat ocarina with the three stones (`world.MOAT_OCARINA_*`): PC-built mod, validated in game (2026-11-29). The
   native menu still writes its own moat module (`ingame_menu.moat_module`, quest after Step03), while the logic now
   asks for the three stones: align the native menu (and check that the Song of Time opens the door from Step05).
