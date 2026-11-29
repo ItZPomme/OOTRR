@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import struct
 from pathlib import Path
 
 from .formats.zs import ZsCodec, zstandard  # vérifie la présence de zstandard avec un message clair
@@ -154,6 +155,8 @@ class ModBuilder:
             | set(timeline_skips)
             | set(event_entry_gates)
             | ({self.COLLAPSE_FLOW} if self.skip_collapse else set())
+            | ({self.GOSSIP_FLOW} if (self.hints or {}).get("stones") else set())
+            | ({self.GANON_FLOW} if (self.hints or {}).get("ganon") else set())
             | ({self.START_FLOW} if start_items or start_warp or questions else set())
             | ({self.MOAT_FLOW} if moat_gate or self._fast_moat_on() else set())
             | ({self.SCRUB_FLOW} if scrub_sales else set())
@@ -252,6 +255,12 @@ class ModBuilder:
             if self.skip_collapse and flow == self.COLLAPSE_FLOW:
                 new, collapse_report = self._skip_tower_collapse(new)
                 report += collapse_report
+            if flow == self.GOSSIP_FLOW and (self.hints or {}).get("stones"):
+                new, hint_report = self._gossip_hints(new)
+                report += hint_report
+            if flow == self.GANON_FLOW and (self.hints or {}).get("ganon"):
+                new, hint_report = self._ganon_hint(new)
+                report += hint_report
             # shuffled potion shop gift (a plain edit, or a progressive one: patch.progressive_gifts moves it)
             if flow == self.BOTTLE_TUTORIAL_FLOW and (flow in self.gift_edits or flow in self.gift_progressive):
                 new, tutorial_report = self._skip_bottle_tutorial(new)
@@ -951,7 +960,7 @@ class ModBuilder:
         de l'objet tel que le jeu l'écrit (ActorMsg/PouchContent.msbt) et le prix (SimpleShop_Price).
         pouch_texts: item texts added to ActorMsg/PouchContent.msbt in every language ({label: text}; the
         multiworld chest actors, `_mw_texts`); navi_texts: same for EventFlowMsg/NaviChat.msbt (`_navi_texts`)."""
-        from .formats.msbt import add_messages, read_labels, read_texts, tag
+        from .formats.msbt import add_messages, read_labels, read_texts, replace_texts, tag
         from .formats.sarc import Sarc
 
         price = tag(2, 12, bytes.fromhex("100053696d706c6553686f705f5072696365ffff"))
@@ -987,6 +996,11 @@ class ModBuilder:
                 new[f"{self.ANSWER_LABELS[1]:04d}"] = b"No"
             if way_back:
                 new.update(self._return_messages(path.name.split(".")[0]))
+            if self.hints:
+                stones, ganon = self._hint_texts(path.name.split(".")[0], sarc.files[self.GOSSIP_FILE])
+                new.update(ganon)
+                if stones:
+                    sarc.files[self.GOSSIP_FILE] = replace_texts(sarc.files[self.GOSSIP_FILE], stones)
             key = "EventFlowMsg/Enemy_Event.msbt"
             sarc.files[key] = add_messages(sarc.files[key], new)
             if pouch_texts:
@@ -2045,6 +2059,104 @@ class ModBuilder:
             {"copy_event": warp, "set": dict(self.COLLAPSE_WARP), "next": "after"}], before=warp)
         return new, report + [f"{self.COLLAPSE_FLOW}: tower collapse skipped (straight to Ganon's arena)"]
 
+    # hints (setting `hints`, ootrr.hints): {"stones": {stone instance name: hint}, "ganon": hint or None}
+    hints: dict | None = None
+    # gossip stones: the script's Talk entry, with the Mask of Truth, plays InitTalk:InitTalk_GossipStone, then
+    # EventTalkWithInstanceNameLabel (the stone's own message, named after its instance) [files, 2026-11-29]
+    GOSSIP_FLOW = "GossipStone"
+    GOSSIP_ENTRY = "Talk"
+    GOSSIP_INIT = ("InitTalk", "InitTalk_GossipStone")
+    GOSSIP_LABEL_TALK = ("Npc_EventStarter", "EventTalkWithInstanceNameLabel", "MstxtName", "GossipStone")
+    GOSSIP_FILE = "EventFlowMsg/GossipStone.msbt"
+    # Ganondorf: Defeat_Ganon:InsideGanonCastle_Dungeon_BossAppear_1 plays his scene (EventTransition
+    # Dm_InsideGanonCastle_BossIn), then sets up the fight: the hint is said between the two
+    GANON_FLOW = "Defeat_Ganon"
+    GANON_SCENE = ("EventSystemActor", "EventTransition", "EventName", "Dm_InsideGanonCastle_BossIn")
+    GANON_LABEL = "OoTRR_Hint_Ganon"
+    GANON_FILE = "EventFlowMsg/Enemy_Event"  # message file of the mod's own talks (the way back), any map
+    HINT_HIGHLIGHT = 0x0000  # colour of the item, the area and the player (as "morning" in the stones' clock texts)
+
+    def _gossip_hints(self, flow: bytes) -> tuple[bytes, list[str]]:
+        """Every gossip stone says its own message, Mask of Truth or not."""
+        from .formats.evfl import find_action_event, insert_flow
+
+        talk = find_action_event(flow, *self.GOSSIP_LABEL_TALK)
+        if talk is None:
+            raise KeyError(f"{self.GOSSIP_FLOW}: the stone's own message step was not found")
+        new, report = insert_flow(flow, self.GOSSIP_ENTRY, [
+            {"flow": self.GOSSIP_INIT[0], "entry": self.GOSSIP_INIT[1], "next": 1},
+            {"copy_event": talk, "next": None}])
+        return new, report + [f"{self.GOSSIP_FLOW}: stones say their hint without the Mask of Truth"]
+
+    def _ganon_hint(self, flow: bytes) -> tuple[bytes, list[str]]:
+        """Ganondorf's line (a system text) after his scene, before the fight."""
+        from .formats.evfl import EVENT_SIZE, _flowchart_full, ensure_actor_member, find_action, find_action_event, \
+            insert_flow
+
+        scene = find_action_event(flow, *self.GANON_SCENE)
+        if scene is None:
+            raise KeyError(f"{self.GANON_FLOW}: Ganondorf's scene step was not found")
+        fc = _flowchart_full(flow)
+        after = struct.unpack_from("<H", flow, fc["events"] + scene * EVENT_SIZE + 0x0A)[0]
+        flow = ensure_actor_member(flow, "SystemTextNPC", "action", "EventTalk")
+        talk_src = self.codec.decompress(self.romfs / "Event" / "EventFlow" / "GetPouchContent.bfevfl.zs")
+        talk = (talk_src, find_action(talk_src, "SystemTextNPC", "EventTalk"))
+        new, report = insert_flow(flow, None, [
+            {"actor": "SystemTextNPC", "action": "EventTalk", "template": talk,
+             "set": {"MessageId": f"{self.GANON_FILE}:{self.GANON_LABEL}"}, "next": {"event": after}}], before=after)
+        return new, report + [f"{self.GANON_FLOW}: Ganondorf names the Light Arrows' area"]
+
+    @staticmethod
+    def _text_prefix(raw: bytes) -> bytes:
+        """The tags at the start of a message (speaker style, colour, size)."""
+        i = 0
+        while i < len(raw) and raw[i] == 0x0E:
+            i += 7 + struct.unpack_from("<H", raw, i + 5)[0]
+        return raw[:i]
+
+    def _hint_bytes(self, pieces: list[tuple[str, bool]], prefix: bytes = b"") -> bytes:
+        from .formats.msbt import tag
+
+        colours = [prefix[i + 7:i + 9] for i in range(len(prefix)) if prefix[i:i + 5] == tag(0, 3)[:5]
+                   and prefix[i + 5:i + 7] == b"\x02\x00"]
+        back = tag(0, 3, colours[-1] if colours else b"\xff\xff")
+        on = tag(0, 3, struct.pack("<H", self.HINT_HIGHLIGHT))
+        out = bytearray(prefix)
+        for text, high in pieces:
+            out += (on + text.encode() + back) if high else text.encode()
+        return bytes(out)
+
+    def _hint_texts(self, language: str, gossip: bytes) -> tuple[dict[str, bytes], dict[str, bytes]]:
+        """({gossip stone label: text}, {Enemy_Event label: Ganondorf's text}) in one language: French texts and
+        item names in the French files, English elsewhere."""
+        from .formats.msbt import read_labels, read_texts
+        from .hints import segments, wrap
+        from .mw_log import labeller
+
+        french = language.endswith("fr")
+        label = labeller(self.romfs, language if french else "USen")
+        labels, texts = read_labels(gossip), read_texts(gossip)
+        stones = {}
+        for stone, hint in sorted((self.hints or {}).get("stones", {}).items()):
+            if stone not in labels:
+                raise KeyError(f"{self.GOSSIP_FILE}: no message {stone}")
+            pieces = wrap(segments(self._clean_hint(hint), self.MW_TEXT_FORBIDDEN.sub("", label(hint["item"])),
+                                   french))
+            stones[stone] = self._hint_bytes(pieces, self._text_prefix(texts[labels[stone]]))
+        ganon = {}
+        hint = (self.hints or {}).get("ganon")
+        if hint:
+            name = self.MW_TEXT_FORBIDDEN.sub("", label(hint["item"]))
+            ganon[self.GANON_LABEL] = self._hint_bytes(wrap(segments(self._clean_hint(hint), name, french,
+                                                                     ganon=True)))
+        return stones, ganon
+
+    def _clean_hint(self, hint: dict) -> dict:
+        """A player's name without the characters a message cannot hold (as the multiworld chest texts)."""
+        if not hint.get("player"):
+            return hint
+        return {**hint, "player": self.MW_TEXT_FORBIDDEN.sub("", hint["player"]).strip() or "another player"}
+
     def _guard_event(self, flow: bytes, guard: tuple) -> tuple[bytes, list[str]]:
         """Saute un événement (EVENT_GUARDS) tant que le drapeau est faux (0 = oui : l'événement se joue)."""
         from .formats.evfl import ensure_actor_member, find_action_event, find_query, insert_flow
@@ -2790,7 +2902,7 @@ class ModBuilder:
             if mw_navi and set(fast_balloons) & {str(n) for n in mw_navi["balloons"]}:
                 raise ValueError("fast_songs and multiworld balloons share numbers")
             navi_texts = {**(navi_texts or {}), **self._fast_navi_texts()}
-        if scrub_sales or questions or mw_actors or navi or navi_texts:
+        if scrub_sales or questions or mw_actors or navi or navi_texts or self.hints:
             progressive_items = {step[0] for chain in (scrub_progressive or {}).values() for step in chain}
             items = sorted(set(scrub_sales or {}) | progressive_items | set(self.scrub_message_items)) \
                 if scrub_sales or questions else []

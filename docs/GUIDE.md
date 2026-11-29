@@ -255,6 +255,13 @@ Also PC-only: `skip_tower_collapse` ("Skip Tower Collapse" on the "Dungeons" pag
 straight to Ganon's arena instead of escaping the collapsing tower with Zelda. Nothing in the tower is randomized, but
 you lose its pots between the two fights. Validated in game.
 
+Also PC-only: `hints` ("Hints" on the "Comfort" page; command line `--set hints=items`). Every gossip stone talks to you, no Mask
+of Truth needed, and tells you where one of your important items is ("They say that the Hookshot can be found in the
+Fire Temple."). Items you need to finish the seed come first; each hint is on three stones, in different areas, so you can
+find it again if you miss one. When you meet Ganondorf, he
+tells you where the Light Arrows are. In a multiworld seed you only get hints about your own items, and a hint names
+the player whose world holds the item. Texts in English, and in French in the French game. Validated in game.
+
 ### Stuck? Ask Navi for the way back
 
 Call Navi (D-pad right): she offers to bring you back to the entrance of the dungeon you are in, or to your starting

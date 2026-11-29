@@ -361,22 +361,35 @@ class SlotData:
     # (sender index, item) pairs the others may send, without the locations: Navi's texts (mw_navi). Empty when the
     # host's version does not give them: Navi says nothing.
     incoming: list[Placed] = field(default_factory=list)
+    # this player's hints (ootrr.hints: they may name other worlds' areas, which the joiner has no other way to
+    # know), None when the player's settings ask for none or the host's version does not give them
+    hints: dict[str, Any] | None = None
 
     def sent(self) -> dict[str, Placed]:
         return {loc: p for loc, p in self.placements.items() if p[0] != self.slot}
 
 
-def slot_data(result: MultiResult, slot: int) -> SlotData:
+def slot_data(result: MultiResult, slot: int, worlds: list[World] | None = None, hints: bool = True) -> SlotData:
     return SlotData(room_hash(result), slot, [p.name for p in result.players], result.players[slot].settings,
                     result.seed, result.attempts, dict(result.placements[slot]),
-                    mw_navi.incoming(result.placements, slot))
+                    mw_navi.incoming(result.placements, slot),
+                    player_hints(result, slot, worlds) if hints else None)
+
+
+def player_hints(result: MultiResult, slot: int, worlds: list[World] | None = None) -> dict[str, Any] | None:
+    """Hints of player `slot` (ootrr.hints) over every world, or None if their settings ask for none."""
+    if result.players[slot].settings.get("hints", "none") == "none":
+        return None
+    from . import hints as hints_mod
+    worlds = worlds or [World(p.settings) for p in result.players]
+    return hints_mod.for_player(worlds, result.placements, slot, [p.name for p in result.players], result.seed)
 
 
 def slot_to_json(data: SlotData) -> dict[str, Any]:
     return {"slot_format": SLOT_FORMAT, "version": __version__, "hash": data.room_hash, "slot": data.slot + 1,
             "names": data.names, "settings": data.settings, "seed": data.seed, "attempts": data.attempts,
             "placements": {loc: [o, i] for loc, (o, i) in sorted(data.placements.items())},
-            "incoming": [[s, i] for s, i in data.incoming]}
+            "incoming": [[s, i] for s, i in data.incoming], "hints": data.hints}
 
 
 def slot_from_json(raw: dict[str, Any]) -> SlotData:
@@ -385,7 +398,7 @@ def slot_from_json(raw: dict[str, Any]) -> SlotData:
     return SlotData(str(raw["hash"]), int(raw["slot"]) - 1, [str(n) for n in raw["names"]], dict(raw["settings"]),
                     int(raw["seed"]), int(raw.get("attempts", 1)),
                     {loc: (int(o), str(i)) for loc, (o, i) in raw["placements"].items()},
-                    [(int(s), str(i)) for s, i in raw.get("incoming", ())])
+                    [(int(s), str(i)) for s, i in raw.get("incoming", ())], raw.get("hints"))
 
 
 def load_slot(path: str | Path, slot: int | None = None) -> SlotData:
@@ -419,7 +432,7 @@ def slot_patch(source: MultiResult | SlotData, slot: int | None = None, world: W
     placements = {loc: (item if owner == data.slot else REMOTE_PLACEHOLDER)
                   for loc, (owner, item) in data.placements.items()}
     patch = build_patch(world, Result(data.seed, data.attempts, placements), f"{data.room_hash}-{data.slot + 1}",
-                        remote_chains=True)
+                        remote_chains=True, hints=data.hints)
     remote = data.sent()
     events: dict[str, str] = {}
     actors: dict[str, dict[str, str]] = {}
@@ -465,7 +478,7 @@ def remote_watch(source: MultiResult | SlotData, slot: int | None = None,
                  world: World | None = None) -> dict[str, str]:
     """{saved Int raised by the mod: location} for the locations of one player's world holding another player's
     item (rank = index in World.locations, as patch.build_patch)."""
-    data = source if isinstance(source, SlotData) else slot_data(source, slot)
+    data = source if isinstance(source, SlotData) else slot_data(source, slot, hints=False)
     world = world or World(data.settings)
     rank = {name: i for i, name in enumerate(world.locations)}
     return {location_counter(rank[loc]): loc for loc in sorted(data.sent())}

@@ -27,8 +27,11 @@ def _start_warp(world: World) -> list[str] | None:
     return [sp["banc"], sp["pos"]] if sp else None
 
 
-def build_patch(world: World, result: Result, seed_hash: str, remote_chains: bool = False) -> dict[str, Any]:
-    """remote_chains (multiworld): copies of the progressive chains may come from other worlds."""
+def build_patch(world: World, result: Result, seed_hash: str, remote_chains: bool = False,
+                hints: dict[str, Any] | None = None) -> dict[str, Any]:
+    """remote_chains (multiworld): copies of the progressive chains may come from other worlds.
+    hints: the player's hints (`ootrr.hints`), computed by the multiworld host; None: a solo seed's own, if the
+    setting asks for them."""
     event_skips = world.event_skips()
     dmt_fairy = world.locations["DMT Great Fairy Reward"]
     if dmt_fairy.shuffle and result.placements[dmt_fairy.name] != dmt_fairy.vanilla:
@@ -118,6 +121,11 @@ def build_patch(world: World, result: Result, seed_hash: str, remote_chains: boo
         "progressive_remote": remote_chains,
         "chests": chests,
     }
+    if world.settings.get("hints", "none") != "none":
+        if hints is None and not remote_chains:
+            from . import hints as hints_mod
+            hints = hints_mod.solo(world, result)
+        patch["hints"] = hints or {"stones": {}, "ganon": None}
     # chain items given at the start: the first steps, in order (Link owns nothing else yet)
     patch["start_items"] = progressive_start(patch["start_items"], progressive_chains(patch))
     # progressive gifts (PC-built mod): their events get questions instead of a plain text change

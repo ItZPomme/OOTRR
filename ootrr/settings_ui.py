@@ -23,7 +23,7 @@ PAGES: list[tuple[str, list[str]]] = [
     ("Dungeons", ["maps_compasses", "small_keys", "boss_keys", "key_locations", "ganon_boss_key",
                   "ganon_boss_key_count", "skip_tower_collapse"]),
     ("Comfort", ["skip_cutscenes", "skip_child_zelda", "fast_songs", "start_with_consumables", "complete_mask_quest",
-                 "fast_bunny_hood", "blue_fire_arrows"]),
+                 "fast_bunny_hood", "blue_fire_arrows", "hints"]),
     ("Minigames", ["cucco_count", "big_poe_count"]),
     ("Logic", ["logic", "logic_lens_required", "accessibility"]),
 ]
@@ -91,6 +91,9 @@ APP_TEXTS: dict[str, tuple[str, str, dict[str, str]]] = {
     "skip_tower_collapse": ("Skip Tower Collapse", "No escape from the collapsing tower: after Ganondorf, Link goes "
                             "straight to Ganon's arena. No pots to refill between the two fights.", {}),
     # PC-only: the scripts of the song scenes (the native menu's mod is built once and has no row)
+    # PC-only: the gossip stone texts and script, Ganondorf's line (the native menu's mod is built once)
+    "hints": ("Hints", "Gossip stones talk without the Mask of Truth and tell where your important items are, each "
+              "hint on three stones. Ganondorf tells where the Light Arrows are.", {"none": "Off", "items": "Items"}),
     "fast_songs": ("Fast Songs", "Song locations give their item at once: no song scene, no lesson to play. Navi says "
                    "what you got.", {}),
     "accessibility": ("Accessibility", "All: every location can be reached. Beatable: only Ganon has to be "

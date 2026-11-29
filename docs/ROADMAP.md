@@ -253,6 +253,11 @@ and play) is validated in game on one PC.
   crater, Ice Cavern, Temple of Time. Done: Navi says the item (balloon); the moat (Ocarina of Time + Song of Time,
   validated). To do: Navi's text in French too, the native menu. Nocturne without `fast_songs` (Sheik's scene from the
   Kakariko entrances) to test.
+- `hints` (gossip stones and Ganondorf, `ootrr/hints.py`): PC-built mod only, in the app
+  (Comfort page, race format 8), verified in the files (2026-11-29). Stones without the Mask of Truth and Ganondorf's line after his scene: **validated in game**
+  (2026-11-29). **To validate in game**: adult stones, French texts, Ganondorf's line after dying to him, a multiworld hint. Then:
+  other languages than English / French (area names), hint kinds beyond item hints (barren areas, "way of the
+  hero" areas), the native menu.
 - Moat ocarina with the three stones (`world.MOAT_OCARINA_*`): PC-built mod, validated in game (2026-11-29). The
   native menu still writes its own moat module (`ingame_menu.moat_module`, quest after Step03), while the logic now
   asks for the three stones: align the native menu (and check that the Song of Time opens the door from Step05).

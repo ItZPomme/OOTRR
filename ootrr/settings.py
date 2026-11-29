@@ -151,6 +151,12 @@ SETTINGS: dict[str, tuple[Any, Any, str]] = {
     "fast_songs": (False, bool,
                    "Song locations give their item at once, straight into the inventory: no song scene, no lesson "
                    "(Saria, Malon, windmill, every Sheik, the moat); Navi says the item"),
+    # PC-built mod only (gossip stone texts and script, Defeat_Ganon); added last, see small_keys
+    "hints": ("none", ("none", "items"),
+              "Hints: none = the game's rumours; items = every gossip stone talks without the Mask of Truth and "
+              "says where an important item of yours is (way of the hero first, each hint on three stones), and "
+              "Ganondorf says where the Light Arrows are. In a multiworld seed a hint names the world of the "
+              "player who holds the item"),
 }
 # settings that are a condition with a count: {condition: count setting}; the count's limit per condition
 COUNT_SETTINGS = {"bridge": "bridge_count", "ganon_boss_key": "ganon_boss_key_count"}

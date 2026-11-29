@@ -33,10 +33,13 @@ def seed_to_int(seed: str | None) -> int:
 
 
 def _parse_value(text: str):
-    """"true" / "false", integer, decimal number (F32 field), "none" (field removed), otherwise text."""
+    """"true" / "false", integer, decimal number (F32 field), "none" (field removed), a list of numbers such as
+    "[0.1,171.1,-2.0]" (e.g. an actor's Translate), otherwise text."""
     low = text.strip().lower()
     if low == "none":
         return None
+    if low.startswith("[") and low.endswith("]"):
+        return [float(v) for v in low[1:-1].split(",")]
     if low in ("true", "false"):
         return low == "true"
     try:
@@ -234,6 +237,7 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
         builder = ModBuilder(romfs)
         builder.scrub_secret = secret
         builder.skip_collapse = bool(patch.get("skip_tower_collapse"))
+        builder.hints = patch.get("hints") or None
         if patch.get("moat_items"):
             builder.moat_items = tuple(patch["moat_items"])
         builder.ocarina_guard = bool(patch.get("ocarina_guard", True))
@@ -416,6 +420,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     spoiler = spoiler_mod.build(world, result)
     patch = build_patch(world, result, spoiler["hash"])
+    if patch.get("hints"):
+        spoiler["hints"] = spoiler_mod.hint_lines(patch["hints"])
 
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)

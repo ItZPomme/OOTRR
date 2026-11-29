@@ -108,6 +108,14 @@ the receiving player, from 0) and a text spoiler next to it (`.txt`). The server
 - Not supported yet: plando, `logic = none`. Up to 16 players.
 - The native in-game generator is not involved: a multiworld is always generated on the PC.
 
+## Hints
+
+With `hints=items` in a player's settings, the host computes that player's hints over every world
+(`multiworld.player_hints`) and puts them in the player's data (`SlotData.hints`, read back by older and newer
+versions alike: a host without it gives no hints): a joiner does not know the other worlds' placements, only these
+hints. A hint about an item placed in another world names that world's player ("They say that the Hookshot can be
+found in Bot's world, in the Fire Temple."). See `ootrr/hints.py`. Verified in the files, not validated in game.
+
 ## Protocol
 
 TCP, one message per line, UTF-8, tab-separated fields (location names hold spaces); see the docstring of

@@ -99,6 +99,10 @@ def to_text(spoiler: dict[str, Any]) -> str:
     for entry in spoiler["required"]:
         if entry["shuffled"]:
             out.append(f"  {entry['location']:<48} {entry['item']}")
+    if spoiler.get("hints"):
+        out += ["", "== Hints =="]
+        for entry in spoiler["hints"]:
+            out.append(f"  {entry['where']:<34} {entry['text']}")
     out += ["", "== Parcours par sphères (* = coffre mélangé) =="]
     shuffled = {name for locs in spoiler["locations"].values() for name in locs}
     for i, sphere in enumerate(spoiler["playthrough"], 1):
@@ -112,3 +116,19 @@ def to_text(spoiler: dict[str, Any]) -> str:
         for loc, item in locs.items():
             out.append(f"    {loc:<46} {item}")
     return "\n".join(out) + "\n"
+
+
+def hint_lines(hints: dict[str, Any] | None) -> list[dict[str, str]]:
+    """Spoiler lines of a patch's hints (`ootrr.hints`): where it is said, and the English sentence."""
+    from .hints import plain_text
+    from .mw_log import plain_label
+
+    if not hints:
+        return []
+    out = []
+    if hints.get("ganon"):
+        out.append({"where": "Ganondorf", "text": plain_text(hints["ganon"], plain_label(hints["ganon"]["item"]),
+                                                             ganon=True)})
+    for stone, hint in sorted((hints.get("stones") or {}).items()):
+        out.append({"where": stone, "text": plain_text(hint, plain_label(hint["item"]))})
+    return out

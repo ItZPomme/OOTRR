@@ -812,6 +812,31 @@ The five bottles that exist in the game files (scan of every `Event/EventFlow` s
 - Item names: `ActorMsg/PouchContent.msbt`, labels `<item>_Name`.
 - Messages can be added (`msbt.add_messages`, identical rewrite verified).
 
+## Gossip stones and Ganondorf's line **[game]** (2026-11-29, Longshot, test mods)
+
+- 40 stones (`Obj_GossipStone_A_01`, one `_A_02` in adult Zora's Domain) in the overworld maps, child and adult
+  copies with the same instance `Name` (`GOSSIP_KOKIRI_FOREST_01`...). Their `Presence` is
+  `GossipStoneDisappear.<name>` negated (a stone blown up stays gone). No stone was found in the grotto maps.
+- Script `GossipStone` (entry `Talk`): without the Mask of Truth, Navi's remarks (`Talk_*`) and a random common
+  rumour; with the mask worn, `InitTalk:InitTalk_GossipStone`, an intro line, then
+  `Npc_EventStarter.EventTalkWithInstanceNameLabel` (`MstxtName` = `GossipStone`): the message of
+  `EventFlowMsg/GossipStone.msbt` **named after the stone's instance** (`GOSSIP_*`, 40 labels). Each text starts
+  with `[0:3:0100][0:2:5000][3:0:0f0000]` (colour 0x0100 = the stones' text colour).
+- Setting `hints`: the `Talk` entry starts with the subflow `InitTalk:InitTalk_GossipStone`, then a copy of the
+  instance-label talk, then ends (mask or not); the 40 messages are replaced (original leading tags kept, highlights
+  `[0:3:0000]` back to `[0:3:0100]`). **Validated in game** (2026-11-29, Longshot): the stones say their hint
+  without the mask.
+- Ganondorf: `Defeat_Ganon:InsideGanonCastle_Dungeon_BossAppear_1` plays his scene (`EventTransition`
+  `Dm_InsideGanonCastle_BossIn`, event 21), then `EventSetBattlePresentationOnPreState` (506). `hints` inserts a
+  `SystemTextNPC.EventTalk` (template from `GetPouchContent`, as the way back) between the two, message
+  `EventFlowMsg/Enemy_Event:OoTRR_Hint_Ganon`. **Validated in game** (2026-11-29, Longshot, test mod started at the
+  boss door): the line shows after his scene, before the fight. That entry is called by the boss door
+  (`Obj_InsideGanonCastle_SwitchShutter_A_03`, event `Common_Dungeon_OpenShutterMove:UnlockGanonBossRoomMoveTo0`,
+  at (0.1, 171.0, -7.0)); `StartPos_Defeat_Ganon` (retry point) is inside the room, past the door. A test start in
+  front of the door: move that StartPos to (0.1, 171.1, -2.0) in `InsideGanonCastle_Dynamic` (`--test-set
+  HASH=Translate=[...]`) and in `Banc/BancBasedResource/StartPos.byml`. Not checked yet: whether the entry plays
+  again after dying to him.
+
 ## Navi's balloons (NaviChat) **[game]** (2026-11-25, Longshot v3.2.0, test mod)
 
 Navi's short lines ("You OK?" after a fall: `Near_18`, `Return000`) are balloons: no scene, Link keeps moving.

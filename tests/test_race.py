@@ -26,20 +26,28 @@ class SettingsStringTest(unittest.TestCase):
             self.assertLessEqual(lo, settings.defaults()[name])
             self.assertGreaterEqual(hi, settings.defaults()[name])
 
-    def test_format_7_is_frozen(self):
+    def test_format_8_is_frozen(self):
         # changing FIELDS, a setting's values or a range breaks shared strings: bump race.FORMAT instead
-        self.assertEqual(race.FORMAT, 7)
-        self.assertEqual(race.encode(settings.defaults()), "R7-49S7GA3Z00B826")
-        self.assertEqual(race.encode(settings.defaults(), 727557), "R7-49S7GA3Z00B8VV-727557")
-        self.assertEqual(race.encode({"small_keys": "random", "boss_keys": "own_dungeon"}), "R7-49S7GA427BV8H4")
-        self.assertEqual(race.encode({"gerudo_card": "vanilla"}), "R7-49S7GA3Z2F381Y")
-        self.assertEqual(race.encode({"gerudo_fortress": "fast"}), "R7-49S7GA3Z17Q8DM")
-        self.assertEqual(race.encode({"key_locations": "ground"}), "R7-49S7GA3Z0M186B")
-        self.assertEqual(race.encode({"skip_trials": True}), "R7-49S7GA3Z0A6844")
-        self.assertEqual(race.encode({"ganon_boss_key": "stones", "ganon_boss_key_count": 3}), "R7-49S7GA3Z0534JB")
-        self.assertEqual(race.encode({"skip_tower_collapse": True}), "R7-49S7GA3Z00C67Y")
-        self.assertEqual(race.encode({"fast_songs": True}), "R7-49S7GA3Z00BQK0")
-        self.assertEqual(race.encode({"shuffle_shops": "4", "shop_prices": "affordable"}), "R7-49S7GA3Z00BNBS")
+        self.assertEqual(race.FORMAT, 8)
+        self.assertEqual(race.encode(settings.defaults()), "R8-08KJF0M7Y00PGNK")
+        self.assertEqual(race.encode(settings.defaults(), 727557), "R8-08KJF0M7Y00PGPD-727557")
+        self.assertEqual(race.encode({"small_keys": "random", "boss_keys": "own_dungeon"}), "R8-08KJF0M84EQPGBK")
+        self.assertEqual(race.encode({"gerudo_card": "vanilla"}), "R8-08KJF0M7Y4Y6G1K")
+        self.assertEqual(race.encode({"gerudo_fortress": "fast"}), "R8-08KJF0M7Y2FEGEE")
+        self.assertEqual(race.encode({"key_locations": "ground"}), "R8-08KJF0M7Y182GGN")
+        self.assertEqual(race.encode({"skip_trials": True}), "R8-08KJF0M7Y0MCGVB")
+        self.assertEqual(race.encode({"ganon_boss_key": "stones", "ganon_boss_key_count": 3}), "R8-08KJF0M7Y0A686A")
+        self.assertEqual(race.encode({"skip_tower_collapse": True}), "R8-08KJF0M7Y00RC07")
+        self.assertEqual(race.encode({"fast_songs": True}), "R8-08KJF0M7Y00QE7G")
+        self.assertEqual(race.encode({"shuffle_shops": "4", "shop_prices": "affordable"}), "R8-08KJF0M7Y00QANY")
+        self.assertEqual(race.encode({"hints": "items"}), "R8-08KJF0M7Y00PH3G")
+
+    def test_format_7_still_read(self):
+        # strings shared with OoTRR 0.12.1: same settings, hints at their default
+        self.assertEqual(race.decode("R7-49S7GA3Z00B8VV-727557"), (settings.defaults(), "727557"))
+        values = race.decode("R7-49S7GA3Z00BQK0")[0]
+        self.assertTrue(values["fast_songs"])
+        self.assertEqual(values["hints"], "none")
 
     def test_format_6_still_read(self):
         # strings shared with the first build of OoTRR 0.12.1: same settings, the shops at their defaults
@@ -119,7 +127,7 @@ class SettingsStringTest(unittest.TestCase):
     def test_host_seed_hash(self):
         # optional -H<hash> after the seed: covered by the check letters, strings without it are unchanged
         s = race.encode(settings.defaults(), 727557, "e668cbe6f0")
-        self.assertEqual(s, "R7-49S7GA3Z00B8QE-727557-HE668CBE6F0")
+        self.assertEqual(s, "R8-08KJF0M7Y00PG8M-727557-HE668CBE6F0")
         self.assertEqual(race.decode_full(s), (settings.defaults(), "727557", "E668CBE6F0"))
         self.assertEqual(race.decode(s), (settings.defaults(), "727557"))
         self.assertEqual(race.decode_full(race.encode({}, 5)).seed_hash, None)
@@ -157,8 +165,8 @@ class SettingsStringTest(unittest.TestCase):
         for s in bad:
             with self.assertRaises(race.SettingsStringError, msg=s):
                 race.decode(s)
-        with self.assertRaisesRegex(race.SettingsStringError, "format 8"):
-            race.decode("R8-4JZ5W28G00CZT")  # a string of a newer OoTRR version
+        with self.assertRaisesRegex(race.SettingsStringError, "format 9"):
+            race.decode("R9-4JZ5W28G00CZT")  # a string of a newer OoTRR version
         for s in bad:
             with self.assertRaises(race.SettingsStringError, msg=s):
                 race.decode(s)
