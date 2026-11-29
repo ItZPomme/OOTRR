@@ -1000,6 +1000,10 @@ class ModBuilder:
                 new[f"{self.ANSWER_LABELS[1]:04d}"] = b"No"
             if way_back:
                 new.update(self._return_messages(path.name.split(".")[0]))
+            if self.skulltula_rewards:
+                key = self.SKULLTULA_FILE
+                sarc.files[key] = replace_texts(sarc.files[key],
+                                                self._skulltula_texts(path.name.split(".")[0], sarc.files[key]))
             if self.hints:
                 stones, ganon = self._hint_texts(path.name.split(".")[0], sarc.files[self.GOSSIP_FILE])
                 new.update(ganon)
@@ -2177,6 +2181,41 @@ class ModBuilder:
                                                                      ganon=True)))
         return stones, ganon
 
+    # House of Skulltula (patch.skulltula_rewards, {count: placed item, or {"item", "owner"} for another player's
+    # item in a multiworld seed}): the father's "next goal" line of each
+    # count (script GatheringTokenGold, entry NextGoal) gets a page naming the reward [files, 2026-11-29]
+    skulltula_rewards: dict = {}
+    SKULLTULA_FILE = "EventFlowMsg/Npc_SkullDad.msbt"
+    SKULLTULA_GOALS = {"10": "Talk_28", "20": "Talk_23", "30": "Talk_24", "40": "Talk_25", "50": "Talk_26",
+                       "100": "Talk_27"}
+
+    def _skulltula_texts(self, language: str, msbt: bytes) -> dict[str, bytes]:
+        """{Npc_SkullDad label: text} in one language: the vanilla line, then a page "Reward: <item>" (French in
+        the French files, English elsewhere, as the hints)."""
+        from .formats.msbt import read_labels, read_texts, tag
+        from .mw_log import labeller
+
+        french = language.endswith("fr")
+        label = labeller(self.romfs, language if french else "USen")
+        labels, texts = read_labels(msbt), read_texts(msbt)
+        out = {}
+        for count, item in sorted(self.skulltula_rewards.items()):
+            name = self.SKULLTULA_GOALS[count]
+            if name not in labels:
+                raise KeyError(f"{self.SKULLTULA_FILE}: no message {name}")
+            if isinstance(item, dict):  # another player's item (multiworld): its owner's name too
+                item_name = self.MW_TEXT_FORBIDDEN.sub("", label(item["item"]))
+                owner = self.MW_TEXT_FORBIDDEN.sub("", item["owner"]).strip() or (
+                    "un autre joueur" if french else "another player")
+                item_name = f"{item_name} de {owner}" if french else f"{owner}'s {item_name}"
+            else:
+                item_name = self.MW_TEXT_FORBIDDEN.sub("", label(item))
+            words = "Récompense : " if french else "Reward: "
+            pieces = [(words, False), (item_name, True), (".", False)]
+            raw = texts[labels[name]]
+            out[name] = raw + tag(0, 4) + self._hint_bytes(pieces, self._text_prefix(raw))
+        return out
+
     def _clean_hint(self, hint: dict) -> dict:
         """A player's name without the characters a message cannot hold (as the multiworld chest texts)."""
         if not hint.get("player"):
@@ -2928,7 +2967,7 @@ class ModBuilder:
             if mw_navi and set(fast_balloons) & {str(n) for n in mw_navi["balloons"]}:
                 raise ValueError("fast_songs and multiworld balloons share numbers")
             navi_texts = {**(navi_texts or {}), **self._fast_navi_texts()}
-        if scrub_sales or questions or mw_actors or navi or navi_texts or self.hints:
+        if scrub_sales or questions or mw_actors or navi or navi_texts or self.hints or self.skulltula_rewards:
             progressive_items = {step[0] for chain in (scrub_progressive or {}).values() for step in chain}
             items = sorted(set(scrub_sales or {}) | progressive_items | set(self.scrub_message_items)) \
                 if scrub_sales or questions else []

@@ -249,16 +249,20 @@ class GenerationTests(unittest.TestCase):
                 self._check(overrides, results[name])
 
     def test_gifts(self):
-        """shuffle_gifts: the 38 gifts are shuffled, without bombs or rupees; the scene edits name the
-        placed item (mod without the menu) and every targeted event exists in gifts.json. The 5 vanilla
-        bottles (4 gifts + Ruto's letter on the ground) are shuffled too."""
+        """shuffle_gifts: the 43 gifts are shuffled (the House of Skulltula's 100-token reward only with
+        skulltula_reward_100), without bombs or rupees; the scene edits name the placed item (mod without the
+        menu) and every targeted event exists in gifts.json. The 5 vanilla bottles (4 gifts + Ruto's letter on
+        the ground) are shuffled too."""
         off = World(settings_mod.build({"shuffle_gifts": False}))
         self.assertFalse([l for l in off.locations.values() if l.gift and l.shuffle])
         world = World(settings_mod.build())  # shuffled by default
         self.assertTrue(settings_mod.defaults()["shuffle_gifts"])
         self.assertEqual(settings_mod.defaults()["shuffle_hearts"], "all")
         gifts = [l for l in world.locations.values() if l.gift]
-        self.assertEqual(len(gifts), 38)
+        self.assertEqual(len(gifts), 44)
+        self.assertEqual([l.name for l in gifts if not l.shuffle], ["Kak 100 Gold Skulltula Reward"])
+        world = World(settings_mod.build({"skulltula_reward_100": True}))
+        gifts = [l for l in world.locations.values() if l.gift]
         self.assertTrue(all(l.shuffle for l in gifts))
         bottles = [l for l in world.locations.values() if l.vanilla.startswith("Item_Bottle")]
         self.assertEqual(sorted(l.name for l in bottles),
@@ -277,6 +281,31 @@ class GenerationTests(unittest.TestCase):
                     self.assertEqual(bool(got), item != old, (loc.name, item))
                     if got:
                         self.assertEqual(got[0][3], item)
+
+    def test_skulltula_rewards(self):
+        """House of Skulltula: each reward asks its number of Gold Skulltula tokens (one logic item per token,
+        fixed in the Skulltulas or shuffled with them); a reward is never collected before its tokens."""
+        from ootrr.search import State
+        for opts in ({}, {"shuffle_skulltulas": "all", "skulltula_reward_100": True}):
+            world = World(settings_mod.build(opts))
+            self.assertEqual(world.items["Obj_Token_Gold"].logic, "Gold_Skulltula_Token")
+            names = {n: f"Kak {n} Gold Skulltula Reward" for n in (10, 20, 30, 40, 50, 100)}
+            for seed in range(1, 4):
+                result = generate(world, seed)
+                state = State(world)
+                while True:
+                    before = state.items["Gold_Skulltula_Token"]  # tokens owned when the sphere starts
+                    got = {where for where, _ in state.step(result.placements)}
+                    if not got:
+                        break
+                    for n, name in names.items():
+                        if name in got:
+                            self.assertGreaterEqual(before, n, (opts, seed, name))
+                self.assertTrue(set(names.values()) <= state.collected, (opts, seed))
+                # the father names every shuffled reward (ModBuilder._skulltula_texts)
+                rewards = build_patch(world, result, "test")["skulltula_rewards"]
+                shown = [10, 20, 30, 40, 50] + ([100] if opts.get("skulltula_reward_100") else [])
+                self.assertEqual(rewards, {str(n): result.placements[names[n]] for n in shown})
 
     def test_shuffled_dmt_fairy_skips_magic_guide(self):
         world = World(settings_mod.build())

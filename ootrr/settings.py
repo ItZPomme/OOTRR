@@ -161,6 +161,11 @@ SETTINGS: dict[str, tuple[Any, Any, str]] = {
     "free_scarecrow": (False, bool,
                        "Free Scarecrow: taking out the ocarina at a spot where Pierre the scarecrow can be called "
                        "makes him appear at once, without playing the Scarecrow's Song"),
+    # PC-built mod only (a gift of the House of Skulltula script); added last, see small_keys
+    "skulltula_reward_100": (False, bool,
+                             "House of Skulltula 100-token reward in the item pool: the father's first reward "
+                             "(200 rupees in the original game) gives a seed item; off: 200 rupees, as in the "
+                             "original game. The 10 to 50-token rewards are always in the pool (with the gifts)"),
 }
 # settings that are a condition with a count: {condition: count setting}; the count's limit per condition
 COUNT_SETTINGS = {"bridge": "bridge_count", "ganon_boss_key": "ganon_boss_key_count"}

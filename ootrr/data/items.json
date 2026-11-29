@@ -30,6 +30,7 @@
     "Zeldas_Lullaby": {}, "Eponas_Song": {}, "Sarias_Song": {}, "Suns_Song": {}, "Song_of_Time": {}, "Song_of_Storms": {},
     "Minuet_of_Forest": {}, "Bolero_of_Fire": {}, "Serenade_of_Water": {}, "Requiem_of_Spirit": {}, "Nocturne_of_Shadow": {}, "Prelude_of_Light": {},
     "Heart_Piece": {}, "Heart_Container": {},
+    "Gold_Skulltula_Token":   {"_doc": "each token adds 1 (no level); the House of Skulltula rewards ask has(Gold_Skulltula_Token, N)"},
     "Kokiri_Emerald": {}, "Goron_Ruby": {}, "Zora_Sapphire": {},
     "Forest_Medallion": {}, "Fire_Medallion": {}, "Water_Medallion": {}, "Spirit_Medallion": {}, "Shadow_Medallion": {}, "Light_Medallion": {}
   },
@@ -99,7 +100,8 @@
     "Item_Wallet_Medium": {}, "Item_Wallet_Large": {}, "Item_FairyBless_DefenseDouble": {},
     "Item_Quiver_Medium": {}, "Item_Quiver_Large": {}, "Item_BulletBag_Medium": {}, "Item_BulletBag_Large": {},
     "Item_StickBag_Medium": {}, "Item_StickBag_Large": {}, "Item_NutBag_Medium": {}, "Item_NutBag_Large": {},
-    "Obj_Token_Gold": {},
+    "Obj_Token_Gold": {"logic": "Gold_Skulltula_Token"},
+    "Item_BombchuBundle_Large": {"_doc": "vanilla 40-token reward of the House of Skulltula"},
     "Obj_Heart_Piece": {"logic": "Heart_Piece"}, "Obj_Heart_Container": {"logic": "Heart_Container"},
     "Item_ScrubBusinessSeed": {}, "Item_DekuStickBundle_Small": {}, "Item_BombchuBundle_Small": {}, "Item_BombBundle_Small": {},
     "Tbox_MagicJar_Large": {}, "TBox_DekuNutBundle": {}, "TBox_ArrowBundle_Large": {}, "TBox_ArrowBundle_Medium": {},

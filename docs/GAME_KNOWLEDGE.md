@@ -523,6 +523,17 @@ The five bottles that exist in the game files (scan of every `Event/EventFlow` s
 
 ## Shops, Deku Scrubs, Skulltulas
 
+- **House of Skulltula rewards** **[files]** (script `GatheringTokenGold`): entry `TokenCheck_Reward` reads
+  `PouchData.Item_Token_Gold.StockNum` and the flags `KakarikoVillage_GatheringTokenGold_GetReward10..50`; each
+  reward is a call of the local subflow `TakenReward_Common_Event {TakenRewardActor}` (events 245 = 10 Medium
+  Wallet, 246 = 20 Stone of Agony, 247 = 30 Large Wallet, 248 = 40 bombchus, 249 = 50 Piece of Heart), which
+  passes the actor to `Dm_SY_GetInEvent:GetInEvent_NotTurn(_PosCam_InvNPC)` `ActorName`. 100 tokens: entry
+  `FinishTalk_SkullDad` plays `Reward100` while `GatheringTokenGold_IsCompleted_Exp` is false (the father turns
+  human, `TokenCheck_Reward` -> event 250 `TakenReward_Common_Event_200Rupee {Obj_Rupee_Gold}`), then each later
+  talk gives `Obj_Rupee_Gold` directly (event 573). The randomizer edits `TakenRewardActor` of 245-250 (gifts.json).
+  The father's "next goal" lines (entry `NextGoal`, `EventFlowMsg/Npc_SkullDad`): Talk_28 = 10, Talk_23..26 = 20..50,
+  Talk_27 = 100; they name no reward. The PC-built mod adds a page "Reward: <item>" to each (`ModBuilder._skulltula_texts`).
+
 - **A merchant's list: never add `Release` to an item that has none**: reading `GoodsList` calls a null pointer
   (`0x612b24`, `Release` field read by `0x3051480`) -> endless loading (Goron City, shops with 4 items, seen in the
   Eden log). Goron, Zora and Bombchu have no original `Release`; `shops.py` only lifts the condition where it exists

@@ -57,6 +57,24 @@
     "GC Darunias Joy": [
       ["Dm_Goron_0030", 128, "ActorName", "Item_Gauntlet_Goron"]
     ],
+    "Kak 10 Gold Skulltula Reward": [
+      ["GatheringTokenGold", 245, "TakenRewardActor", "Item_Wallet_Medium"]
+    ],
+    "Kak 20 Gold Skulltula Reward": [
+      ["GatheringTokenGold", 246, "TakenRewardActor", "Item_AgonyStone"]
+    ],
+    "Kak 30 Gold Skulltula Reward": [
+      ["GatheringTokenGold", 247, "TakenRewardActor", "Item_Wallet_Large"]
+    ],
+    "Kak 40 Gold Skulltula Reward": [
+      ["GatheringTokenGold", 248, "TakenRewardActor", "Item_BombchuBundle_Large"]
+    ],
+    "Kak 50 Gold Skulltula Reward": [
+      ["GatheringTokenGold", 249, "TakenRewardActor", "Obj_Heart_Piece"]
+    ],
+    "Kak 100 Gold Skulltula Reward": [
+      ["GatheringTokenGold", 250, "TakenRewardActor", "Obj_Rupee_Gold"]
+    ],
     "GF Gerudo Membership Card": [
       ["Dm_Gerudo_0025", 120, "ActorName", "Item_Token_Gerudo"]
     ],

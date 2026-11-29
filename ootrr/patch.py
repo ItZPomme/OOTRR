@@ -27,6 +27,10 @@ def _start_warp(world: World) -> list[str] | None:
     return [sp["banc"], sp["pos"]] if sp else None
 
 
+SKULLTULA_REWARDS = (10, 20, 30, 40, 50, 100)
+SKULLTULA_REWARD_LOCATION = "Kak {} Gold Skulltula Reward"
+
+
 def build_patch(world: World, result: Result, seed_hash: str, remote_chains: bool = False,
                 hints: dict[str, Any] | None = None) -> dict[str, Any]:
     """remote_chains (multiworld): copies of the progressive chains may come from other worlds.
@@ -127,6 +131,9 @@ def build_patch(world: World, result: Result, seed_hash: str, remote_chains: boo
             from . import hints as hints_mod
             hints = hints_mod.solo(world, result)
         patch["hints"] = hints or {"stones": {}, "ganon": None}
+    # House of Skulltula: the father names each shuffled reward (ModBuilder._skulltula_texts), {count: item}
+    patch["skulltula_rewards"] = {str(n): c["item"] for n in SKULLTULA_REWARDS for c in chests
+                                  if c["location"] == SKULLTULA_REWARD_LOCATION.format(n)}
     # chain items given at the start: the first steps, in order (Link owns nothing else yet)
     patch["start_items"] = progressive_start(patch["start_items"], progressive_chains(patch))
     # progressive gifts (PC-built mod): their events get questions instead of a plain text change

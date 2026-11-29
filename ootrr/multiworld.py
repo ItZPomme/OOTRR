@@ -425,7 +425,7 @@ def slot_patch(source: MultiResult | SlotData, slot: int | None = None, world: W
     `patch["mw_events"]`); `patch["multiworld"]` tells the bridge what to watch. `source`: the whole result and
     the player's index, or the player's data."""
     from .fill import Result
-    from .patch import build_patch
+    from .patch import SKULLTULA_REWARD_LOCATION, build_patch
 
     data = source if isinstance(source, SlotData) else slot_data(source, slot)
     world = world or World(data.settings)
@@ -450,6 +450,10 @@ def slot_patch(source: MultiResult | SlotData, slot: int | None = None, world: W
         raise ValueError(f"player {data.slot + 1}: {len(remote) - len(events)} remote items outside the chests")
     patch["mw_events"] = events
     patch["mw_actors"] = actors
+    for count, item in list(patch.get("skulltula_rewards", {}).items()):  # another player's item: say whose
+        placed = remote.get(SKULLTULA_REWARD_LOCATION.format(count))
+        if placed is not None:
+            patch["skulltula_rewards"][count] = {"item": placed[1], "owner": data.names[placed[0]]}
     patch["mw_item_actions"] = True
     table = mw_navi.layout(data.incoming)
     if table:

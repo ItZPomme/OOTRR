@@ -144,11 +144,14 @@ Bugs and improvements found during test sessions. Tick when fixed **and** valida
 - [ ] Shuffled Great Fairy checks (fountains).
 - [ ] Shuffled Goron Bracelet.
 - [ ] Shuffled checks giving scales, adult fishing and diving (minigames).
-- [ ] House of Skulltula rewards (Kakariko): absent from the data, since Gold Skulltula tokens have no logic item
-  yet (a location must always be reachable, so `False` is refused). **[files]** Script `GatheringTokenGold`, entry
-  `TokenCheck_Reward`: 10 `Item_Wallet_Medium`, 20 `Item_AgonyStone`, 30 `Item_Wallet_Large`, 40
-  `Item_BombchuBundle_Large`, 50 `Obj_Heart_Piece` (map icon `KakarikoVillage_IsAfterSave_Npc_Hylia_025`), 100
-  `Obj_Rupee_Gold`.
+- [ ] House of Skulltula rewards (Kakariko): **in the data** (2026-11-29), to validate in game. Logic item
+  `Gold_Skulltula_Token` (one per `Obj_Token_Gold`), rules `has(Gold_Skulltula_Token, N)`; gifts of script
+  `GatheringTokenGold` (parameter `TakenRewardActor` of the `TakenReward_Common_Event` calls, events 245-250).
+  10-50 always shuffled with the gifts, 100 with `skulltula_reward_100` (PC-built mod only; the native menu's data
+  keeps it vanilla). To check in game: a seed item given through the subflow argument, progressive wallets, and
+  that the 100 reward is given once (later talks give 200 rupees, event 573, left vanilla). The 8 uncertain
+  Skulltula rules (`no_progression`) now count towards the rewards: wrong rules would make 50 / 100 harder than
+  the logic thinks.
 - [ ] Heart pieces given by scripts and minigames, fixed today (no hash, not shuffled), found in the files through the
   `HeartPieceAnchor` map icons (`HeartPieceAnchor_GameDataPath` = the flag set when it is obtained): Skull Kid,
   Skull Kid memory game, treasure chest game (chest `Obj_HrlCity_Shop_TBox_A_02`, hash 16881481538337649070),
@@ -259,7 +262,7 @@ and play) is validated in game on one PC.
   other languages than English / French (area names), hint kinds beyond item hints (barren areas, "way of the
   hero" areas), the native menu.
 - `free_scarecrow` (Pierre appears when the ocarina is out in a call area, `ModBuilder._free_scarecrow`): PC-built mod
-  only, in the app (Comfort page, race format 9), **validated in game** at Lake Hylia (adult, 2026-11-29); the
+  only, in the app (Comfort page, race format 10), **validated in game** at Lake Hylia (adult, 2026-11-29); the
   other spots not tried. To do: the native menu; the logic does not model the Scarecrow's Song at all.
 - Moat ocarina with the three stones (`world.MOAT_OCARINA_*`): PC-built mod, validated in game (2026-11-29). The
   native menu still writes its own moat module (`ingame_menu.moat_module`, quest after Step03), while the logic now

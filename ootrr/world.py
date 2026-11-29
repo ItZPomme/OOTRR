@@ -1203,6 +1203,8 @@ class World:
             loc.shuffle = bool(self.settings.get("shuffle_gifts"))
         if lname == GERUDO_CARD_LOCATION and self.settings.get("gerudo_card", "random") == "vanilla":
             loc.shuffle = False  # the Gerudo gives the card itself (fixed location, vanilla script)
+        if lbody.get("setting") and not self.settings.get(lbody["setting"]):
+            loc.shuffle = False  # a check of its own setting (PC-built mod only): off = vanilla (fixed, script untouched)
         region.locations.append(loc)
         self.locations[lname] = loc
 

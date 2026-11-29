@@ -247,7 +247,7 @@ class Exporter:
                     keys_mod.vanilla_boss_rule(lbody.get("rule", "True"), lname, self.key_dungeons),
                     self.key_dungeons, KEY_KINDS, lname), f"lieu {lname}"),
                 vanilla=aid[lbody["vanilla"]], dungeon=dungeons.index(d) if d else -1,
-                shuffle=bool(lbody.get("shuffle", bool(hashes))),
+                shuffle=bool(lbody.get("shuffle", bool(hashes))) and not lbody.get("setting"),
                 dungeon_item={"map": 1, "compass": 2}.get(lbody.get("dungeon_item"), 0),
                 pickup={"freestanding": 1, "boss": 2, "item": 3}.get(lbody.get("pickup"), 0), actor=lbody.get("actor") or "",
                 no_progression=bool(lbody.get("no_progression", False)),
@@ -256,7 +256,10 @@ class Exporter:
                 skulltula=bool(lbody.get("skulltula", False)), shop=int(lbody.get("shop", 0)),
                 shop_actor=lbody.get("shop_actor") or "", price=int(lbody.get("price", 0)),
                 slot=int(lbody.get("slot", -1)), ocarina=bool(lbody.get("ocarina", False)),
-                gift=bool(lbody.get("gift", False)), trade=bool(lbody.get("trade", False)),
+                # a check of its own setting (PC-built mod only, World._add_location): never shuffled by the
+                # native menu's mod (built once, no row), its scene keeps the vanilla item
+                gift=bool(lbody.get("gift", False)) and not lbody.get("setting"),
+                trade=bool(lbody.get("trade", False)),
                 hashes=[int(h) for h in hashes]))
 
         for rname, body in self.regions_raw.items():
@@ -474,6 +477,8 @@ def gift_tokens() -> dict[str, tuple[str, str, list[tuple[str, int, str, str]]]]
     out = {}
     for name, edits in gifts.items():
         i = w["lid"][name]
+        if not w["locations"][i]["gift"]:
+            continue  # a check of its own setting (PC-built mod only): the native menu's scene stays vanilla
         out[name] = (token(i), w["items"][w["locations"][i]["vanilla"]]["name"], [tuple(e) for e in edits])
     return out
 

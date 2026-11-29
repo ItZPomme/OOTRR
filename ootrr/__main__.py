@@ -239,6 +239,7 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
         builder.skip_collapse = bool(patch.get("skip_tower_collapse"))
         builder.free_scarecrow = bool(patch.get("free_scarecrow"))
         builder.hints = patch.get("hints") or None
+        builder.skulltula_rewards = patch.get("skulltula_rewards") or {}
         if patch.get("moat_items"):
             builder.moat_items = tuple(patch["moat_items"])
         builder.ocarina_guard = bool(patch.get("ocarina_guard", True))

@@ -18,7 +18,7 @@ PAGES: list[tuple[str, list[str]]] = [
     ("World", ["starting_age", "open_forest", "open_door_of_time", "free_time_travel",
                "bridge", "bridge_count", "skip_trials", "gerudo_fortress"]),
     ("Shuffle", ["shuffle_rewards", "shuffle_songs", "shuffle_ocarinas", "shuffle_skulltulas", "adult_trade_sequence",
-                 "gerudo_card"]),
+                 "gerudo_card", "skulltula_reward_100"]),
     ("Shops", ["shuffle_shops", "shop_prices", "shuffle_scrubs", "scrub_prices"]),
     ("Dungeons", ["maps_compasses", "small_keys", "boss_keys", "key_locations", "ganon_boss_key",
                   "ganon_boss_key_count", "skip_tower_collapse"]),
@@ -74,6 +74,9 @@ APP_TEXTS: dict[str, tuple[str, str, dict[str, str]]] = {
     "gerudo_card": ("Gerudo Card", "Random: the Gerudo Membership Card is in the item pool and the Gerudo who gives "
                     "it gives a seed item. Vanilla: she gives the card, as in the original game.",
                     {"random": "Random", "vanilla": "Vanilla"}),
+    # PC-only: a gift of the House of Skulltula script (the native menu's mod is built once and has no row)
+    "skulltula_reward_100": ("100 Skulltulas", "House of Skulltula: the 100-token reward gives a seed item instead "
+                             "of 200 rupees. The 10 to 50-token rewards are always shuffled.", {}),
     # PC-only: start flags (the native menu's mod is built once and has no row)
     "gerudo_fortress": ("Carpenters", "Gerudo Fortress. Normal: free the 4 carpenters to get the Gerudo Membership "
                         "Card check. Fast: the first carpenter you free is enough.",

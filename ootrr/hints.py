@@ -63,7 +63,7 @@ def deal(picked: list, rng: random.Random, stones: Iterable[str] = STONES) -> di
     copies = max(1, len(remaining) // len(picked))
     used: list[set[str]] = [set() for _ in picked]
     out: dict[str, Any] = {}
-    for j in [j for _ in range(copies) for j in range(len(picked))] + list(range(len(remaining) % len(picked))):
+    for j in [j for _ in range(copies) for j in range(len(picked))]:
         fresh = [s for s in remaining if stone_area(s) not in used[j]] or remaining
         left = {}
         for s in remaining:
@@ -71,6 +71,14 @@ def deal(picked: list, rng: random.Random, stones: Iterable[str] = STONES) -> di
         # the area with the most stones left first: the last copies still find a new area
         stone = max(fresh, key=lambda s: left[stone_area(s)])
         remaining.remove(stone)
+        used[j].add(stone_area(stone))
+        out[stone] = picked[j]
+    # stones left over (fewer than the hints): at most one more copy per hint, each stone going to the first (most
+    # important) hint not already in its area
+    extra = list(range(len(picked)))
+    for stone in remaining:
+        j = next((j for j in extra if stone_area(stone) not in used[j]), extra[0])
+        extra.remove(j)
         used[j].add(stone_area(stone))
         out[stone] = picked[j]
     return out
@@ -153,9 +161,10 @@ def area_name(key: str, french: bool = False) -> str:
 
 
 def is_major(world, item: str) -> bool:
-    """An item worth a hint: needed by the logic, not a dungeon reward (stones, medallions) and not a key."""
+    """An item worth a hint: needed by the logic, not a dungeon reward (stones, medallions), not a key and not a
+    Gold Skulltula token (100 copies: one alone says nothing)."""
     return (world.is_progression(item) and not item.startswith(("Item_Medal_", "Item_Stone_"))
-            and "Key" not in item)
+            and "Key" not in item and item != "Obj_Token_Gold")
 
 
 def _hintable(world, name: str) -> bool:
