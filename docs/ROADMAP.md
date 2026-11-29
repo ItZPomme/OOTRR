@@ -247,12 +247,11 @@ and play) is validated in game on one PC.
   To do: the native menu.
 - `skip_tower_collapse` (Ganondorf -> Ganon's arena): PC-built mod only, validated in game (2026-11-24, with a test mod
   started at Ganondorf's door, up to the credits). To do: the native menu (a question before the map change of `Defeat_Ganon`); the retry after dying to Ganon, not reported yet.
-- `fast_songs` (song scenes replaced with a direct pouch add, `ModBuilder.FAST_SONGS`): PC-built mod only, hidden in
-  the app. **Validated in game**: Saria, Sheik in Sacred Forest Meadow (2026-11-28), Nocturne in Kakariko, Requiem at
+- `fast_songs` (song scenes replaced with a direct pouch add, `ModBuilder.FAST_SONGS`): PC-built mod only, in the app
+  (Comfort page, race format 6). **Validated in game**: Saria, Sheik in Sacred Forest Meadow (2026-11-28), Nocturne in Kakariko, Requiem at
   the Colossus (2026-11-29). To test: Malon, windmill (the man's talk before the scene still plays), Sheik in the
   crater, Ice Cavern, Temple of Time. Done: Navi says the item (balloon); the moat (Ocarina of Time + Song of Time,
-  validated). To do: Navi's text in French too, the native menu,
-  then show it in the app (race string: bump `FORMAT`). Nocturne without `fast_songs` (Sheik's scene from the
+  validated). To do: Navi's text in French too, the native menu. Nocturne without `fast_songs` (Sheik's scene from the
   Kakariko entrances) to test.
 - Moat ocarina with the three stones (`world.MOAT_OCARINA_*`): PC-built mod, validated in game (2026-11-29). The
   native menu still writes its own moat module (`ingame_menu.moat_module`, quest after Step03), while the logic now

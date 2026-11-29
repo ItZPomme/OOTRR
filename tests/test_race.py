@@ -28,16 +28,23 @@ class SettingsStringTest(unittest.TestCase):
 
     def test_format_5_is_frozen(self):
         # changing FIELDS, a setting's values or a range breaks shared strings: bump race.FORMAT instead
-        self.assertEqual(race.FORMAT, 5)
-        self.assertEqual(race.encode(settings.defaults()), "R5-4JZ5W28G00CZT")
-        self.assertEqual(race.encode(settings.defaults(), 727557), "R5-4JZ5W28G00CMZ-727557")
-        self.assertEqual(race.encode({"small_keys": "random", "boss_keys": "own_dungeon"}), "R5-4JZ5W28KE8C55")
-        self.assertEqual(race.encode({"gerudo_card": "vanilla"}), "R5-4JZ5W28G2MCMY")
-        self.assertEqual(race.encode({"gerudo_fortress": "fast"}), "R5-4JZ5W28G1ACJ8")
-        self.assertEqual(race.encode({"key_locations": "ground"}), "R5-4JZ5W28G0NC28")
-        self.assertEqual(race.encode({"skip_trials": True}), "R5-4JZ5W28G0AWS9")
-        self.assertEqual(race.encode({"ganon_boss_key": "stones", "ganon_boss_key_count": 3}), "R5-4JZ5W28G05ED9")
-        self.assertEqual(race.encode({"skip_tower_collapse": True}), "R5-4JZ5W28G00DA4")
+        self.assertEqual(race.FORMAT, 6)
+        self.assertEqual(race.encode(settings.defaults()), "R6-095YBR4H000R04")
+        self.assertEqual(race.encode(settings.defaults(), 727557), "R6-095YBR4H000R5D-727557")
+        self.assertEqual(race.encode({"small_keys": "random", "boss_keys": "own_dungeon"}), "R6-095YBR4H6WGR94")
+        self.assertEqual(race.encode({"gerudo_card": "vanilla"}), "R6-095YBR4H058R0M")
+        self.assertEqual(race.encode({"gerudo_fortress": "fast"}), "R6-095YBR4H02MRHG")
+        self.assertEqual(race.encode({"key_locations": "ground"}), "R6-095YBR4H01ARGS")
+        self.assertEqual(race.encode({"skip_trials": True}), "R6-095YBR4H00NRJD")
+        self.assertEqual(race.encode({"ganon_boss_key": "stones", "ganon_boss_key_count": 3}), "R6-095YBR4H00AW1D")
+        self.assertEqual(race.encode({"skip_tower_collapse": True}), "R6-095YBR4H000T10")
+        self.assertEqual(race.encode({"fast_songs": True}), "R6-095YBR4H000SFF")
+
+    def test_format_5_still_read(self):
+        # strings shared with OoTRR 0.8.0 - 0.12.0: same settings, fast_songs at its default
+        self.assertEqual(race.decode("R5-4JZ5W28G00CMZ-727557"), (settings.defaults(), "727557"))
+        self.assertTrue(race.decode("R5-4JZ5W28G00DA4")[0]["skip_tower_collapse"])
+        self.assertFalse(race.decode("R5-4JZ5W28G00DA4")[0]["fast_songs"])
 
     def test_format_4_still_read(self):
         # strings shared with OoTRR 0.7.0 - 0.7.2: same settings, skip_tower_collapse at its default
@@ -104,7 +111,7 @@ class SettingsStringTest(unittest.TestCase):
     def test_host_seed_hash(self):
         # optional -H<hash> after the seed: covered by the check letters, strings without it are unchanged
         s = race.encode(settings.defaults(), 727557, "e668cbe6f0")
-        self.assertEqual(s, "R5-4JZ5W28G00C1X-727557-HE668CBE6F0")
+        self.assertEqual(s, "R6-095YBR4H000RC6-727557-HE668CBE6F0")
         self.assertEqual(race.decode_full(s), (settings.defaults(), "727557", "E668CBE6F0"))
         self.assertEqual(race.decode(s), (settings.defaults(), "727557"))
         self.assertEqual(race.decode_full(race.encode({}, 5)).seed_hash, None)
@@ -142,8 +149,8 @@ class SettingsStringTest(unittest.TestCase):
         for s in bad:
             with self.assertRaises(race.SettingsStringError, msg=s):
                 race.decode(s)
-        with self.assertRaisesRegex(race.SettingsStringError, "format 6"):
-            race.decode("R6-4JZ5W28G00CZT")  # a string of a newer OoTRR version
+        with self.assertRaisesRegex(race.SettingsStringError, "format 7"):
+            race.decode("R7-4JZ5W28G00CZT")  # a string of a newer OoTRR version
         for s in bad:
             with self.assertRaises(race.SettingsStringError, msg=s):
                 race.decode(s)

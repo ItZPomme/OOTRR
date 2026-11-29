@@ -147,7 +147,7 @@ SETTINGS: dict[str, tuple[Any, Any, str]] = {
     "skip_tower_collapse": (False, bool,
                             "No escape from the collapsing tower: after Ganondorf, Link goes straight to Ganon's "
                             "arena (no pots to refill between the two fights)"),
-    # PC-built mod only (parent scripts of the song scenes); hidden in the app until validated in game
+    # PC-built mod only (parent scripts of the song scenes)
     "fast_songs": (False, bool,
                    "Song locations give their item at once, straight into the inventory: no song scene, no lesson "
                    "(Saria, Malon, windmill, every Sheik, the moat); Navi says the item"),

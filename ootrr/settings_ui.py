@@ -21,8 +21,9 @@ PAGES: list[tuple[str, list[str]]] = [
                  "shuffle_skulltulas", "adult_trade_sequence", "gerudo_card"]),
     ("Dungeons", ["maps_compasses", "small_keys", "boss_keys", "key_locations", "ganon_boss_key",
                   "ganon_boss_key_count", "skip_tower_collapse"]),
-    ("Comfort", ["skip_cutscenes", "skip_child_zelda", "start_with_consumables", "cucco_count", "big_poe_count",
-                 "complete_mask_quest", "fast_bunny_hood", "blue_fire_arrows"]),
+    ("Comfort", ["skip_cutscenes", "skip_child_zelda", "fast_songs", "start_with_consumables", "complete_mask_quest",
+                 "fast_bunny_hood", "blue_fire_arrows"]),
+    ("Minigames", ["cucco_count", "big_poe_count"]),
     ("Logic", ["logic", "logic_lens_required", "accessibility"]),
 ]
 MAX_ROWS = 8
@@ -33,7 +34,6 @@ NATIVE_ONLY: dict[str, str] = {}
 HIDDEN: dict[str, str] = {
     "shuffle_shops": "PC-built shops (shops.pc_item_changes) to validate in game before the app shows them",
     "shop_prices": "only used with shuffle_shops",
-    "fast_songs": "song scenes replaced with a direct gift (PC-built mod), to validate in game before the app shows it",
     "shuffle_gifts": "always on (gifts are always in the item pool)",
     "shuffle_hearts": "always all (Pieces of Heart and Heart Containers are always in the item pool)",
     "open_kakariko": "not supported by the patcher (settings.GAME_LOCKED)",
@@ -91,6 +91,9 @@ APP_TEXTS: dict[str, tuple[str, str, dict[str, str]]] = {
     # PC-only: a script of the mod (the native menu's mod is built once and has no row)
     "skip_tower_collapse": ("Skip Tower Collapse", "No escape from the collapsing tower: after Ganondorf, Link goes "
                             "straight to Ganon's arena. No pots to refill between the two fights.", {}),
+    # PC-only: the scripts of the song scenes (the native menu's mod is built once and has no row)
+    "fast_songs": ("Fast Songs", "Song locations give their item at once: no song scene, no lesson to play. Navi says "
+                   "what you got.", {}),
     "accessibility": ("Accessibility", "All: every location can be reached. Beatable: only Ganon has to be "
                       "reachable, some items may be locked away.", {"all": "All", "beatable": "Beatable"}),
 }
