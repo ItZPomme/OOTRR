@@ -1,9 +1,15 @@
-"""Show Link's live world position in a click-through overlay above Fritchii.
+"""Show Link's live world position in a click-through overlay above Longshot or Fritchii.
 
-The active mod must include the native module built with ``menutest --live-coords``.
-Run this tool after starting Fritchii:
+Longshot: the position comes from its control pipe (`HOS_CONTROL`, see `ootrr/longshot_control.py`), no mod
+needed. Start Longshot through the overlay, or start it yourself with `HOS_CONTROL` set:
 
-    python -m ootrr.tools.coords_overlay
+    python -m ootrr.tools.coords_overlay --launch            # starts Longshot with the control pipe
+    python -m ootrr.tools.coords_overlay --pipe ootrr-mw     # attach to a Longshot already started with a pipe
+
+Fritchii / Eden: the active mod must include the native module built with ``menutest --live-coords``; the
+position is read from the emulator log:
+
+    python -m ootrr.tools.coords_overlay --log               # (or with no option while Longshot is not running)
 """
 
 from __future__ import annotations
@@ -11,12 +17,21 @@ from __future__ import annotations
 import argparse
 import ctypes
 import os
+import subprocess
+import threading
+import time
 import tkinter as tk
 import tkinter.font as tkfont
 from ctypes import wintypes
 from pathlib import Path
 
+from ..longshot_control import ControlError, Longshot
 from .coords import LINE, default_log
+from .longshot_support import find_longshot, game_running, longshot_game_binary
+
+# Pipe names tried in turn when none is given: the overlay's own launch, the Multiworld window's, the docs' default.
+LONGSHOT_PIPES = ("ootrr-overlay", "ootrr-mw", "1")
+SUBSCRIBE_EVERY = 5  # frames between two positions (12 per second at 60 fps)
 
 OVERLAY_WIDTH = 360
 OVERLAY_HEIGHT = 68
@@ -25,7 +40,6 @@ POLL_MS = 100
 WINDOW_POLL_MS = 500
 WINDOW_OFFSET = 20
 PROCESS_ACCESS = 0x1000
-PROCESS_NAME = "fritchii"
 STYLE_INDEX = -20
 EXT_TRANSPARENT = 0x00000020
 EXT_TOOLWINDOW = 0x00000080
@@ -62,6 +76,132 @@ def last_position(path: Path) -> tuple[float, float, float] | None:
                     return position
             end = start
     return None
+
+
+class LogSource:
+    """Positions written by the native module in the Fritchii / Eden log."""
+
+    label = "Fritchii"
+    processes = ("fritchii", "eden")
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self.file = path.open("rb")
+        self.file.seek(0, os.SEEK_END)
+        self.identity = self._identity(os.fstat(self.file.fileno()))
+        self.position = last_position(path)
+        self.place: str | None = None
+        self.status = "Waiting for live position..."
+
+    @staticmethod
+    def _identity(stat: os.stat_result) -> tuple[int, int]:
+        return stat.st_dev, stat.st_ino
+
+    def poll(self) -> bool:
+        """Read new log lines; True when the position changed."""
+        stat = self.path.stat()
+        if self._identity(stat) != self.identity or stat.st_size < self.file.tell():  # the emulator restarted
+            self.file.close()
+            self.file = self.path.open("rb")
+            self.identity = self._identity(os.fstat(self.file.fileno()))
+            self.position = last_position(self.path)
+            self.file.seek(0, os.SEEK_END)
+            return True
+        changed = False
+        while line := self.file.readline():
+            position = parse_position(line.decode("utf-8", errors="replace"))
+            if position is not None:
+                self.position, changed = position, True
+        return changed
+
+    def close(self) -> None:
+        self.file.close()
+
+
+class LongshotSource:
+    """Positions sent by Longshot's control pipe (`subscribe` "oot" events), read in a background thread."""
+
+    label = "Longshot"
+    processes = ("longshot",)
+
+    def __init__(self, pipes: tuple[str, ...]) -> None:
+        self.pipes = pipes
+        self.position: tuple[float, float, float] | None = None
+        self.place: str | None = None
+        self.status = "Waiting for Longshot's control pipe..."
+        self.lock = threading.Lock()
+        self.version = 0
+        self.seen = 0
+        self.stop = threading.Event()
+        self.game: Longshot | None = None
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def _set(self, **values) -> None:
+        with self.lock:
+            for key, value in values.items():
+                setattr(self, key, value)
+            self.version += 1
+
+    def _connect(self) -> Longshot | None:
+        for pipe in self.pipes:
+            try:
+                return Longshot(pipe, timeout=0.3)
+            except ControlError:
+                continue
+        return None
+
+    def _run(self) -> None:
+        while not self.stop.is_set():
+            game = self._connect()
+            if game is None:
+                self._set(status="Waiting for Longshot's control pipe...")
+                self.stop.wait(1.0)
+                continue
+            self.game = game
+            try:
+                with game:
+                    self._set(status="Waiting for live position (title screen?)...")
+                    game.call("subscribe", events=["oot"], every=SUBSCRIBE_EVERY)
+                    for msg in game.events():
+                        if self.stop.is_set():
+                            return
+                        if msg.get("event") != "oot":
+                            continue
+                        state = msg.get("game") or {}
+                        pos = state.get("pos")
+                        if pos and len(pos) >= 3 and not state.get("loading"):
+                            self._set(position=tuple(float(v) for v in pos[:3]), place=state.get("map"))
+            except (ControlError, OSError, ValueError):
+                pass  # Longshot closed or restarted: connect again
+            finally:
+                self.game = None
+            self._set(status="Longshot closed the pipe, waiting...", position=None, place=None)
+            self.stop.wait(1.0)
+
+    def poll(self) -> bool:
+        with self.lock:
+            changed, self.seen = self.version != self.seen, self.version
+        return changed
+
+    def close(self) -> None:
+        self.stop.set()
+        game = self.game
+        if game is not None:
+            try:
+                game.close()  # unblocks the reading thread
+            except OSError:
+                pass
+
+
+def launch_longshot(folder: Path | None, pipe: str) -> Path:
+    """Start Longshot with its control pipe open (reads only: the overlay writes nothing)."""
+    folder = folder or find_longshot()
+    executable = longshot_game_binary(folder) if folder else None
+    if executable is None:
+        raise RuntimeError("Longshot not found (pass --longshot FOLDER, the folder of longshot.exe)")
+    env = dict(os.environ, HOS_CONTROL=pipe, HOS_CONTROL_MEM="ro")
+    subprocess.Popen([str(executable)], cwd=str(folder), env=env)
+    return executable
 
 
 class Win32:
@@ -133,7 +273,8 @@ class Win32:
         self.user32.GetWindowTextW(hwnd, buffer, len(buffer))
         return buffer.value
 
-    def emulator_rect(self, title_filter: str | None) -> tuple[int, int, int, int] | None:
+    def emulator_rect(self, title_filter: str | None,
+                      processes: tuple[str, ...]) -> tuple[int, int, int, int] | None:
         matches: list[tuple[int, tuple[int, int, int, int]]] = []
         callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 
@@ -149,7 +290,10 @@ class Win32:
                     return True
             else:
                 process = Path(self.process_path(hwnd)).stem.casefold()
-                if PROCESS_NAME not in process and "eden" not in process and PROCESS_NAME not in title.casefold():
+                # By process (exact name for Longshot: its launcher is "LongshotLauncher"); by title only for
+                # Fritchii (the OoTRR app's own window titles say "Longshot").
+                if not any(process == name or (name != "longshot" and name in process)
+                           or (name == "fritchii" and name in title.casefold()) for name in processes):
                     return True
             rect = wintypes.RECT()
             origin = wintypes.POINT(0, 0)
@@ -178,8 +322,9 @@ class Win32:
             raise ctypes.WinError(ctypes.get_last_error())
 
 class PositionOverlay:
-    def __init__(self, path: Path, title_filter: str | None, x_offset: int, y_offset: int) -> None:
-        self.path = path
+    def __init__(self, source: LogSource | LongshotSource, title_filter: str | None, x_offset: int,
+                 y_offset: int) -> None:
+        self.source = source
         self.title_filter = title_filter
         self.x_offset = x_offset
         self.y_offset = y_offset
@@ -208,13 +353,9 @@ class PositionOverlay:
         self.root.update_idletasks()
         self.hwnd = int(self.root.wm_frame(), 0)
         self.api.make_click_through(self.hwnd)
-        self.file = path.open("rb")
-        self.file.seek(0, os.SEEK_END)
-        self.file_identity = self._file_identity(os.fstat(self.file.fileno()))
-        self.position = last_position(path)
         self.window_rect: tuple[int, int, int, int] | None = None
         self.attached = False
-        self.window_poll = 0
+        self.window_poll = WINDOW_POLL_MS  # look for the game window at once
         self.draw()
         self.root.after(POLL_MS, self.update)
 
@@ -222,54 +363,30 @@ class PositionOverlay:
     def position_text(x: float, y: float, z: float) -> str:
         return f"X {x:9.1f}   Y {y:9.1f}   Z {z:9.1f}"
 
-    @staticmethod
-    def _file_identity(stat: os.stat_result) -> tuple[int, int]:
-        return stat.st_dev, stat.st_ino
-
     def draw_text(self, text: str, x: int, y: int, size: int, color: str, bold: bool = False) -> None:
         font = ("Consolas", size, "bold" if bold else "normal")
         self.canvas.create_text(x + 1, y + 1, text=text, anchor="nw", font=font, fill="#17202b")
         self.canvas.create_text(x, y, text=text, anchor="nw", font=font, fill=color)
 
     def draw(self) -> None:
+        source = self.source
         self.canvas.delete("all")
-        self.draw_text("LINK POSITION  (world X / Y / Z)", 8, 6, 11, "#8de1ff", True)
-        if not self.attached:
-            self.draw_text("Waiting for Fritchii window...", 8, self.line_y, 14, "#ffffff")
-        elif self.position is None:
-            self.draw_text("Waiting for live position...", 8, self.line_y, 14, "#ffffff")
+        header = f"LINK POSITION  {source.place}" if source.place else "LINK POSITION  (world X / Y / Z)"
+        self.draw_text(header, 8, 6, 11, "#8de1ff", True)
+        if source.position is not None:
+            self.draw_text(self.position_text(*source.position), 8, self.line_y, 14, "#ffffff")
+        elif not self.attached:
+            self.draw_text(f"Waiting for the {source.label} window...", 8, self.line_y, 14, "#ffffff")
         else:
-            self.draw_text(self.position_text(*self.position), 8, self.line_y, 14, "#ffffff")
+            self.draw_text(source.status, 8, self.line_y, 11, "#ffffff")
         self.root.update_idletasks()
 
-    def poll_log(self) -> None:
-        path_stat = self.path.stat()
-        if (
-            self._file_identity(path_stat) != self.file_identity
-            or path_stat.st_size < self.file.tell()
-        ):
-            self.file.close()
-            self.file = self.path.open("rb")
-            self.file_identity = self._file_identity(os.fstat(self.file.fileno()))
-            self.position = last_position(self.path)
-            self.file.seek(0, os.SEEK_END)
-            self.draw()
-            return
-        while True:
-            line = self.file.readline()
-            if not line:
-                break
-            position = parse_position(line.decode("utf-8", errors="replace"))
-            if position is not None:
-                self.position = position
-                self.draw()
-
     def update(self) -> None:
-        self.poll_log()
+        changed = self.source.poll()
         self.window_poll += POLL_MS
         if self.window_poll >= WINDOW_POLL_MS:
             self.window_poll = 0
-            self.window_rect = self.api.emulator_rect(self.title_filter)
+            self.window_rect = self.api.emulator_rect(self.title_filter, self.source.processes)
             if self.window_rect is None:
                 self.attached = False
                 self.root.geometry(f"{self.width}x{self.height}+20+20")
@@ -279,6 +396,8 @@ class PositionOverlay:
                 y = top + min(self.y_offset, max(0, height - self.height))
                 self.attached = True
                 self.root.geometry(f"{self.width}x{self.height}+{x}+{y}")
+            changed = True
+        if changed:
             self.draw()
         self.root.after(POLL_MS, self.update)
 
@@ -286,25 +405,49 @@ class PositionOverlay:
         try:
             self.root.mainloop()
         finally:
-            self.file.close()
+            self.source.close()
             self.root.destroy()
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--log", type=Path, help="Fritchii log path (defaults to the latest detected emulator log)")
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--launch", action="store_true",
+                        help="start Longshot with its control pipe open, then show its positions")
+    parser.add_argument("--longshot", type=Path, help="Longshot folder for --launch (default: the newest install)")
+    parser.add_argument("--pipe", help="Longshot's HOS_CONTROL value (default: try " + ", ".join(LONGSHOT_PIPES) + ")")
+    parser.add_argument("--log", nargs="?", const=True, type=Path,
+                        help="read the Fritchii / Eden log instead (optional path; default: the latest log)")
     parser.add_argument("--window-title", help="attach to a visible window whose title contains this text")
     parser.add_argument("--x", type=int, default=WINDOW_OFFSET, help="overlay offset from the game client left (default 20)")
     parser.add_argument("--y", type=int, default=WINDOW_OFFSET, help="overlay offset from the game client top (default 20)")
     args = parser.parse_args(argv)
     if os.name != "nt":
         parser.error("the desktop overlay currently requires Windows")
-    path = args.log or default_log()
-    if path is None or not path.is_file():
-        parser.error("emulator log not found; start Fritchii or pass --log")
+    if args.log and (args.launch or args.pipe):
+        parser.error("--log reads Fritchii; --launch / --pipe are for Longshot")
+    use_log = bool(args.log)
+    if not (use_log or args.launch or args.pipe):  # no option: Longshot if it runs, else a Fritchii log if any
+        use_log = not game_running("longshot") and default_log() is not None
     try:
-        print(f"Reading emulator log: {path}")
-        PositionOverlay(path, args.window_title, args.x, args.y).run()
+        if use_log:
+            path = args.log if isinstance(args.log, Path) else default_log()
+            if path is None or not path.is_file():
+                parser.error("emulator log not found; start Fritchii or pass --log PATH")
+            print(f"Reading emulator log: {path}")
+            source: LogSource | LongshotSource = LogSource(path)
+        else:
+            pipes = (args.pipe,) if args.pipe else LONGSHOT_PIPES
+            if args.launch:
+                if game_running("longshot"):
+                    parser.error("Longshot is already running: close it first, or attach with --pipe")
+                pipes = pipes[:1]
+                print(f"Starting {launch_longshot(args.longshot, pipes[0])} (control pipe {pipes[0]})")
+            print("Reading Longshot's control pipe: " + ", ".join(pipes))
+            if not args.launch and not args.pipe:
+                print("Longshot must be started with HOS_CONTROL set: --launch starts it that way.")
+            source = LongshotSource(pipes)
+        print("Close this window to stop the overlay.")
+        PositionOverlay(source, args.window_title, args.x, args.y).run()
     except (OSError, RuntimeError, tk.TclError) as exc:
         parser.exit(1, f"coords_overlay: {exc}\n")
     return 0

@@ -230,6 +230,15 @@ The generator (identical to Python) is not modified; a menu seed therefore does 
   copying. Seed installs now preserve an existing `OoTRR/exefs/subsdk9`, including when installing under another
   OoTRR mod name. The overlay is a separate Windows window, not part of the game's renderer; use Fritchii windowed
   or borderless mode, then close the terminal with Ctrl+C to stop it.
+- Longshot runs none of this native code, but the same overlay works there without any mod: it reads Link's position
+  from Longshot's control pipe (`subscribe` "oot" events, see `ootrr/longshot_control.py`).
+  `python -m ootrr.tools.coords_overlay --launch` starts Longshot with `HOS_CONTROL=ootrr-overlay` and
+  `HOS_CONTROL_MEM=ro`; `--pipe NAME` attaches to a Longshot already started with a pipe (the Multiworld window's
+  is `ootrr-mw`). With no option the overlay picks Longshot when it is running, else the Fritchii log; `--log` forces
+  the log. **Validated in game** (Longshot v3.2.0, 2026-11-29): the overlay follows the game window and its values
+  match `status`; the pipe serves several clients at once (`"clients": 2`), so it can run beside the multiworld
+  bridge. A minimized game window is not followed (the overlay waits top left). Longshot's `pos` is in the game's
+  own units (a few units per step); not yet compared with the native module's logged positions.
 
 ## Ghidra
 
