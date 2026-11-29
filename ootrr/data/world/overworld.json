@@ -41,7 +41,7 @@
         "Kakariko Village": "True",
         "Goron City": "True",
         "Dodongos Cavern": "has_explosives or Progressive_Strength or can_use(Megaton_Hammer)",
-        "Death Mountain Summit": "is_adult or can_blast_or_smash"
+        "Death Mountain Summit": "can_blast_or_smash"
       }
     },
     "Desert Colossus": {
@@ -76,7 +76,7 @@
       },
       "exits": {
         "Goron City": "True",
-        "DMC Upper": "is_adult",
+        "DMC Upper": "is_adult and (can_use(Megaton_Hammer) or can_use_longshot)",
         "DMC Central": "can_use(Hover_Boots) or can_use(Progressive_Hookshot)"
       }
     },

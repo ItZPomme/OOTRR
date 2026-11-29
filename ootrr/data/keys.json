@@ -75,7 +75,7 @@
         {"hash": 1111717451118505545, "room": 6, "name": "Shadow Temple Small Key Chest 1", "rule": "can_use(Progressive_Hookshot) and can_use(Hover_Boots) and can_see_invisible and has(Small_Key_Shadow_Temple, 0)"},
         {"hash": 5781953901224064730, "room": 11,"name": "Shadow Temple Small Key Chest 2", "rule": "can_use(Hover_Boots) and can_use(Progressive_Hookshot) and can_see_invisible and has_explosives and has(Small_Key_Shadow_Temple, 1)"},
         {"hash": 169081039115821925, "room": 16, "name": "Shadow Temple Small Key Chest 3", "rule": "can_use(Hover_Boots) and can_use(Progressive_Hookshot) and can_see_invisible and has_explosives and has(Small_Key_Shadow_Temple, 2)"},
-        {"hash": 17902550525792072472, "room": 21, "name": "Shadow Temple Small Key Chest 4", "rule": "can_use(Hover_Boots) and can_use(Progressive_Hookshot) and can_see_invisible and has_explosives and has(Small_Key_Shadow_Temple, 4)"}
+        {"hash": 17902550525792072472, "room": 21, "name": "Shadow Temple Small Key Chest 4", "rule": "shadow_boss and can_see_invisible and has_explosives and has(Small_Key_Shadow_Temple, 4)"}
       ],
       "freestanding": [{"hash": 12562389953863361839, "room": 13, "name": "Shadow Temple Giant Pot Small Key", "rule":"can_use(Hover_Boots) and can_use(Progressive_Hookshot) and can_see_invisible and has_explosives and has(Small_Key_Shadow_Temple, 3)"}],
       "boss_key": {"hash": 9221365632831348137, "room": 19, "rule": "shadow_boss and can_use(Hover_Boots) and can_use(Progressive_Hookshot) and can_see_invisible and has_explosives and has(Small_Key_Shadow_Temple, 5)"},
