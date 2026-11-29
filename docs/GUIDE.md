@@ -9,7 +9,7 @@ The randomizer comes in two forms:
 |---|---|---|
 | Where settings are chosen | In the game, after "New Game" | On the command line, before generating |
 | New seed | Every new game, nothing to reinstall | One installation per seed |
-| Features | All (shops, Deku Scrubs, adult start…) | No shuffled shops |
+| Features | All (shops, Deku Scrubs, adult start…) | All (shops on the app's "Shops" page) |
 | Spoiler log | `ootrr.tools.ingame_spoiler` (reads the save) | Written with the seed |
 | Extra things to install | Nothing with a release (native module provided); devkitPro from source | Nothing |
 

@@ -219,7 +219,7 @@ and play) is validated in game on one PC.
 - Native menu: 4 items per shop (8 shops), setting 0 to 4, prices Vanilla / Affordable / Random; validated in game
   in the Kokiri shop.
 - PC-built mod (no menu): articles built per seed (`shops.pc_item_changes`, 2026-11-28), **validated in game**
-  (Kokiri shop, Market bazaar); still hidden in the app (`settings_ui.HIDDEN`).
+  (Kokiri shop, Market bazaar); shown in the app ("Shops" page, race strings format 7).
 - **To do**: check the other shops, the single sale after saving, the item model that goes through the shelf,
   and wallets in the logic for prices above 99.
 

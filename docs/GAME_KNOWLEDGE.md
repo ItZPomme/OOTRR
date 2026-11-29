@@ -530,7 +530,7 @@ The five bottles that exist in the game files (scan of every `Event/EventFlow` s
   menu). **[game]** (2026-11-28): the Kokiri shop sold its two shuffled articles at 10 rupees; the Sun's Song showed
   the Deku Shield (a song's pack has a rupee model). Now a song, on the ground or in a shop, has the Fairy Ocarina's
   model (`ModBuilder.SONG_MODEL`) and a rupee sold in a shop its own rupee model. `shuffle_shops` /
-  `shop_prices` are hidden in the app until validated (`settings_ui.HIDDEN`). Plando `output/plando/shops.json`.
+  `shop_prices` are on the app's "Shops" page. Plando `output/plando/shops.json`.
 - **Progressive items in shops, PC-built mod, first tries [game]** (2026-11-28; replaced by the per-level articles below): the
   purchase is in `DisplayShop`. First purchase of an item: `Dm_SY_ShopGet:ShopGet` (293) plays the get demo that
   adds the **article itself** (`EventTriggerShopItemGetDemoStart` / `...DemoEnd` 312), then the payment (140).

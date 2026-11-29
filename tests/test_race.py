@@ -26,19 +26,27 @@ class SettingsStringTest(unittest.TestCase):
             self.assertLessEqual(lo, settings.defaults()[name])
             self.assertGreaterEqual(hi, settings.defaults()[name])
 
-    def test_format_5_is_frozen(self):
+    def test_format_7_is_frozen(self):
         # changing FIELDS, a setting's values or a range breaks shared strings: bump race.FORMAT instead
-        self.assertEqual(race.FORMAT, 6)
-        self.assertEqual(race.encode(settings.defaults()), "R6-095YBR4H000R04")
-        self.assertEqual(race.encode(settings.defaults(), 727557), "R6-095YBR4H000R5D-727557")
-        self.assertEqual(race.encode({"small_keys": "random", "boss_keys": "own_dungeon"}), "R6-095YBR4H6WGR94")
-        self.assertEqual(race.encode({"gerudo_card": "vanilla"}), "R6-095YBR4H058R0M")
-        self.assertEqual(race.encode({"gerudo_fortress": "fast"}), "R6-095YBR4H02MRHG")
-        self.assertEqual(race.encode({"key_locations": "ground"}), "R6-095YBR4H01ARGS")
-        self.assertEqual(race.encode({"skip_trials": True}), "R6-095YBR4H00NRJD")
-        self.assertEqual(race.encode({"ganon_boss_key": "stones", "ganon_boss_key_count": 3}), "R6-095YBR4H00AW1D")
-        self.assertEqual(race.encode({"skip_tower_collapse": True}), "R6-095YBR4H000T10")
-        self.assertEqual(race.encode({"fast_songs": True}), "R6-095YBR4H000SFF")
+        self.assertEqual(race.FORMAT, 7)
+        self.assertEqual(race.encode(settings.defaults()), "R7-49S7GA3Z00B826")
+        self.assertEqual(race.encode(settings.defaults(), 727557), "R7-49S7GA3Z00B8VV-727557")
+        self.assertEqual(race.encode({"small_keys": "random", "boss_keys": "own_dungeon"}), "R7-49S7GA427BV8H4")
+        self.assertEqual(race.encode({"gerudo_card": "vanilla"}), "R7-49S7GA3Z2F381Y")
+        self.assertEqual(race.encode({"gerudo_fortress": "fast"}), "R7-49S7GA3Z17Q8DM")
+        self.assertEqual(race.encode({"key_locations": "ground"}), "R7-49S7GA3Z0M186B")
+        self.assertEqual(race.encode({"skip_trials": True}), "R7-49S7GA3Z0A6844")
+        self.assertEqual(race.encode({"ganon_boss_key": "stones", "ganon_boss_key_count": 3}), "R7-49S7GA3Z0534JB")
+        self.assertEqual(race.encode({"skip_tower_collapse": True}), "R7-49S7GA3Z00C67Y")
+        self.assertEqual(race.encode({"fast_songs": True}), "R7-49S7GA3Z00BQK0")
+        self.assertEqual(race.encode({"shuffle_shops": "4", "shop_prices": "affordable"}), "R7-49S7GA3Z00BNBS")
+
+    def test_format_6_still_read(self):
+        # strings shared with the first build of OoTRR 0.12.1: same settings, the shops at their defaults
+        self.assertEqual(race.decode("R6-095YBR4H000R5D-727557"), (settings.defaults(), "727557"))
+        values = race.decode("R6-095YBR4H000SFF")[0]
+        self.assertTrue(values["fast_songs"])
+        self.assertEqual((values["shuffle_shops"], values["shop_prices"]), ("off", "vanilla"))
 
     def test_format_5_still_read(self):
         # strings shared with OoTRR 0.8.0 - 0.12.0: same settings, fast_songs at its default
@@ -111,7 +119,7 @@ class SettingsStringTest(unittest.TestCase):
     def test_host_seed_hash(self):
         # optional -H<hash> after the seed: covered by the check letters, strings without it are unchanged
         s = race.encode(settings.defaults(), 727557, "e668cbe6f0")
-        self.assertEqual(s, "R6-095YBR4H000RC6-727557-HE668CBE6F0")
+        self.assertEqual(s, "R7-49S7GA3Z00B8QE-727557-HE668CBE6F0")
         self.assertEqual(race.decode_full(s), (settings.defaults(), "727557", "E668CBE6F0"))
         self.assertEqual(race.decode(s), (settings.defaults(), "727557"))
         self.assertEqual(race.decode_full(race.encode({}, 5)).seed_hash, None)
@@ -127,7 +135,7 @@ class SettingsStringTest(unittest.TestCase):
             race.encode({}, 1, "not-a-hash")
 
     def test_hidden_settings_are_not_shared(self):
-        values = dict(settings.defaults(), shuffle_shops="2", spawn_point=3)
+        values = dict(settings.defaults(), shuffle_gifts=False, spawn_point=3)
         decoded, _ = race.decode(race.encode(values))
         self.assertEqual(decoded, settings.defaults())
 
@@ -149,8 +157,8 @@ class SettingsStringTest(unittest.TestCase):
         for s in bad:
             with self.assertRaises(race.SettingsStringError, msg=s):
                 race.decode(s)
-        with self.assertRaisesRegex(race.SettingsStringError, "format 7"):
-            race.decode("R7-4JZ5W28G00CZT")  # a string of a newer OoTRR version
+        with self.assertRaisesRegex(race.SettingsStringError, "format 8"):
+            race.decode("R8-4JZ5W28G00CZT")  # a string of a newer OoTRR version
         for s in bad:
             with self.assertRaises(race.SettingsStringError, msg=s):
                 race.decode(s)

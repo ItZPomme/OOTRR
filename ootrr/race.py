@@ -18,11 +18,12 @@ Settings string (here of format 3), e.g. ``R3-3FZC33800HV``, ``R3-3FZC33800V0-72
 Settings the app does not show (`settings_ui.HIDDEN`, `NATIVE_ONLY`) are not in the string: they keep the
 generator's defaults, as in the app. Same string + same OoTRR version = same generated seed (the generator's
 version changes the placement, see the hash symbols). Changing `FIELDS`, a setting's values or an integer range
-means a new format number (`tests/test_race.py` pins format 6, and reading formats 2 to 5). Format 1 (OoTRR before the
+means a new format number (`tests/test_race.py` pins format 7, and reading formats 2 to 6). Format 1 (OoTRR before the
 dungeon key settings) had the same fields without `small_keys` and `boss_keys`, format 2 without `gerudo_card` and
 `gerudo_fortress`, format 3 without `key_locations`, `skip_trials`,
 `ganon_boss_key` and `ganon_boss_key_count`, format 4 (OoTRR 0.7.0 to 0.7.2) without `skip_tower_collapse`, format 5
-(OoTRR 0.8.0 to 0.12.0) without `fast_songs`.
+(OoTRR 0.8.0 to 0.12.0) without `fast_songs`,
+format 6 (first build of OoTRR 0.12.1) without `shuffle_shops` and `shop_prices`.
 
 Hash symbols: the first 25 bits of the seed hash (`spoiler.seed_hash`, 10 hex digits, which covers the settings,
 the placement and the version) pick 5 of the 32 `SYMBOLS`. The desktop app draws them, the spoiler log names them.
@@ -36,7 +37,7 @@ from typing import Any, NamedTuple
 
 from . import settings as settings_mod
 
-FORMAT = 6
+FORMAT = 7
 PREFIX = "R"
 ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"  # Crockford base 32 (no I, L, O, U)
 _READ_AS = {"I": "1", "L": "1", "O": "0"}
@@ -44,7 +45,8 @@ _READ_AS = {"I": "1", "L": "1", "O": "0"}
 # every setting the app shows, in a fixed order; never reorder. Format 1 = the fields up to starting_age
 # (alphabetical when frozen); format 2 added small_keys and boss_keys at the end; format 3 added gerudo_card and
 # gerudo_fortress; format 4 added key_locations, skip_trials,
-# ganon_boss_key and ganon_boss_key_count; format 5 added skip_tower_collapse; format 6 added fast_songs
+# ganon_boss_key and ganon_boss_key_count; format 5 added skip_tower_collapse; format 6 added fast_songs;
+# format 7 added shuffle_shops and shop_prices
 FIELDS: tuple[str, ...] = (
     "accessibility", "adult_trade_sequence", "big_poe_count", "blue_fire_arrows", "bridge", "bridge_count",
     "complete_mask_quest", "cucco_count", "fast_bunny_hood", "free_time_travel", "logic", "logic_lens_required",
@@ -56,12 +58,14 @@ FIELDS: tuple[str, ...] = (
     "key_locations", "skip_trials", "ganon_boss_key", "ganon_boss_key_count",
     "skip_tower_collapse",
     "fast_songs",
+    "shuffle_shops", "shop_prices",
 )
 # older formats still read (their missing settings keep the generator's defaults): format -> its fields
 OLD_FIELDS: dict[int, tuple[str, ...]] = {2: FIELDS[:FIELDS.index("gerudo_card")],
                                           3: FIELDS[:FIELDS.index("key_locations")],
                                           4: FIELDS[:FIELDS.index("skip_tower_collapse")],
-                                          5: FIELDS[:FIELDS.index("fast_songs")]}
+                                          5: FIELDS[:FIELDS.index("fast_songs")],
+                                          6: FIELDS[:FIELDS.index("shuffle_shops")]}
 # encoded range of the integer settings (counts of a condition: the widest range `settings.build` accepts)
 INT_FIELDS = {"bridge_count": (0, 20), "ganon_boss_key_count": (0, 20), "cucco_count": (1, 7), "big_poe_count": (1, 5)}
 

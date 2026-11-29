@@ -17,8 +17,9 @@ from . import settings as settings_mod
 PAGES: list[tuple[str, list[str]]] = [
     ("World", ["starting_age", "open_forest", "open_door_of_time", "free_time_travel",
                "bridge", "bridge_count", "skip_trials", "gerudo_fortress"]),
-    ("Shuffle", ["shuffle_rewards", "shuffle_songs", "shuffle_ocarinas", "shuffle_scrubs", "scrub_prices",
-                 "shuffle_skulltulas", "adult_trade_sequence", "gerudo_card"]),
+    ("Shuffle", ["shuffle_rewards", "shuffle_songs", "shuffle_ocarinas", "shuffle_skulltulas", "adult_trade_sequence",
+                 "gerudo_card"]),
+    ("Shops", ["shuffle_shops", "shop_prices", "shuffle_scrubs", "scrub_prices"]),
     ("Dungeons", ["maps_compasses", "small_keys", "boss_keys", "key_locations", "ganon_boss_key",
                   "ganon_boss_key_count", "skip_tower_collapse"]),
     ("Comfort", ["skip_cutscenes", "skip_child_zelda", "fast_songs", "start_with_consumables", "complete_mask_quest",
@@ -32,8 +33,6 @@ MAX_ROWS = 8
 NATIVE_ONLY: dict[str, str] = {}
 # settings the app does not show: they always keep the generator's default
 HIDDEN: dict[str, str] = {
-    "shuffle_shops": "PC-built shops (shops.pc_item_changes) to validate in game before the app shows them",
-    "shop_prices": "only used with shuffle_shops",
     "shuffle_gifts": "always on (gifts are always in the item pool)",
     "shuffle_hearts": "always all (Pieces of Heart and Heart Containers are always in the item pool)",
     "open_kakariko": "not supported by the patcher (settings.GAME_LOCKED)",
