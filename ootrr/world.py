@@ -1293,7 +1293,7 @@ class World:
             loc.shuffle = bool(self.settings.get("shuffle_scrubs"))
         if loc.skulltula:
             mode = self.settings.get("shuffle_skulltulas", "off")
-            loc.shuffle = mode == "all" or (mode == "overworld" and loc.dungeon is None)
+            loc.shuffle = mode == "all" or mode == ("overworld" if loc.dungeon is None else "dungeons")
         if loc.shop:
             loc.shuffle = loc.shop <= shop_count(self.settings)
         if loc.ocarina:

@@ -16,7 +16,7 @@ inline constexpr const char* kValues_shuffle_hearts[] = {"none", "freestanding",
 inline constexpr const char* kValues_shuffle_shops[] = {"off", "1", "2", "3", "4"};
 inline constexpr const char* kValues_shop_prices[] = {"vanilla", "affordable", "random"};
 inline constexpr const char* kValues_scrub_prices[] = {"vanilla", "affordable", "random"};
-inline constexpr const char* kValues_shuffle_skulltulas[] = {"off", "overworld", "all"};
+inline constexpr const char* kValues_shuffle_skulltulas[] = {"off", "overworld", "all", "dungeons"};
 inline constexpr const char* kValues_skip_cutscenes[] = {"none", "safe"};
 inline constexpr const char* kValues_shuffle_rewards[] = {"vanilla", "shuffled"};
 inline constexpr const char* kValues_logic[] = {"glitchless", "none"};
@@ -42,7 +42,7 @@ inline constexpr SettingInfo kSettings[kSettingCount] = {
     {"shuffle_shops", S_ENUM, 5, kValues_shuffle_shops, 0},
     {"shop_prices", S_ENUM, 3, kValues_shop_prices, 0},
     {"scrub_prices", S_ENUM, 3, kValues_scrub_prices, 0},
-    {"shuffle_skulltulas", S_ENUM, 3, kValues_shuffle_skulltulas, 0},
+    {"shuffle_skulltulas", S_ENUM, 4, kValues_shuffle_skulltulas, 0},
     {"skip_cutscenes", S_ENUM, 2, kValues_skip_cutscenes, 0},
     {"shuffle_rewards", S_ENUM, 2, kValues_shuffle_rewards, 0},
     {"free_time_travel", S_BOOL, 2, nullptr, 1},
@@ -97,6 +97,7 @@ constexpr int32_t kHeartsAll = 2;
 constexpr int32_t kHeartsFreestanding = 1;
 constexpr int32_t kSkulltulasOverworld = 1;
 constexpr int32_t kSkulltulasAll = 2;
+constexpr int32_t kSkulltulasDungeons = 3;
 constexpr int32_t kShopPricesAffordable = 1;
 constexpr int32_t kShopPricesRandom = 2;
 constexpr int32_t kSkipSafe = 1;

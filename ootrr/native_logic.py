@@ -337,6 +337,7 @@ class Exporter:
             "kHeartsFreestanding": enum_value("shuffle_hearts", "freestanding"),
             "kSkulltulasOverworld": enum_value("shuffle_skulltulas", "overworld"),
             "kSkulltulasAll": enum_value("shuffle_skulltulas", "all"),
+            "kSkulltulasDungeons": enum_value("shuffle_skulltulas", "dungeons"),
             "kShopPricesAffordable": enum_value("shop_prices", "affordable"),
             "kShopPricesRandom": enum_value("shop_prices", "random"),
             "kSkipSafe": enum_value("skip_cutscenes", "safe"),

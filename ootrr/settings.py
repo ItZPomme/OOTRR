@@ -41,10 +41,10 @@ SETTINGS: dict[str, tuple[Any, Any, str]] = {
     "scrub_prices": ("vanilla", ("vanilla", "affordable", "random"),
                      "Prix des Peste Mojo mélangées : vanilla = 40 rubis ; affordable = 10 rubis ; "
                      "random = 0 à 95 rubis tirés par la seed"),
-    "shuffle_skulltulas": ("off", ("off", "overworld", "all"),
-                           "Skulltulas d'or : overworld = les Skulltulas hors donjons lâchent l'objet placé à la "
-                           "place de leur jeton ; all = aussi celles des donjons (règles prudentes : jamais d'objet "
-                           "nécessaire pour finir)"),
+    # "dungeons" comes last: the native menu and generator store the value's index
+    "shuffle_skulltulas": ("off", ("off", "overworld", "all", "dungeons"),
+                           "Gold Skulltulas that drop the item placed instead of their token: overworld = those "
+                           "outside dungeons; dungeons = those in dungeons; all = both"),
     "skip_cutscenes": ("none", ("none", "safe"),
                        "safe: cutscenes with no effect on the game are marked as already seen from the new "
                        "game, and the cutscenes the game lets you skip (+ / X) are never played; their effects "

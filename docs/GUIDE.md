@@ -152,7 +152,7 @@ Required (1–6), Rewards Required (1–9), or Hearts Required (3 or 12) + Extra
 |---|---|
 | Dungeon Rewards | Stones and medallions shuffled between bosses and Link's pocket. |
 | Heart Pieces | Freestanding Pieces of Heart (Freestanding), and boss Heart Containers too (All). |
-| Gold Skulltulas | Gold Skulltulas drop a seed item (Overworld: outside dungeons; All: all of them). |
+| Gold Skulltulas | Gold Skulltulas drop a seed item (Overworld: outside dungeons; Dungeons: only in dungeons; All: all of them; Dungeons is not in the in-game menu). |
 | Maps and Compasses | In place, given at the start, or removed. |
 | Shuffle Ocarinas | Saria and the moat give a seed item; the 2nd ocarina obtained is the Ocarina of Time. |
 | Lens Required | The logic requires the Lens of Truth for invisible passages. |

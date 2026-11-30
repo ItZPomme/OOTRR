@@ -59,7 +59,7 @@ struct World {
             if (info.scrub) shuffle = s[SET_shuffle_scrubs] != 0;
             if (info.skulltula) {
                 int mode = s[SET_shuffle_skulltulas];
-                shuffle = mode == kSkulltulasAll || (mode == kSkulltulasOverworld && info.dungeon < 0);
+                shuffle = mode == kSkulltulasAll || mode == (info.dungeon < 0 ? kSkulltulasOverworld : kSkulltulasDungeons);
             }
             if (info.shop) shuffle = info.shop <= s[SET_shuffle_shops];  // valeur 0..4 = nombre d'articles
             if (info.ocarina) shuffle = s[SET_shuffle_ocarinas] != 0;

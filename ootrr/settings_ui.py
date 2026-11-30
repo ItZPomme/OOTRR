@@ -43,6 +43,10 @@ HIDDEN: dict[str, str] = {
 APP_TEXTS: dict[str, tuple[str, str, dict[str, str]]] = {
     "bridge_count": ("Bridge Count", "Number of stones, medallions, rewards or hearts needed to open the rainbow "
                      "bridge.", {}),
+    # the app's own texts: the native menu's row has no "dungeons" (its option type has 3 values in the game)
+    "shuffle_skulltulas": ("Gold Skulltulas", "Off: tokens. Overworld: Gold Skulltulas outside dungeons drop an item "
+                           "of the seed. Dungeons: only those in dungeons. All: both.",
+                           {"off": "Off", "overworld": "Overworld", "dungeons": "Dungeons", "all": "All"}),
     # PC-only: the PC-built mod patches the count in the game files; the native menu has no row (its mod is
     # built once, so the counts would need a runtime hook) and always plays the vanilla counts
     "cucco_count": ("Anju's Cuccos", "Number of cuccos Anju needs in her pen before she gives her reward. "
@@ -120,6 +124,10 @@ BRIDGE_MAX = settings_mod.COUNT_LIMITS  # highest count per condition (bridge an
 CONDITION_OF = {count: name for name, count in settings_mod.COUNT_SETTINGS.items()}
 
 
+# display order where it differs from the generator's (settings.SETTINGS, whose indexes the native code stores)
+CHOICE_ORDER = {"shuffle_skulltulas": ("off", "overworld", "dungeons", "all")}
+
+
 def int_range(name: str, values: dict[str, Any]) -> tuple[int, int]:
     """(lowest, highest) value the app offers for an integer setting."""
     if name in CONDITION_OF:
@@ -158,7 +166,7 @@ def choices(name: str) -> list[Any]:
         return [True, False]
     if allowed is int:
         raise ValueError(f"{name}: integer setting, no fixed list")
-    return list(allowed)
+    return list(CHOICE_ORDER.get(name, allowed))
 
 
 def value_label(name: str, value: Any) -> str:
