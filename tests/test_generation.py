@@ -348,7 +348,9 @@ class GenerationTests(unittest.TestCase):
                 else:
                     self.assertEqual(changes[h]["Drop__DropActor"], item)
                     self.assertEqual("GetEventName" in changes[h], loc.event == "drop")
-                    self.assertEqual("Drop__CheckActor" in changes[h], loc.conditional)
+                    self.assertNotIn("Drop__CheckActor", changes[h])  # the vanilla test stays
+                    # conditional chest: the same item whichever branch the chest takes
+                    self.assertEqual(changes[h].get("Drop__DropActor_Substitute"), item if loc.conditional else None)
 
 
 class BridgeExpTests(unittest.TestCase):

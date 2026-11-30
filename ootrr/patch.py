@@ -344,9 +344,9 @@ def chest_changes(patch: dict[str, Any]) -> dict[int, dict]:
         if key:  # dungeon key: the game's key in its own dungeon, otherwise a "door key" + the chest event
             change.update(key)
         if chest.get("conditional"):
-            # sinon le jeu donnerait l'objet de remplacement d'origine si le joueur a déjà l'objet testé
-            change["Drop__CheckActor"] = None
-            change["Drop__DropActor_Substitute"] = None
+            # The A_06 AI runs its test whatever the fields: with Drop__CheckActor empty it falls back to a default
+            # actor and may take the substitute branch, so both branches give the item and the vanilla test stays.
+            change["Drop__DropActor_Substitute"] = change["Drop__DropActor"]
         if progressive:
             change.update(progressive)
         elif chest["item"] == OCARINA_FAIRY:  # never back from the Ocarina of Time to the Fairy Ocarina

@@ -105,10 +105,9 @@ TESTS["13"] = {
     9725242744547055868: "Item_Range_Bow",      # Mido, open last
 }
 # test 14: same item in the conditional chest (Obj_TBox_A_06) of the Graveyard shield grave, with the
-# conditional keys removed as patch.chest_changes does (test 13 worked in Mido's plain chests)
+# same item in both branches as patch.chest_changes does (test 13 worked in Mido's plain chests)
 TESTS["14"] = {
-    16912540161937823130: {"Drop__DropActor": "Item_Arrow_Ice",
-                           "Drop__CheckActor": None, "Drop__DropActor_Substitute": None},
+    16912540161937823130: {"Drop__DropActor": "Item_Arrow_Ice", "Drop__DropActor_Substitute": "Item_Arrow_Ice"},
 }
 # test 15: progressive items in a PC-built mod with the conditional content of the A_06 chests ("if Link owns
 # Drop__CheckActor, give Drop__DropActor_Substitute"). Mido's chests are plain Obj_TBox_A_01: chests 1-2 keep

@@ -44,6 +44,12 @@ confirmed.
   does not (the slingshot given at the start brings no small bag) **[game]** (Longshot, 2026-11-15). Earlier
   "slingshot only" results came from the opening order of a 3-step chain (one condition per chest).
   Progressive Hookshot -> Longshot in converted Mido chests **[game]** (2026-11-15).
+- **Replacing the item of a vanilla conditional chest [game]** (Longshot, 2026-11-30: Hammer in the Graveyard shield
+  grave, Boomerang and Hover Boots in the two Dodongo's Cavern Deku Shield chests, child, new game): put the item in
+  both `Drop__DropActor` and `Drop__DropActor_Substitute` and keep `Drop__CheckActor`. Removing the two fields (done
+  until 0.17.0) does not disable the test: from the AI, an empty field falls back to `DefaultDropActorName`
+  (`Obj_Rupee_Green`) and the substitute branch stays reachable. Reported in a multiworld seed (0.10.1): the
+  Boomerang placed in Dodongo's Cavern Deku Shield chest 1 was not what the player got **[hypothesis]** for the cause.
 - **Bags and quivers [game]** (Longshot, 2026-11-15, test mod: slingshot, big bullet bag and medium bomb bag at the
   start): a smaller bag received after a bigger one changes nothing (still 50 seeds); the pouch only counts the
   biggest bag (`CheckActor` = the small bomb bag with the medium one, or the medium bullet bag with the big one,

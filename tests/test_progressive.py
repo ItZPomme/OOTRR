@@ -173,6 +173,13 @@ class ProgressiveChestTests(unittest.TestCase):
         changes = chest_changes({"chests": [dict(chest, event="drop")], "progressive": self.chains})
         self.assertIsNone(changes[1]["GetEventName"])
 
+    def test_conditional_chest_same_item_in_both_branches(self):
+        """Both branches of a vanilla conditional chest give the placed item (its test may answer either way)."""
+        chest = {"location": "x", "hashes": [1], "vanilla": "TBox_Shield_Deku", "item": "Item_Boomerang",
+                 "event": "keep", "conditional": True}
+        change = chest_changes({"chests": [chest], "progressive": self.chains})[1]
+        self.assertEqual(change, {"Drop__DropActor": "Item_Boomerang", "Drop__DropActor_Substitute": "Item_Boomerang"})
+
     def test_ground_items_untouched(self):
         chest = {"location": "x", "hashes": [1], "vanilla": "Obj_Heart_Piece", "item": "Item_Longshot",
                  "event": "keep", "pickup": "freestanding"}

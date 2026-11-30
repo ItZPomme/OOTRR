@@ -780,17 +780,18 @@ void ReplaceTokenAtSource(u8* info) {
         }
         params->values[i] = real;
         if (IsSongName(real)) AllowChestSong(real);  // chant dans un coffre : son ajout ne sera pas bloqué
-        // objet différent de l'original : retirer la scène de l'objet d'origine (event « drop ») et,
-        // pour un coffre à contenu conditionnel, l'objet testé et son remplaçant (comme patch.chest_changes)
+        // Item other than the vanilla one: remove the vanilla item's scene ("drop" event); in a conditional
+        // chest, give the item in both branches (its AI runs the test even with the fields removed), as
+        // patch.chest_changes does.
         if (!SameString(real, ootrr::ingame::VanillaItem(index))) {
             for (u32 k = 0; k < params->key_count && k < params->value_count; k++) {
                 const char* other = params->keys[k];
                 if (!other) continue;
-                bool clear = (ootrr::ingame::IsDropEvent(index) && SameString(other, "GetEventName")) ||
-                             (ootrr::ingame::IsConditional(index) &&
-                              (SameString(other, "Drop__CheckActor") || SameString(other, "Drop__DropActor_Substitute")));
-                // retirer le paramètre : renommer sa clé (une valeur vide empêche le coffre de s'ouvrir)
-                if (clear) params->keys[k] = "OoTRR_Removed";
+                if (ootrr::ingame::IsConditional(index) && SameString(other, "Drop__DropActor_Substitute"))
+                    params->values[k] = real;
+                // remove a parameter: rename its key (an empty value keeps the chest from opening)
+                if (ootrr::ingame::IsDropEvent(index) && SameString(other, "GetEventName"))
+                    params->keys[k] = "OoTRR_Removed";
             }
         }
         char buf[96] = "OoTRR: emplacement ";
