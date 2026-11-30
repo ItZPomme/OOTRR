@@ -635,6 +635,19 @@ The five bottles that exist in the game files (scan of every `Event/EventFlow` s
   item's kind (DisplayShop: 2 seeds -> `IsGet.Item_BulletBag_Small`, 3 arrows -> `IsGet.Item_Quiver_Small`, 4 bombs,
   5 bottle), not its index. Now by the item's name: each place sold once, then back to its vanilla article **[game]**
   (Kokiri shop bow and wallet, Market bazaar Hookshot, plando `output/plando/shops_progressive.json`).
+- **A merchant linked to an actor missing from the map crashes the game on talk** **[game]** (2026-11-30, Longshot,
+  0.16.0, Market bazaar: unhandled exception while the game walks the actor links, main `0x87f7c4`). The merchant
+  copies are built from the original map's links, which brought back the links to the removed quantity boards (needs a
+  progressive item and a board in the same shop). `ModBuilder.build` now drops, from a clone's own links, those to the
+  actors removed from the map; on that seed, new dangling links went from 15 (Market bazaar and Bombchu shop, Zora
+  shops) to 0 **[files]**. The user then talked to the Market bazaar merchant without a crash **[game]**.
+- **A renamed actor has no tags: add its row to the RSDB `Tag` table** **[game]** (2026-11-30, Longshot, child Zora
+  shop): with a merchant copy (`Npc_Zora_011_Shop_Child_OoTRR10`), talking showed the view under the world, Link fell,
+  respawned with less health and the merchant was gone. The vanilla map, or the copies using the vanilla type, did not;
+  with the keeper's tags copied (`ModBuilder._write_actor_tags`, `formats/tagtable.py`; the keepers have
+  `NpcThroughGround`) the copy stayed in place: talk, browse, goodbye, talk again (nothing bought). Earlier "only
+  `ActorInfo` / `GameActorInfo` have its rows" is wrong: `Tag` has them too. Other copied actors (pickups, shop
+  articles, chests) get no `Tag` row yet.
 - Shop item = actor `Shop_*`; `ActorInfo.ActorName` = item sold; price in the archive's `PriceParam`. Copy of an item
   = another item sold **[game]**; `ActorGameDataSetting` = `NoRespawn` for a single sale **[game]**.
 - Deku Scrub salesmen (`Enemy_Scrub_Business`): `Dynamic.ScrubBusiness_ShopItemActorName0..2`, `TalkEventName`. The

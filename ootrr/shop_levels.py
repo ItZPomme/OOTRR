@@ -4,7 +4,8 @@ Link would get. To validate in game.
 The game already swaps a merchant's list without code: the Kokiri shop has two merchant types,
 `Npc_Kokiri_001_Shop_Child` and `Npc_Kokiri_001_Shop_Child_ShortStock`, the second being an ActorParam whose
 `$parent` is the first and which only overrides `ShopRef` (its own `ShopParam` list); its RSDB `ActorInfo.ActorName`
-stays the first one's, so it talks with the same scripts; the map shows one or the other by `Presence`.
+stays the first one's, so it talks with the same scripts; the map shows one or the other by `Presence`. It also has
+its own RSDB `Tag` row, which our copies need too (`ModBuilder._write_actor_tags`).
 For a place p of a chain with n steps:
 - one article per step k (`Shop_OoTRR_<p>_<k>`, selling step k), all at the place's position, each present while
   "Link's next step is k" (a BoolExp over the `IsGet` flags, `IsGet.Weapon_*` for the weapon) and the place is

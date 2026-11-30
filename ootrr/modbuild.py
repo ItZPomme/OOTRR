@@ -2061,6 +2061,23 @@ class ModBuilder:
             rsdb["GameActorInfo"][name] = {"__new": True, "__copy_from": keeper}
         return rsdb
 
+    def _write_actor_tags(self, copies: dict[str, str], out_romfs: Path) -> list[str]:
+        """Tags of new actors, copied from other ones ({new: source}) in the RSDB Tag table. A merchant copy
+        without its keeper's `NpcThroughGround` fell through the floor when Link talked to it (Zora shop)."""
+        from .formats.tagtable import copy_actor_tags
+
+        path = next((self.romfs / "RSDB").glob("Tag.Product.*.rstbl.byml.zs"))
+        raw = self.codec.decompress(path)
+        root = read_byml(raw)
+        copy_actor_tags(root, copies)
+        new = write_byml(root, byml_version(raw))
+        rel = path.relative_to(self.romfs).as_posix()
+        self.restbl.resize_like(rel[:-3], len(raw), len(new))
+        dest = out_romfs / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(self.codec.compress(path.name, new))
+        return [f"RSDB Tag: tags of {len(copies)} new actors copied"]
+
     # course de Dampé : la sortie de la salle d'arrivée demande le Grappin, qui est dans le coffre de la course
     # (mélangé : on peut l'ouvrir sans recevoir le Grappin). Après ce coffre (état OpenedHookShot), parler à
     # Dampé ne fait que conseiller le Grappin (SuggestExit, étape 260) ; sans Grappin ni Super Grappin, il
@@ -3081,7 +3098,10 @@ class ModBuilder:
                 new_actor["Gyaml"] = clone.get("Gyaml", source["Gyaml"])
                 new_actor.pop("Links", None)
                 if "Links" in clone:  # liens propres à la copie (ex. marchand -> articles de la variante)
-                    new_actor["Links"] = [dict(l) for l in clone["Links"]]
+                    # built from the original map: without the links to the actors removed above (a merchant
+                    # copy linked to a removed quantity board crashed the game when Link talked to it)
+                    gone = {a["Hash"] for a in removed}
+                    new_actor["Links"] = [dict(l) for l in clone["Links"] if l.get("Dst") not in gone]
                 if "Translate" in clone:
                     new_actor["Translate"] = [float(v) for v in clone["Translate"]]
                 else:
@@ -3184,6 +3204,7 @@ class ModBuilder:
             for table, rows in self._write_merchant_variants(out_romfs).items():
                 rsdb_all.setdefault(table, {}).update(rows)
             report.append(f"shop merchant copies: {len(self.merchant_variants)}")
+            report += self._write_actor_tags({v["name"]: v["keeper"] for v in self.merchant_variants}, out_romfs)
         if three_step_chests:
             for table, rows in self._write_three_step_chests(three_step_chests, out_romfs).items():
                 rsdb_all.setdefault(table, {}).update(rows)
