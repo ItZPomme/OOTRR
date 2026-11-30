@@ -26,6 +26,11 @@ class FakeGame:
         self.ints = dict(ints or {})
         self.bools = dict(bools or {})
         self.enums: dict[str, str] = {}
+        self.calls: list[tuple[str, dict]] = []  # pipe commands (press...)
+
+    def call(self, cmd, **args):
+        self.calls.append((cmd, args))
+        return {"ok": True}
 
     def get_int(self, name):
         return self.ints.get(name)
@@ -446,6 +451,36 @@ class BridgeTest(unittest.TestCase):
         self.game.bools["IsGet.Item_Ocarina_Fairy"] = True
         self.assertEqual(self.bridge.apply(), 1)
         self.assertEqual(self.game.ints[mw.RECEIVED_COUNTER], 2)
+
+    def test_pouch_action_calls_navi_on_her_maps(self):
+        from unittest import mock
+        from ootrr.tools import mw_longshot
+        self.bridge.on_server([P.ITEM, "0", "1", "Item_Ocarina_Fairy", "Ocarina Check"])
+        press = ("press", {"buttons": ["right"], "frames": 2})
+        clock = [100.0]
+        with mock.patch.object(mw_longshot.time, "monotonic", lambda: clock[0]):
+            self.bridge.map, self.bridge.age = "Banc/LinkHouse", "child"  # no way back there
+            for _ in range(3):
+                self.bridge.apply()
+            self.assertEqual(self.game.ints[POUCH_ACTION_REQUEST], POUCH_ACTION_CODES["Item_Ocarina_Fairy"])
+            self.assertEqual(self.game.calls, [])
+            self.bridge.map = "Banc/HyruleField"  # + the age: HyruleField_Child
+            self.bridge.apply()
+            self.bridge.apply()  # not again at once
+            self.assertEqual(self.game.calls, [press])
+            clock[0] += mw_longshot.POUCH_ACTION_PRESS_EVERY
+            self.bridge.apply()
+            self.assertEqual(self.game.calls, [press, press])
+            self.bridge.map, self.bridge.age = "Banc/ForestTemple", ""  # dungeons have no age
+            clock[0] += mw_longshot.POUCH_ACTION_PRESS_EVERY
+            self.bridge.apply()
+            self.assertEqual(len(self.game.calls), 3)
+            self.game.ints[POUCH_ACTION_REQUEST] = 0
+            self.game.ints[POUCH_ACTION_ACK] = POUCH_ACTION_CODES["Item_Ocarina_Fairy"]
+            self.game.bools["IsGet.Item_Ocarina_Fairy"] = True
+            clock[0] += mw_longshot.POUCH_ACTION_PRESS_EVERY
+            self.assertEqual(self.bridge.apply(), 1)
+            self.assertEqual(len(self.game.calls), 3)  # acknowledged: no more presses
 
     def test_busy_write_queue_keeps_the_item(self):
         """A failed queued write (ControlError) is not a reconnection: the item stays pending, given later."""

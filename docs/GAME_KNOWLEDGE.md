@@ -310,7 +310,11 @@ confirmed.
   `PouchSystemActor.EventTriggerAddOrRemovePouchContent`; the shared `GetPouchContent` flow uses the same action with
   `IsEquipDIrect=False` **[files]**. No separate D-pad assignment action was found in that flow, and the assignment
   state has not been identified. A file-verified Multiworld test dispatcher now routes received ocarinas through the
-  same native action; D-pad assignment remains to be tested in game.
+  same native action; D-pad assignment remains to be tested in game. The action now runs at the start of the way
+  back's event (call Navi), after requests from Link's root AI and walk module failed (docs/MULTIWORLD.md): the
+  received Fairy Ocarina is then on the D-pad **[game]** (Longshot, 2026-11-30).
+- An ocarina received through GameData writes only (`IsGet.Item_Ocarina_Fairy` + `PouchData...StockNum`) is in the
+  inventory but cannot be equipped **[game]** (Longshot, 2026-11-30).
 
 ## Pierre the scarecrow (Scarecrow's Song) **[files]** (2026-11-29; `free_scarecrow` **[game]**)
 

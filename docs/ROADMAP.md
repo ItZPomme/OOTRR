@@ -198,9 +198,10 @@ Bugs and improvements found during test sessions. Tick when fixed **and** valida
 See [`MULTIWORLD.md`](MULTIWORLD.md). Done: shared fill over several worlds (`ootrr/multiworld.py`), protocol and relay
 server (`ootrr/tools/mw_server.py`), per-player mod (`tools/mw_mod.py`) and the Longshot bridge
 (`tools/mw_longshot.py`): **validated in game** in Longshot v3.0.0 (2026-11-20: a found chest reaches the server,
-received items given and kept after save + reload). The file-verified pouch-action dispatcher now routes received
-Gauntlets and ocarinas through the game's add-to-pouch action; **to do**: validate that test in game, including Silver
-Gauntlet lifting and ocarina D-pad assignment after reload. Also test Heart Containers / Pieces received in Longshot
+received items given and kept after save + reload). Received Gauntlets and ocarinas go through the game's
+add-to-pouch action, run when the bridge calls Navi: a received Fairy Ocarina is on the D-pad **[validated in game]**
+(Longshot v3.2.0, 2026-11-30); the Goron Bracelet too (2026-11-30); **to do**: after save + reload, the Ocarina of Time, the Silver / Gold Gauntlets
+as adult (lifting). Also test Heart Containers / Pieces received in Longshot
 (max life is rewritten every frame), validate the Bow + small-quiver fix when an upgraded quiver arrives first,
 check other item kinds (bottles, seeds, songs, swords, magic), GOAL detection,
 a player on another network (room code + UPnP: validated on one PC only, 2026-11-21), the Eden client in the native

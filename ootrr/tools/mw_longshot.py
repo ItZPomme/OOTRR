@@ -53,9 +53,22 @@ class _PendingPouchAction:
     writes: list[str]
     phase: str = "clear"
     started: float = 0.0
+    pressed: float = 0.0  # last D-pad right pressed for the player
 
 
-POUCH_ACTION_TIMEOUT = 8.0  # seconds without an acknowledgement: the item is written to GameData instead
+# seconds without an acknowledgement: the item is written to GameData instead (an ocarina written so cannot be
+# equipped). The game gives the item when Navi is called (D-pad right, the way back's event): leave the player time.
+POUCH_ACTION_TIMEOUT = 300.0
+# The bridge calls Navi itself (pipe `press`, D-pad right) on the maps that have a way-back event, while Link is free,
+# again after this many seconds without an acknowledgement
+POUCH_ACTION_PRESS_EVERY = 10.0
+
+
+def navi_maps() -> frozenset[str]:
+    """Maps whose way-back event gives the pending pouch items (ModBuilder._write_navi_return): file names, as the
+    event's name (Longshot's `map` is `Banc/<name>`)."""
+    from ..world import DUNGEON_ENTRANCES, OUTSIDE_MAPS
+    return frozenset(DUNGEON_ENTRANCES) | {m for maps in OUTSIDE_MAPS.values() for m in maps}
 
 
 class Bridge:
@@ -80,6 +93,8 @@ class Bridge:
         self.ready = False  # WELCOME received
         # last count written: a queued write is applied at the game's next frame, a read before that is stale
         self.written: int | None = None
+        self.map, self.age = "", ""  # Longshot's `map` and `age` at the last look at the game
+        self.navi_maps = navi_maps()
 
     # ---- connection ----
     def hello(self) -> None:
@@ -126,6 +141,7 @@ class Bridge:
             loc = self.by_hash.get(int(h, 16))
             if loc is not None and isinstance(value, int) and value > 0:
                 self._check(loc)
+        self.map, self.age = str(game.get("map") or ""), str(game.get("age") or "")
         if self.ready and not game.get("event") and not game.get("loading"):
             # write queue busy: the next look at the game tries again (not a reconnection: seen 2026-11-25, the
             # bridge reconnected every 12 s for minutes and the item never came)
@@ -164,8 +180,12 @@ class Bridge:
                 action.phase = "await"
                 action.started = time.monotonic()
                 return 0
-            if ack != action.code:
+            if ack == action.code:
+                action.writes = [w.replace("waiting for the game's pouch action", "given by the game's pouch action")
+                                 for w in action.writes]
+            else:
                 if time.monotonic() - action.started < POUCH_ACTION_TIMEOUT:
+                    self._call_navi(action)
                     return 0
                 # the game never ran the action (seen 2026-11-26): without this the queue stays blocked
                 self.game.set_int(POUCH_ACTION_REQUEST, 0)
@@ -187,7 +207,8 @@ class Bridge:
             if action_code is not None:
                 writes = self.giver.give(item, defer_pouch_action=True)
                 self.pouch_action = _PendingPouchAction(count, finder, item, loc, received, action_code, writes)
-                self.say(f"  waiting for the game's pouch action: {self.label(received)}")
+                self.say(f"  {self.label(received)}: given when Navi is called (by the bridge on the maps that have "
+                         f"her way back, else D-pad right)")
                 break
             # a failed write (ControlError) keeps the item pending: given again in full later (absolute writes)
             writes = self.giver.give(item)
@@ -202,6 +223,21 @@ class Bridge:
         for index in [i for i in self.pending if i < count]:
             del self.pending[index]  # already applied (an older copy sent again)
         return given
+
+    def _call_navi(self, action: _PendingPouchAction) -> None:
+        """Presses D-pad right for the player (the way back's event gives the item) on a map that has the event."""
+        now = time.monotonic()
+        if not self._on_navi_map() or now - action.pressed < POUCH_ACTION_PRESS_EVERY:
+            return
+        action.pressed = now
+        self.game.call("press", buttons=["right"], frames=2)
+
+    def _on_navi_map(self) -> bool:
+        """`map` is `Banc/<folder>` (no age: `Banc/HyruleField`) or a map file: its last part, alone or with the age
+        (`HyruleField_Child`), is looked up in the way back's maps."""
+        base = self.map.replace("\\", "/").rpartition("/")[2].split(".")[0]
+        names = {base} | ({f"{base}_{self.age.capitalize()}"} if self.age else set())
+        return bool(names & self.navi_maps)
 
     def _counted(self, index: int) -> int:
         self.game.set_int(mw.RECEIVED_COUNTER, index + 1)

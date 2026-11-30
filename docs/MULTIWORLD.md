@@ -232,8 +232,9 @@ The **PC bridge** (`ootrr/tools/mw_longshot.py`): Longshot pipe <-> multiworld s
     including after saving and reloading. The Multiworld build now defers the Goron/Silver/Gold Gauntlets and both
     ocarinas to a registered EventFlow, which calls `PouchSystemActor.EventTriggerAddOrRemovePouchContent`; the
     Longshot bridge counts each item only after the EventFlow's saved acknowledgement. The generated event and mod
-    were verified from the files. Whether the native action supplies the missing strength/equipment or D-pad effects
-    still needs an in-game test **[reported issue; not yet reproduced or fixed in game]**.
+    were verified from the files. The ocarina's D-pad assignment is fixed **[validated in game, 2026-11-30]** (the
+    action now runs when Navi is called, see below); the Goron Bracelet given so works (2026-11-30); the Silver
+    Gauntlets as adult still need an in-game test.
   - An item logged "nothing given" is counted as received: it is not sent again unless an older save is loaded.
   - Not seen in game yet: Pieces of Heart (same problem expected), seeds with the Slingshot
     (`PouchData.Item_DekuSeed.StockNum` exists, not filled yet), swords, magic. No get-item window: the bridge prints
@@ -268,10 +269,20 @@ given by GameData writes (`mw_items.ItemGiver`), invisible in game, and the logs
 
 The same pipe-and-memory approach cannot drive Eden (no such pipe), so Eden keeps the native client.
 
-The current pouch-action dispatcher is a separate **test path** from the walking-scene experiment above: Link's root
-AI requests a fixed EventFlow automatically while a saved request is pending. The generated flow does not call the
-get-item window, and the bridge does not advance `OoTRR.MW.Received` until the action acknowledges completion. This
-is verified in the generated files only; test it in game before treating the equipment behavior as fixed.
+The current pouch-action dispatcher (ocarinas, strength) goes through Navi: when the bridge has such an item, it
+writes the item's code to `OoTRR.MW.PouchActionRequest` and calls Navi itself: pipe `press` D-pad right, on
+the maps that have a way back (`mw_longshot.navi_maps`) while Link is free, again every 10 s (**[validated in game]**,
+Longshot v3.2.0, 2026-11-30: Fairy Ocarina given 5 s after it arrived, nothing pressed by the player; Silver Gauntlets
+received without strength given as the Goron Bracelet 1 s after, reported working; elsewhere the player presses it). Each entry of
+the way back's script (`OoTRR_Return`, see GAME_KNOWLEDGE "Way back") first branches on that Int: 0 -> the usual
+question; a code -> clear the request, `PouchSystemActor.EventTriggerAddOrRemovePouchContent` as Saria's scene does
+(no get window), then `OoTRR.MW.PouchActionAck` = the code. The bridge does not advance `OoTRR.MW.Received` before
+the acknowledgement, and falls back to GameData writes after 5 minutes (an ocarina given so cannot be equipped).
+Fairy Ocarina received this way: on the D-pad, Navi asks nothing **[validated in game]** (Longshot v3.2.0,
+2026-11-30, acknowledged 12 s after the prompt); not tested yet: save + reload, the Ocarina of Time, Gauntlets.
+Tried before (Longshot, 2026-11-29/30): the request in Link's root AI never fired (an
+added selector there is only evaluated on the first frame); in his walk module the event file loaded and the HUD
+flashed, but the event never ran, as a copy of the moat scene `Dm_MelodyGet_Time` and of `WarpEvent` alike.
 
 ## Coop (after the multiworld)
 
