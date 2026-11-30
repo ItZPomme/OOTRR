@@ -330,6 +330,9 @@ class ModBuilder:
                 before = int(gate["before"]) if "before" in gate else None
                 new, gate_report = insert_flow(new, entry, nodes, before=before)
                 report += gate_report
+            if flow not in (self.SCRUB_FLOW, self.SHOP_FLOW):  # those two add the bag themselves
+                new, bag_report = self._weapon_containers(raw, new)
+                report += [f"{flow}: {r}" for r in bag_report]
             rel = path.relative_to(self.romfs).as_posix()
             self.restbl.resize_like(rel[:-3], len(raw), len(new))
             dest = out_romfs / rel
@@ -338,6 +341,66 @@ class ModBuilder:
             if mapping:
                 report.append(f"{flow}: {mapping} ({count} références)")
         return report
+
+    # Safety net for SMALL_CONTAINERS, run on every edited script: a step the mod wrote or changed (new event, or a
+    # vanilla one whose parameters now differ) that gives a bow or slingshot (pouch add, or a subflow call such as
+    # Dm_SY_GetInEvent:GetInEvent_NotTurn with ActorName = the weapon: plain gifts, songs given as placed, fast
+    # songs, the moat) and is not already followed by its container gets "owns the container? no -> add it" right
+    # after. The paths that already add the bag (start items, progressive gifts, ground fixes) are left as they are.
+    WEAPON_PARAMS = ("Actor", "ActorName", "TakenRewardActor")
+
+    def _weapon_containers(self, raw: bytes, flow: bytes) -> tuple[bytes, list[str]]:
+        import re
+        from .formats.evfl import _flowchart_full, ensure_actor_member, find_action, find_query, insert_flow
+        from .tools.events import event_line
+
+        add_name = ".".join(self.POUCH_ACTION)
+        n_raw = _flowchart_full(raw)["n_events"]
+
+        def body(d: bytes, i: int) -> str:  # the step without its successors
+            return re.sub(r" (-> \d+|cas=.*)$", "", event_line(d, i)[0].split(": ", 1)[1])
+
+        def gives(line: str, item: str) -> bool:
+            if add_name not in line and "SOUS-SÉQUENCE" not in line:
+                return False
+            if "'Num': '-1'" in line:  # a removal
+                return False
+            return any(f"'{p}': \"'{item}'\"" in line for p in self.WEAPON_PARAMS)
+
+        n = _flowchart_full(flow)["n_events"]
+        todo = []
+        for i in range(n):
+            line = event_line(flow, i)[0]
+            weapon = next((w for w in SMALL_CONTAINERS if gives(line, w)), None)
+            if not weapon or (i < n_raw and body(raw, i) == body(flow, i)):
+                continue
+            container = SMALL_CONTAINERS[weapon]
+            nxt = event_line(flow, i)[1]
+            follow = event_line(flow, nxt[0])[0] if nxt and nxt[0] < n else ""
+            if f"'{container}'" in follow:  # already followed by its container (add or "owns it?")
+                continue
+            todo.append((i, weapon, container))
+        if not todo:
+            return flow, []
+        folder = self.romfs / "Event" / "EventFlow"
+        dampe = self.codec.decompress(folder / f"{self.DAMPE_FLOW}.bfevfl.zs")
+        pouch = self.codec.decompress(folder / f"{self.POUCH_TEMPLATE}.bfevfl.zs")
+        has = (dampe, find_query(dampe, "PouchSystemActor", "EventQueryIsExistInPouch"))
+        add = (pouch, find_action(pouch, *self.POUCH_ACTION))
+        if has[1] is None or add[1] is None:
+            raise KeyError("templates for the weapon containers not found")
+        flow = ensure_actor_member(flow, "PouchSystemActor", "query", "EventQueryIsExistInPouch")
+        flow = ensure_actor_member(flow, self.POUCH_ACTION[0], "action", self.POUCH_ACTION[1])
+        report = []
+        for i, weapon, container in todo:
+            nodes = [{"copy_event": i, "next": 1},
+                     {"actor": "PouchSystemActor", "query": "EventQueryIsExistInPouch", "template": has,
+                      "set": {"Actor": container}, "cases": {0: "after", 1: 2}},
+                     {"actor": self.POUCH_ACTION[0], "action": self.POUCH_ACTION[1], "template": add,
+                      "set": {"Actor": container}, "next": "after"}]
+            flow, _ = insert_flow(flow, None, nodes, before=i)
+            report.append(f"step {i} gives {weapon}: {container} added after it")
+        return flow, report
 
     def _write_ainb_edits(self, ainb_edits: dict[str, dict], out_romfs: Path,
                           pack_changes: dict[str, dict[str, dict]] | None = None) -> list[str]:
@@ -854,7 +917,7 @@ class ModBuilder:
                 if add is None:
                     tpl = self.codec.decompress(self.romfs / "Event" / "EventFlow" / f"{self.POUCH_TEMPLATE}.bfevfl.zs")
                     add = (tpl, find_action(tpl, *self.POUCH_ACTION))
-                    flow = ensure_actor_member(flow, *self.POUCH_ACTION[:1], "action", self.POUCH_ACTION[1])
+                    flow = ensure_actor_member(flow, self.POUCH_ACTION[0], "action", self.POUCH_ACTION[1])
                 nodes.append({"actor": self.POUCH_ACTION[0], "action": self.POUCH_ACTION[1], "template": add,
                               "set": {"Actor": container}, "next": "after"})
             flow, _ = insert_flow(flow, f"ProgressiveGift{event}", nodes, before=event)  # entry: names only
@@ -1001,9 +1064,8 @@ class ModBuilder:
             if way_back:
                 new.update(self._return_messages(path.name.split(".")[0]))
             if self.skulltula_rewards:
-                key = self.SKULLTULA_FILE
-                sarc.files[key] = replace_texts(sarc.files[key],
-                                                self._skulltula_texts(path.name.split(".")[0], sarc.files[key]))
+                for key, edits in self._skulltula_texts(path.name.split(".")[0], sarc.files).items():
+                    sarc.files[key] = replace_texts(sarc.files[key], edits)
             if self.hints:
                 stones, ganon = self._hint_texts(path.name.split(".")[0], sarc.files[self.GOSSIP_FILE])
                 new.update(ganon)
@@ -1044,6 +1106,13 @@ class ModBuilder:
         if progressive and any(item in progressive for item in sales):
             from .formats.evfl import ensure_actor_member
             flow = ensure_actor_member(flow, "PouchSystemActor", "query", "EventQueryIsExistInPouch")
+        weapons = set(sales) | {step[0] for chain in (progressive or {}).values() for step in chain}
+        if self.scrub_secret:
+            weapons.add(self.scrub_secret[0])
+        if weapons & set(SMALL_CONTAINERS):  # _scrub_container_nodes
+            from .formats.evfl import ensure_actor_member
+            flow = ensure_actor_member(flow, "GameDataActor", "query", "EventQueryIsGameDataBool")
+            flow = ensure_actor_member(flow, self.POUCH_ACTION[0], "action", self.POUCH_ACTION[1])
         import struct as _st
         if self.scrub_price_entries:  # question « entier GameData » (prix choisi en jeu)
             from .formats.evfl import ensure_actor_member
@@ -1187,7 +1256,8 @@ class ModBuilder:
         message = f"EventFlowMsg/Enemy_Event:{self.SCRUB_MSG_PREFIX}{sold}"
         entry = (self.scrub_price_entries or {}).get(sold)
         if not entry:
-            return [{"copy_event": sale, "next": None, "set": {"ActorName": sold, "Price": price, "SellerMessageId": message}}]
+            nodes = [{"copy_event": sale, "next": None, "set": {"ActorName": sold, "Price": price, "SellerMessageId": message}}]
+            return nodes + self._scrub_container_nodes(nodes, sold, base)
         from .formats.evfl import find_query
         template = self.codec.decompress(self.romfs / "Event" / "EventFlow" / f"{self.INT_BRANCH_TEMPLATE}.bfevfl.zs")
         branch = (template, find_query(template, "GameDataActor", "EventQueryGameDataIntBranch"))
@@ -1204,7 +1274,34 @@ class ModBuilder:
         for v in range(self.PRICE_LEVELS):
             nodes.append({"copy_event": sale, "next": None,
                           "set": {"ActorName": sold, "Price": 5 * v, "SellerMessageId": message}})
-        return nodes
+        return nodes + self._scrub_container_nodes(nodes, sold, base)
+
+    # A bow or slingshot sold by a scrub: the sale (Dm_SY_GetInEvent:GetInEvent_NotTurn_2DShop) adds the weapon
+    # alone, as the other scripts (SMALL_CONTAINERS); seen in game 2026-11-29 (Lost Woods scrub, bow, no quiver).
+    # After the sale: ScrubBusiness_BuySuccess (true on a purchase, false on "no" or too few rupees, set by
+    # SimpleShopSub_Scrub_Business_OneTime) -> add the small container.
+    SCRUB_BOUGHT_FLAG = "ScrubBusiness_BuySuccess"
+
+    def _scrub_container_nodes(self, nodes: list[dict], sold: str, base: int) -> list[dict]:
+        """Nodes after the sale nodes of `nodes` (their "next" set here) giving the weapon's small container."""
+        from .formats.evfl import find_action, find_query
+
+        container = SMALL_CONTAINERS.get(sold)
+        if not container:
+            return []
+        folder = self.romfs / "Event" / "EventFlow"
+        door = self.codec.decompress(folder / "DoorOfTime.bfevfl.zs")
+        pouch = self.codec.decompress(folder / f"{self.POUCH_TEMPLATE}.bfevfl.zs")
+        check = base + len(nodes)
+        for node in nodes:
+            if "copy_event" in node:
+                node["next"] = check
+        return [{"actor": "GameDataActor", "query": "EventQueryIsGameDataBool",
+                 "template": (door, find_query(door, "GameDataActor", "EventQueryIsGameDataBool")),
+                 "set": {"GameDataName": self.SCRUB_BOUGHT_FLAG}, "cases": {0: check + 1}},
+                {"actor": self.POUCH_ACTION[0], "action": self.POUCH_ACTION[1],
+                 "template": (pouch, find_action(pouch, *self.POUCH_ACTION)), "set": {"Actor": container},
+                 "next": None}]
 
     def _guard_fairy_ocarina(self, flow: bytes) -> tuple[bytes, list[str]]:
         from .formats.evfl import ensure_actor_member, find_action_event, find_query, insert_flow
@@ -1362,7 +1459,7 @@ class ModBuilder:
         if entry not in _dic_names(raw, _flowchart_full(raw)["entry_dic"]):
             raise KeyError(f"{self.FAST_REQUIEM_TEMPLATE}: no entry {entry}")
         flow = rename_flow(raw, self.FAST_REQUIEM_TEMPLATE, event)
-        flow = ensure_actor_member(flow, *self.POUCH_ACTION[:1], "action", self.POUCH_ACTION[1])
+        flow = ensure_actor_member(flow, self.POUCH_ACTION[0], "action", self.POUCH_ACTION[1])
         setb = (door, find_action(door, gd, "EventTriggerSetGameDataBool"))
         ask = (door, find_query(door, gd, "EventQueryIsGameDataBool"))
         # Link joins first, as in the area-requested events that work (Saria's): without it the HUD went away but
@@ -1576,7 +1673,7 @@ class ModBuilder:
         from .formats.evfl import ensure_actor_member, find_action, find_query, insert_flow
 
         template = self.codec.decompress(self.romfs / "Event" / "EventFlow" / f"{self.POUCH_TEMPLATE}.bfevfl.zs")
-        flow = ensure_actor_member(flow, *self.POUCH_ACTION[:1], "action", self.POUCH_ACTION[1])
+        flow = ensure_actor_member(flow, self.POUCH_ACTION[0], "action", self.POUCH_ACTION[1])
         ask = (flow, find_query(flow, "PouchSystemActor", "EventQueryIsExistInPouch"))
         src = self.codec.decompress(self.romfs / "Event" / "EventFlow" / f"{self.TIMELINE_TEMPLATE}.bfevfl.zs")
         flow = ensure_actor_member(flow, "GameDataActor", "action", "EventTriggerSetGameDataBool")
@@ -2023,22 +2120,70 @@ class ModBuilder:
     # Market_Item_Bottle_TutorialEvent, step "Playing", a minigame with a no-escape area) and the door's AI
     # (Obj_Door_ShopMedicine_9089 module) only opens from inside once Market_Item_Bottle_TutorialEvent_Cleared is
     # set, which only catching the bug in a bottle does. With the gift shuffled, Link may have no bottle: softlock.
-    # Fix: at the step that starts the challenge, set the Cleared flag instead (copy of the step that sets
-    # ..._Started) and end there, so the minigame never starts and the door opens.
+    # Fix: at the step that starts the challenge, without an empty bottle (PouchSystemActor.EventQueryIsAnyBottleEmpty,
+    # as the Deku Scrubs), set the Cleared flag instead (copy of the step that sets ..._Started) and end there, so the
+    # minigame does not start and the door opens; with one, the vanilla minigame.
+    # The bug (Animal_Insect "Item_Bottle_TutorialEvent", logic module Market_Child_Prefab_f039: present while
+    # ..._Started and not ..._Insect_Delete) can be bottled any time, but the shopkeeper only reacts (scene
+    # Item_Bottle_TutorialEvent_Animal_Insect_GetEvent: Red Potion, Insect_Delete) while the challenge is Playing:
+    # caught later, nothing happened (reported in game 2026-11-29). So a later talk (entry
+    # Item_Bottle_TutorialEvent_Talk, ..._Started true) with the bug still there and an empty bottle starts the
+    # minigame (copy of the Playing step) before his line [files].
     BOTTLE_TUTORIAL_FLOW = "Npc_Hylia_020_Shop_Child"
     BOTTLE_TUTORIAL_FLAG = "Market_Item_Bottle_TutorialEvent_"
+    BOTTLE_TUTORIAL_TALK = "Item_Bottle_TutorialEvent_Talk"
+    BOTTLE_EMPTY_QUERY = ("PouchSystemActor", "EventQueryIsAnyBottleEmpty", "Enemy_Scrub_Business_Common")
+    BOTTLE_SHOP_TALK = "Talk"  # his shop talk, used once the tutorial is cleared
+    BOTTLE_LATER_LINE = "Talk_115"  # "If you're looking for the bug... use the empty bottle"
 
     def _skip_bottle_tutorial(self, flow: bytes) -> tuple[bytes, list[str]]:
-        from .formats.evfl import find_action_event, insert_flow
+        from .formats.evfl import ensure_actor_member, find_action_event, find_query, insert_flow
+        from .tools.events import event_line, trace
 
         flag = self.BOTTLE_TUTORIAL_FLAG
         started = find_action_event(flow, "GameDataActor", "EventTriggerSetGameDataBool", "GameDataName", flag + "Started")
         playing = find_action_event(flow, "ChallengeSystemActor", "EventExecuteProgressChallengeStep", "StepName", "Playing")
-        if started is None or playing is None:
+        # the later talk: "..._Started?" of the talk entry, its "yes" case
+        asked = [int(line.split(":", 1)[0]) for line in trace(flow, self.BOTTLE_TUTORIAL_TALK)
+                 if "EventQueryIsGameDataBool" in line and f"'{flag}Started'" in line]
+        if started is None or playing is None or len(asked) != 1:
             raise KeyError(f"{self.BOTTLE_TUTORIAL_FLOW}: bottle tutorial steps not found")
-        new, report = insert_flow(flow, None, [{"copy_event": started, "set": {"GameDataName": flag + "Cleared"},
-                                                "next": "after"}], before=playing)
-        return new, report + [f"{self.BOTTLE_TUTORIAL_FLOW}: bug-catch tutorial skipped (door opens without a bottle)"]
+        cases = dict(re.findall(r"\((\d+), (\d+)\)", event_line(flow, asked[0])[0].split("cas=", 1)[1]))
+        later = int(cases["0"])
+        actor, query, source = self.BOTTLE_EMPTY_QUERY
+        src = self.codec.decompress(self.romfs / "Event" / "EventFlow" / f"{source}.bfevfl.zs")
+        door = self.codec.decompress(self.romfs / "Event" / "EventFlow" / "DoorOfTime.bfevfl.zs")
+        empty = (src, find_query(src, actor, query) or 0)
+        bool_q = (door, find_query(door, "GameDataActor", "EventQueryIsGameDataBool"))
+        flow = ensure_actor_member(flow, actor, "query", query)
+        flow = ensure_actor_member(flow, "GameDataActor", "query", "EventQueryIsGameDataBool")
+        new, report = insert_flow(flow, None, [
+            {"actor": actor, "query": query, "template": empty, "cases": {0: "old", 1: 1}},
+            {"copy_event": started, "set": {"GameDataName": flag + "Cleared"}, "next": "after"}], before=playing)
+        new, more = insert_flow(new, None, [
+            {"actor": "GameDataActor", "query": "EventQueryIsGameDataBool", "template": bool_q,
+             "set": {"GameDataName": flag + "Insect_Delete"}, "cases": {0: "old", 1: 1}},
+            {"actor": actor, "query": query, "template": empty, "cases": {0: 2, 1: "old"}},
+            {"copy_event": playing, "next": "old"}], before=later)
+        # Once ..._Cleared is set (no bottle at the first talk), he talks through his shop entry (Talk) and the
+        # bug only scares him: his scene needs ..._Cleared false (BoolExp Market_Item_Bottle_TutorialEvent_
+        # Before_Clear) [game 2026-11-29: caught later, he panicked]. So his shop talk, with the tutorial started,
+        # the bug still there and an empty bottle: ..._Cleared false again, the minigame, his "use the bottle" line.
+        line = find_action_event(new, "Npc_EventStarter", "EventTalk", "MessageId",
+                                 f"EventFlowMsg/{self.BOTTLE_TUTORIAL_FLOW}:{self.BOTTLE_LATER_LINE}")
+        if line is None:
+            raise KeyError(f"{self.BOTTLE_TUTORIAL_FLOW}: line {self.BOTTLE_LATER_LINE} not found")
+        new, shop = insert_flow(new, self.BOTTLE_SHOP_TALK, [
+            {"actor": "GameDataActor", "query": "EventQueryIsGameDataBool", "template": bool_q,
+             "set": {"GameDataName": flag + "Started"}, "cases": {0: 1, 1: "old"}},
+            {"actor": "GameDataActor", "query": "EventQueryIsGameDataBool", "template": bool_q,
+             "set": {"GameDataName": flag + "Insect_Delete"}, "cases": {0: "old", 1: 2}},
+            {"actor": actor, "query": query, "template": empty, "cases": {0: 3, 1: "old"}},
+            {"copy_event": started, "set": {"GameDataName": flag + "Cleared", "Value": 0}, "next": 4},
+            {"copy_event": playing, "next": 5},
+            {"copy_event": line, "next": None}])
+        return new, report + more + shop + [f"{self.BOTTLE_TUTORIAL_FLOW}: bug-catch tutorial only with an empty "
+                                            "bottle (door opens without one; a later talk with one starts it)"]
 
     # Tower collapse: after Ganondorf (InsideGanonCastle_Dungeon_BossDie_1) the script reserves the change to the map
     # CrumblingGanonCastle; the escape (its own quest, EscapeFromCrumblingGanonCastle) ends at a door to Ganon's arena
@@ -2188,17 +2333,26 @@ class ModBuilder:
     SKULLTULA_FILE = "EventFlowMsg/Npc_SkullDad.msbt"
     SKULLTULA_GOALS = {"10": "Talk_28", "20": "Talk_23", "30": "Talk_24", "40": "Talk_25", "50": "Talk_26",
                        "100": "Talk_27"}
+    # The cursed sons (Npc_SkullChild_00N, one line "Yeaaarrgh! I'm cursed!", Talk_00) each name their own reward,
+    # as in OoT. Son N stands where Npc_Hylia_0(30-N) appears once freed, and GatheringTokenGold:Reward10..50 free
+    # Npc_Hylia_029..025: son 5 = 10 tokens ... son 1 = 50 [files, positions in KakarikoVillage_*_Static]
+    SKULLTULA_SONS = {"10": "EventFlowMsg/Npc_SkullChild_005.msbt", "20": "EventFlowMsg/Npc_SkullChild_004.msbt",
+                      "30": "EventFlowMsg/Npc_SkullChild_003.msbt", "40": "EventFlowMsg/Npc_SkullChild_002.msbt",
+                      "50": "EventFlowMsg/Npc_SkullChild_001.msbt"}
+    SKULLTULA_SON_LINE = "Talk_00"
 
-    def _skulltula_texts(self, language: str, msbt: bytes) -> dict[str, bytes]:
-        """{Npc_SkullDad label: text} in one language: the vanilla line, then a page "Reward: <item>" (French in
-        the French files, English elsewhere, as the hints)."""
+    def _skulltula_texts(self, language: str, files: dict[str, bytes]) -> dict[str, dict[str, bytes]]:
+        """{msbt file: {label: text}} in one language: the father's next-goal line, then a page "Reward: <item>";
+        each cursed son's line, then a page "<count> tokens: <item>" (French in the French files, English
+        elsewhere, as the hints)."""
         from .formats.msbt import read_labels, read_texts, tag
         from .mw_log import labeller
 
         french = language.endswith("fr")
         label = labeller(self.romfs, language if french else "USen")
+        msbt = files[self.SKULLTULA_FILE]
         labels, texts = read_labels(msbt), read_texts(msbt)
-        out = {}
+        out: dict[str, dict[str, bytes]] = {self.SKULLTULA_FILE: {}}
         for count, item in sorted(self.skulltula_rewards.items()):
             name = self.SKULLTULA_GOALS[count]
             if name not in labels:
@@ -2213,7 +2367,17 @@ class ModBuilder:
             words = "Récompense : " if french else "Reward: "
             pieces = [(words, False), (item_name, True), (".", False)]
             raw = texts[labels[name]]
-            out[name] = raw + tag(0, 4) + self._hint_bytes(pieces, self._text_prefix(raw))
+            out[self.SKULLTULA_FILE][name] = raw + tag(0, 4) + self._hint_bytes(pieces, self._text_prefix(raw))
+            son = self.SKULLTULA_SONS.get(count)
+            if son:
+                son_labels, son_texts = read_labels(files[son]), read_texts(files[son])
+                if self.SKULLTULA_SON_LINE not in son_labels:
+                    raise KeyError(f"{son}: no message {self.SKULLTULA_SON_LINE}")
+                raw = son_texts[son_labels[self.SKULLTULA_SON_LINE]]
+                words = f"Pour {count} crânes d'or : " if french else f"For {count} tokens: "
+                pieces = [(words, False), (item_name, True), (".", False)]
+                out[son] = {self.SKULLTULA_SON_LINE: raw + tag(0, 4)
+                            + self._hint_bytes(pieces, self._text_prefix(raw))}
         return out
 
     def _clean_hint(self, hint: dict) -> dict:
@@ -2322,7 +2486,8 @@ class ModBuilder:
         return report
 
     def _write_logic_graph_edits(self, edits: dict[str, dict], out_romfs: Path) -> list[str]:
-        """Replace an AINB logic node while preserving its index and graph connections."""
+        """Replace an AINB logic node while preserving its index and graph connections ({module: edit, or a list of
+        edits for several nodes of one module})."""
         import copy
         import ainb
 
@@ -2330,69 +2495,101 @@ class ModBuilder:
         for module, edit in sorted(edits.items()):
             rel = f"Logic/{module}.logic.module.ainb"
             script = ainb.AINB.from_binary((self.romfs / rel).read_bytes())
-            index = edit["node"]
-            if not 0 <= index < len(script.nodes):
-                raise IndexError(f"{module}: node {index} is outside the module")
-            target = script.nodes[index]
-            if target.name != edit["expected"]:
-                raise KeyError(f"{module}: node {index} is {target.name}, expected {edit['expected']}")
-            target_inputs = {p.name: p.default_value for p in (target.params.string_inputs or [])}
-            if any(target_inputs.get(name) != value for name, value in edit["expected_inputs"].items()):
-                raise ValueError(f"{module}: node {index} inputs changed: {target_inputs}")
+            done = []
+            for edit in (edit if isinstance(edit, list) else [edit]):  # one node, or several
+                index = edit["node"]
+                if not 0 <= index < len(script.nodes):
+                    raise IndexError(f"{module}: node {index} is outside the module")
+                target = script.nodes[index]
+                if target.name != edit["expected"]:
+                    raise KeyError(f"{module}: node {index} is {target.name}, expected {edit['expected']}")
+                target_inputs = {p.name: p.default_value for p in (target.params.string_inputs or [])}
+                if any(target_inputs.get(name) != value for name, value in edit["expected_inputs"].items()):
+                    raise ValueError(f"{module}: node {index} inputs changed: {target_inputs}")
 
-            template_rel = f"Logic/{edit['template_module']}.logic.module.ainb"
-            template_script = ainb.AINB.from_binary((self.romfs / template_rel).read_bytes())
-            template_index = edit["template_node"]
-            if not 0 <= template_index < len(template_script.nodes):
-                raise IndexError(f"{edit['template_module']}: node {template_index} is outside the module")
-            template = template_script.nodes[template_index]
-            if template.name != edit["template_node_name"]:
-                raise KeyError(f"{edit['template_module']}: node {template_index} is {template.name}, "
-                               f"expected {edit['template_node_name']}")
-            output_index = next((i for i, p in enumerate(template.params.bool_outputs or [])
-                                 if p.name == edit["output"]), None)
-            if output_index is None:
-                raise KeyError(f"{edit['template_module']}: {template.name} has no {edit['output']} output")
-            for consumer in edit["consumers"]:
-                consumer_index = consumer["node"]
-                if not 0 <= consumer_index < len(script.nodes):
-                    raise IndexError(f"{module}: consumer node {consumer_index} is outside the module")
-                consumer_node = script.nodes[consumer_index]
-                if consumer_node.name != consumer["expected"]:
-                    raise KeyError(f"{module}: consumer node {consumer_index} is {consumer_node.name}, "
-                                   f"expected {consumer['expected']}")
-                input_plug = next((p for p in (consumer_node.params.bool_inputs or [])
-                                   if p.name == consumer["input"]), None)
-                if input_plug is None:
-                    raise KeyError(f"{module}: node {consumer_index} has no {consumer['input']} input")
-                sources = input_plug.source if isinstance(input_plug.source, list) else [input_plug.source]
-                matches = [source for source in sources if source.src_node_index == index]
-                if len(matches) != 1 or matches[0].src_output_index != consumer["source_output"]:
-                    raise ValueError(f"{module}: node {consumer_index} {consumer['input']} does not use "
-                                     f"node {index} output {consumer['source_output']}")
-                matches[0].src_output_index = output_index
-            replacement = copy.deepcopy(template)
-            replacement.index = target.index
-            replacement.guid = target.guid
-            condition = next((p for p in (replacement.params.string_inputs or [])
-                              if p.name == "GameDataNameBoolExp"), None)
-            if condition is None:
-                raise KeyError(f"{edit['template_module']}: {template.name} has no GameDataNameBoolExp input")
-            condition.default_value = edit["expression"]
-            script.nodes[index] = replacement
-            for change in edit.get("string_inputs", []):
-                node = script.nodes[change["node"]]
-                if node.name != change["expected"]:
-                    raise KeyError(f"{module}: node {change['node']} is {node.name}, expected {change['expected']}")
-                plug = next((p for p in (node.params.string_inputs or []) if p.name == change["input"]), None)
-                if plug is None or plug.default_value != change["old"]:
-                    raise ValueError(f"{module}: node {change['node']} {change['input']} = "
-                                     f"{getattr(plug, 'default_value', None)}, expected {change['old']}")
-                plug.default_value = change["new"]
+                template_rel = f"Logic/{edit['template_module']}.logic.module.ainb"
+                template_script = ainb.AINB.from_binary((self.romfs / template_rel).read_bytes())
+                template_index = edit["template_node"]
+                if not 0 <= template_index < len(template_script.nodes):
+                    raise IndexError(f"{edit['template_module']}: node {template_index} is outside the module")
+                template = template_script.nodes[template_index]
+                if template.name != edit["template_node_name"]:
+                    raise KeyError(f"{edit['template_module']}: node {template_index} is {template.name}, "
+                                   f"expected {edit['template_node_name']}")
+                output_index = next((i for i, p in enumerate(template.params.bool_outputs or [])
+                                     if p.name == edit["output"]), None)
+                if output_index is None:
+                    raise KeyError(f"{edit['template_module']}: {template.name} has no {edit['output']} output")
+                for consumer in edit["consumers"]:
+                    consumer_index = consumer["node"]
+                    if not 0 <= consumer_index < len(script.nodes):
+                        raise IndexError(f"{module}: consumer node {consumer_index} is outside the module")
+                    consumer_node = script.nodes[consumer_index]
+                    if consumer_node.name != consumer["expected"]:
+                        raise KeyError(f"{module}: consumer node {consumer_index} is {consumer_node.name}, "
+                                       f"expected {consumer['expected']}")
+                    input_plug = next((p for p in (consumer_node.params.bool_inputs or [])
+                                       if p.name == consumer["input"]), None)
+                    if input_plug is None:
+                        raise KeyError(f"{module}: node {consumer_index} has no {consumer['input']} input")
+                    sources = input_plug.source if isinstance(input_plug.source, list) else [input_plug.source]
+                    # an input with several sources may read two outputs of the node (IsEqual and IsBefore)
+                    matches = [source for source in sources if source.src_node_index == index
+                               and source.src_output_index == consumer["source_output"]]
+                    if len(matches) != 1:
+                        raise ValueError(f"{module}: node {consumer_index} {consumer['input']} does not use "
+                                         f"node {index} output {consumer['source_output']}")
+                    matches[0].src_output_index = output_index
+                replacement = copy.deepcopy(template)
+                replacement.index = target.index
+                replacement.guid = target.guid
+                condition = next((p for p in (replacement.params.string_inputs or [])
+                                  if p.name == "GameDataNameBoolExp"), None)
+                if condition is None:
+                    raise KeyError(f"{edit['template_module']}: {template.name} has no GameDataNameBoolExp input")
+                condition.default_value = edit["expression"]
+                script.nodes[index] = replacement
+                for change in edit.get("string_inputs", []):
+                    node = script.nodes[change["node"]]
+                    if node.name != change["expected"]:
+                        raise KeyError(f"{module}: node {change['node']} is {node.name}, expected {change['expected']}")
+                    plug = next((p for p in (node.params.string_inputs or []) if p.name == change["input"]), None)
+                    if plug is None or plug.default_value != change["old"]:
+                        raise ValueError(f"{module}: node {change['node']} {change['input']} = "
+                                         f"{getattr(plug, 'default_value', None)}, expected {change['old']}")
+                    plug.default_value = change["new"]
+                done.append(f"node {index} {target.name} -> {template.name} ({edit['expression']})")
             dest = out_romfs / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(script.to_binary())
-            report.append(f"{rel}: node {index} {target.name} -> {template.name} ({edit['expression']})")
+            report.append(f"{rel}: {'; '.join(done)}")
+        return report
+
+    # NPC AI schedules (Component/AIScheduleParam/<actor>, loose files read by path): {actor: {old ConditionFlag:
+    # new}} (World.schedule_flags). Each ConditionalSchedule entry is a mode the NPC takes while its flag holds.
+    schedule_flags: dict[str, dict[str, str]] = {}
+    SCHEDULE_DIR = "Component/AIScheduleParam"
+
+    def _write_schedule_flags(self, out_romfs: Path) -> list[str]:
+        report = []
+        for actor, changes in sorted(self.schedule_flags.items()):
+            rel = f"{self.SCHEDULE_DIR}/{actor}.game__component__AIScheduleParam.bgyml"
+            raw = (self.romfs / rel).read_bytes()
+            data = read_byml(raw)
+            done = 0
+            for entry in data.get("ConditionalSchedule", []):
+                new = changes.get(entry.get("ConditionFlag"))
+                if new:
+                    entry["ConditionFlag"] = new
+                    done += 1
+            if done != len(changes):
+                raise KeyError(f"{rel}: {done} of {sorted(changes)} found")
+            out = write_byml(data, byml_version(raw))
+            self.restbl.resize_like(rel, len(raw), len(out))
+            dest = out_romfs / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(out)
+            report.append(f"{rel}: {changes}")
         return report
 
     def _write_logic_ints(self, patches: dict[str, list], out_romfs: Path) -> list[str]:
@@ -2431,6 +2628,17 @@ class ModBuilder:
     POUCH_TEMPLATE = "Dm_Kokiri_0155"
     POUCH_ACTION = ("PouchSystemActor", "EventTriggerAddOrRemovePouchContent")
     PICKUP_BASE = "Obj_Heart_Container"
+    # The Heart Container (and Piece) clears LiftableRef, so the Hookshot / Boomerang cannot bring it: a custom
+    # pickup dropped high up by a Gold Skulltula stayed out of reach (reported in game 2026-11-29). Rupees, hearts and
+    # tokens keep a LiftableParam with a "Shootable_Hook" position [files]: the pickups made from PICKUP_BASE get the
+    # rupee's (and its Obj_Item_Base parent, copied into the pack).
+    PICKUP_LIFTABLE_SOURCE = "Obj_Rupee_Red"
+    PICKUP_LIFTABLE_FILES = ("Component/LiftableParam/Obj_Item_Rupee_Green.game__component__LiftableParam.bgyml",
+                             "Component/LiftableParam/Obj_Item_Base.game__component__LiftableParam.bgyml")
+    # The liftable param was not enough (game 2026-11-29: the Hookshot went through the item): the Heart Container's
+    # physics (Phive/ControllerSetParam/Heart) has no target sensor (CColSensorNamePathAry empty), the rupee's has one
+    # ("Tgt": Item_Pouch_Tgt + SensorHitGetObject), which the Hookshot hits. The pickups take the rupee's physics.
+    PICKUP_PHYSICS = "Component/Physics/Rupee.engine__component__PhysicsParam.bgyml"
     SHOP_ONCE = "?Component/ActorGameDataSetting/NoRespawn.game__component__ActorGameDataSetting.bgyml"
     pickup_models = True  # l'objet ramassable prend le modèle 3D de l'objet donné
     SONG_MODEL = "Item_Ocarina_Fairy"  # look of a song on the ground or in a shop
@@ -2723,6 +2931,7 @@ class ModBuilder:
         from .formats.sarc import Sarc
 
         bases: dict[str, tuple[bytes, int]] = {}
+        liftable: dict[str, bytes] | None = None
         rsdb: dict[str, dict[str, dict]] = {"ActorInfo": {}, "GameActorInfo": {}, "PouchActorInfo": {}}
         for name, spec in sorted(pickups.items()):
             item, _, base = spec.partition("@")
@@ -2752,6 +2961,20 @@ class ModBuilder:
                     model_item = self.SONG_MODEL
                 self._use_item_model(sarc, new_param, name, item, pouch_params=not base.startswith("Shop_"),
                                      rupee=item.startswith("TBox_Rupee_"), model_item=model_item or None)
+            if base == self.PICKUP_BASE:  # hookshottable, as a rupee (PICKUP_LIFTABLE_FILES)
+                if liftable is None:
+                    src = Sarc(self.codec.decompress(
+                        self.romfs / "Pack" / "Actor" / f"{self.PICKUP_LIFTABLE_SOURCE}.pack.zs"))
+                    liftable = {f: src.files[f] for f in self.PICKUP_LIFTABLE_FILES}
+                    liftable.update({f: d for f, d in src.files.items()
+                                     if f.startswith("Phive/") or f == self.PICKUP_PHYSICS})
+                for path, data in liftable.items():
+                    sarc.files[path] = data
+                    sarc.align.setdefault(path, 8)
+                param = read_byml(sarc.files[new_param])
+                param["Components"]["LiftableRef"] = "?" + self.PICKUP_LIFTABLE_FILES[0]
+                param["Components"]["PhysicsRef"] = "?" + self.PICKUP_PHYSICS
+                sarc.files[new_param] = write_byml(param, byml_version(sarc.files[new_param]))
             if base.startswith("Shop_"):
                 # article de boutique : vendu une seule fois (le bouclier Mojo d'origine réapparaît toujours)
                 param = read_byml(sarc.files[new_param])
@@ -2950,6 +3173,8 @@ class ModBuilder:
                                          timeline_fade_in, event_entry_gates)
         if logic_patches:
             report += self._write_logic(logic_patches, out_romfs)
+        if self.schedule_flags:
+            report += self._write_schedule_flags(out_romfs)
         if logic_graph_edits:
             edited_modules = set(logic_patches or {}) | set(logic_ints or {})
             duplicates = set(logic_graph_edits) & edited_modules

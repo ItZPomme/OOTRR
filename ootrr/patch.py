@@ -102,6 +102,7 @@ def build_patch(world: World, result: Result, seed_hash: str, remote_chains: boo
         "start_warp": _start_warp(world),
         "logic_patches": world.logic_patches(),
         "logic_graph_edits": world.logic_graph_edits(),
+        "schedule_flags": world.schedule_flags(),
         "event_entry_gates": world.event_entry_gates(),
         "logic_ints": {m: [list(e) for e in v] for m, v in world.logic_ints().items()},
         "event_ints": {f: [list(e) for e in v] for f, v in world.event_ints().items()},
@@ -184,6 +185,20 @@ def progressive_chest(item: str, chains: list[list[str]], pouch: dict[str, str] 
         return {"Drop__DropActor": chain[0], "Drop__CheckActor": pouch.get(chain[0], chain[0]),
                 "Drop__DropActor_Substitute": chain[1], PROGRESSIVE_CHEST: marker}
     return None
+
+
+# Bombs or bombchus in a chest without a bomb bag: the game gives the small bag with them (RSDB PouchActorInfo
+# Item_Bomb / Item_Bombchu: SmallBagActor = Item_BombBag_Small; reported in game 2026-11-29, a chest's 5 bombs gave
+# the bag). The chest becomes conditional, as the native menu does at the source: "Link owns bombs (Item_Bomb in the
+# pouch)? the bombs : a blue rupee". The pouch only counts the biggest bomb bag, so the bag cannot be the test; with a
+# bag and no bomb left the chest gives the rupee [files].
+BOMB_ITEM_PREFIX = ("Item_BombBundle", "Item_BombchuBundle")
+BOMB_CHEST_TEST, BOMB_CHEST_FALLBACK = "Item_Bomb", "TBox_Rupee_Blue"
+
+
+def bomb_chest(item: str) -> dict[str, Any]:
+    return {"Drop__DropActor": BOMB_CHEST_FALLBACK, "Drop__CheckActor": BOMB_CHEST_TEST,
+            "Drop__DropActor_Substitute": item, PROGRESSIVE_CHEST: True}
 
 
 THREE_STEP_CHEST_PREFIX = "Obj_OoTRR_TBox3_"
@@ -316,6 +331,8 @@ def chest_changes(patch: dict[str, Any]) -> dict[int, dict]:
             continue
         chain = next((c for c in chains if chest["item"] in c), None)
         progressive = chain and progressive_chest(chest["item"], chains, patch.get("progressive_pouch"))
+        if not progressive and chest["item"].startswith(BOMB_ITEM_PREFIX):
+            progressive = bomb_chest(chest["item"])
         if chest["item"] == chest["vanilla"] and not progressive:
             continue
         change = {"Drop__DropActor": chest["item"]}

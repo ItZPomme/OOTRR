@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from ootrr import settings as settings_mod  # noqa: E402
 from ootrr.fill import Result, generate  # noqa: E402
 from ootrr.formats.byml import F64, I64, U32, U64, HashDict, read_byml, write_byml  # noqa: E402
-from ootrr.patch import build_patch, chest_changes, progressive_chains  # noqa: E402
+from ootrr.patch import BOMB_ITEM_PREFIX, build_patch, chest_changes, progressive_chains  # noqa: E402
 from ootrr.rules import RuleCompiler, RuleError  # noqa: E402
 from ootrr.search import State, is_beatable  # noqa: E402
 from ootrr.spoiler import build as build_spoiler  # noqa: E402
@@ -340,6 +340,9 @@ class GenerationTests(unittest.TestCase):
             for h in loc.hashes:
                 if item in chain_items:  # conditional chest (tests/test_progressive.py)
                     self.assertIn("__progressive_chest", changes[h])
+                elif item.startswith(BOMB_ITEM_PREFIX):  # bombs only with bombs owned
+                    self.assertEqual(changes[h]["Drop__DropActor_Substitute"], item)
+                    self.assertEqual(changes[h]["Drop__CheckActor"], "Item_Bomb")
                 elif item == loc.vanilla:
                     self.assertNotIn(h, changes)
                 else:

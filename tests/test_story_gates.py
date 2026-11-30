@@ -13,6 +13,8 @@ from ootrr.world import (
     CHILD_BRIDGE_FLOW,
     CRATER_SHEIK_EXP,
     DARUNIA_JOY_DONE_EXP,
+    GERUDO_CARD_EXP,
+    GERUDO_NO_CARD_EXP,
     World,
 )  # noqa: E402
 
@@ -41,6 +43,20 @@ class StoryGateTests(unittest.TestCase):
         medallions = ["Shadow_Medallion", "Spirit_Medallion"]
         self.assertFalse(self.can_access("ToT Light Arrows Cutscene", "adult", temple_clears))
         self.assertTrue(self.can_access("ToT Light Arrows Cutscene", "adult", medallions))
+
+    def test_gerudo_guards_read_the_card(self):
+        """The guards' alarm and capture scene read the card item; the carpenter rescue keeps the quest."""
+        edits = self.world.logic_graph_edits()
+        for module in ("GerudoFortress_Common_178b", "GerudoFortress_Level_Exterior_01_a401",
+                       "MiniGame_HorsebackArchery_8380"):
+            self.assertIn(module, edits)
+        self.assertNotIn("GerudoFortress_Common_Level_CarpenterSet_01_e139", edits)
+        archery = edits["MiniGame_HorsebackArchery_8380"]
+        self.assertEqual([e["expression"] for e in archery], [GERUDO_NO_CARD_EXP, GERUDO_CARD_EXP])
+        self.assertEqual(self.world.bool_exps()[GERUDO_CARD_EXP], [("Bool", "IsGet.Item_Token_Gerudo")])
+        self.assertIn((174, "GameDataName", "SageOfSpirit_IsAfter_Step01_Exp", GERUDO_CARD_EXP),
+                      self.world.event_strings()["SageOfSpirit"])
+        self.assertIn("#4", self.world.event_skips()["Npc_Gerudo_006"])
 
     def test_sheik_in_crater_is_available_on_adult_arrival(self):
         self.assertFalse(self.can_access("Sheik in Crater", "child", []))

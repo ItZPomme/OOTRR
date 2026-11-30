@@ -234,10 +234,15 @@ Also PC-only: `gerudo_card` ("Gerudo Card" on the app's "Shuffle" page). `random
 Card is in the item pool and the Gerudo who gives it gives a seed item; `vanilla`: she gives the card, as in the
 original game. The in-game menu always shuffles it with the gifts.
 
+The card is what makes you a member (PC-built mod): with it, the fortress guards let you pass and talk to you,
+the gatekeeper opens the desert gate and the training ground guard lets you in, even before you free the
+carpenters. The carpenter rescue (the card's check) can still be done with the card in hand. Without the card,
+the guards still send you to prison, rescue or not.
+
 House of Skulltula (Kakariko): the 10, 20, 30, 40 and 50-token rewards give a seed item (with the other gifts),
 and the logic counts your Gold Skulltula tokens: a reward never holds an item you need before you can have its
 tokens. The father says what his next reward is ("Reward: ..." after his line about the next count of
-tokens; PC-built mod). Also PC-only: `skulltula_reward_100` ("100 Skulltulas" on the "Shuffle" page) puts the 100-token reward in
+tokens; PC-built mod), and each cursed son names his own ("For 10 tokens: ..."). Also PC-only: `skulltula_reward_100` ("100 Skulltulas" on the "Shuffle" page) puts the 100-token reward in
 the pool too (the father's first reward; off: 200 rupees, as in the original game). Not validated in game yet.
 
 Also PC-only: `gerudo_fortress` ("Carpenters" on the "World" page). `normal` (default): free the 4 carpenters of

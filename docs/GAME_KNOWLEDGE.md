@@ -169,6 +169,19 @@ confirmed.
   sold by scrubs use pouch queries in the scrub's sale flow, selecting the next step before the item is handed over
   (`ModBuilder._scrub_sales`). This lets the logic chains remain progressive when a copy is sold by a scrub.
   **[game]** (2026-11-28): the Lost Woods stick-upgrade scrub sold the Medium Quiver as placed, the bow being owned.
+  **[game]** (2026-11-29): a scrub's progressive Medium Quiver gave the bow (none owned) without its quiver: the sale
+  (`Dm_SY_GetInEvent:GetInEvent_NotTurn_2DShop`) adds the weapon alone. Now a bow / slingshot sale is followed by
+  "`ScrubBusiness_BuySuccess`?" (true on a purchase, false on "no" or too few rupees) -> add the small container
+  (`ModBuilder._scrub_container_nodes`) **[files]**, not yet validated in game.
+- **Every scripted bow / slingshot brings its small container [files]** (2026-11-29): a final pass over each edited
+  script (`ModBuilder._weapon_containers`) finds the steps the mod wrote or changed that give the weapon (pouch add,
+  or a subflow such as `Dm_SY_GetInEvent:GetInEvent_NotTurn` with `ActorName` = the weapon) and are not followed
+  by its container, and adds "owns the container? no -> add it" after them. It covers the paths that give a
+  `progressive_kept` chain as placed (plain gifts, songs, fast songs, moat). Chests give the quiver themselves;
+  shops, scrubs, start items, progressive gifts and ground fixes already added it; a multiworld item received
+  through the Longshot bridge gets it from `mw_items.WITH` (simulated on the game's GameData: `IsGet` + `StockNum`
+  of the bag, 30 seeds / arrows). Reported 2026-11-29: a slingshot sent to another player came without its bag
+  (his bridge log not seen; the bridge writes the bag, cause not found).
 - **Progressive song locations, PC-built mod** (2026-11-28, `shuffle_songs = random`; **[game]**: with the Hookshot given at
   the start, Malon's song with a Hookshot gave the Longshot, window included; Saria's not tested, see below): a
   chain item on a song location is given as the next step, like the gifts. `Dm_SY_Ocarina`: the copy of the song's
@@ -265,6 +278,11 @@ confirmed.
 - Bombs (`Item_BombBundle_*`) obtained without a bag: the game gives the bomb bag (reported in game). Replacing the
   name in the inventory add (`0x110d570`) is not enough: the bag still arrives (observed, sword chest). Native menu:
   the chest receives a blue rupee at the source if there is no `IsGet.Item_BombBag_*` **[files]** (to test).
+  The game adds the bag through RSDB `PouchActorInfo` (`Item_Bomb` / `Item_Bombchu`: `SmallBagActor` =
+  `Item_BombBag_Small`). PC-built mod (2026-11-29, reported in game: a chest's 5 bombs gave the bag): every chest
+  holding bombs or bombchus becomes an `Obj_TBox_A_06` "`Item_Bomb` in the pouch? the bombs : a blue rupee"
+  (`patch.bomb_chest`); the pouch only counts the biggest bag, so the bag itself cannot be the test, and with a bag
+  but no bomb left the chest gives the rupee **[files]**. Ground items and NPC gifts are not covered.
 - Kokiri Sword chest: `GetEventName = Get_StoneOfForest_GetSword` -> `Dm_Kokiri_0063` puts a sword in Link's hand
   (`EventTriggerPlayerRequestCreateDynamicEquipmentNoRelationPouch`) even if the chest contained something else; the
   sword disappears on reload (reported in game, native menu: removing `GetEventName` at the source is not enough).
@@ -495,6 +513,18 @@ The five bottles that exist in the game files (scan of every `Event/EventFlow` s
   (`ModBuilder._skip_bottle_tutorial`, whenever the gift is edited, so also in the native menu mod): the `Playing`
   step is replaced with a copy of step 19 that sets `..._Cleared`, then the script ends. The minigame never starts
   and the free Red Potion of the tutorial is lost (not a location).
+  **Later bug [game + files]** (2026-11-29): the bug (`Animal_Insect` `Item_Bottle_TutorialEvent`, logic module
+  `Market_Child_Prefab_f039`: present while `..._Started` and not `..._Insect_Delete`) can still be bottled, but the
+  shopkeeper's scene (`Item_Bottle_TutorialEvent_Animal_Insect_GetEvent`: Red Potion, `Insect_Delete`) only plays while
+  the challenge is `Playing`: caught later, nothing happened. Now the `Playing` step only gives way to `..._Cleared`
+  without an empty bottle (`PouchSystemActor.EventQueryIsAnyBottleEmpty`, 0 = yes, as in the Deku Scrubs' script),
+  and a later talk (`Item_Bottle_TutorialEvent_Talk`, `..._Started` true) with the bug still there and an empty
+  bottle starts the minigame before his line **[files]**, not yet validated in game.
+  **[game]** (2026-11-29): caught later, he still panicked. Once `..._Cleared` is set he talks through his shop entry
+  (`Talk`), and his scene needs `..._Cleared` false (BoolExp `Market_Item_Bottle_TutorialEvent_Before_Clear` =
+  not Cleared AND an Enum at NotReady; his `NpcReactionParam` shows the panic lines while it holds, otherwise he is
+  just scared of the bug). Now his shop talk, with the tutorial started, the bug there and an empty bottle, sets
+  `..._Cleared` false, starts the minigame and says `Talk_115` **[files]**.
 - Not locations: the Business Scrubs give a free `Item_Bottle` (`GetInEvent_NotTurn_2DShop`, price 0) when Link has
   no bottle and buys bottled content (`Enemy_Scrub_Business_Common` 444, `_Dream` 291): anti-softlock, left alone.
 - The pickup location can only hold "ground" items (`items.json`), so the letter itself goes to chests and gifts.
@@ -533,6 +563,9 @@ The five bottles that exist in the game files (scan of every `Event/EventFlow` s
   talk gives `Obj_Rupee_Gold` directly (event 573). The randomizer edits `TakenRewardActor` of 245-250 (gifts.json).
   The father's "next goal" lines (entry `NextGoal`, `EventFlowMsg/Npc_SkullDad`): Talk_28 = 10, Talk_23..26 = 20..50,
   Talk_27 = 100; they name no reward. The PC-built mod adds a page "Reward: <item>" to each (`ModBuilder._skulltula_texts`).
+  The cursed sons (`Npc_SkullChild_001..005`, one line `Talk_00` "Yeaaarrgh! I'm cursed!") name no reward either;
+  son N stands where `Npc_Hylia_0(30-N)` appears once freed (`Reward10..50` free `Npc_Hylia_029..025`), so son 5 =
+  10 tokens ... son 1 = 50. The PC-built mod adds a page "For N tokens: <item>" to each son's line **[files]**.
 
 - **A merchant's list: never add `Release` to an item that has none**: reading `GoodsList` calls a null pointer
   (`0x612b24`, `Release` field read by `0x3051480`) -> endless loading (Goron City, shops with 4 items, seen in the
@@ -611,6 +644,18 @@ The five bottles that exist in the game files (scan of every `Event/EventFlow` s
   lookup `0xa6b060` (not `0xa6afe0`) where the token's text is redirected.
 - A Piece of Heart added under another name (token) is **not counted**: the module increments
   `PouchData.Obj_Heart_Piece.StockNum` (going to 4 pieces -> container: not verified).
+- **Hookshot / Boomerang on dropped items [files]** (2026-11-29, reported in game: an item dropped high up by a Gold
+  Skulltula could not be brought back): what the Hookshot can carry is set by the actor's `LiftableRef`
+  (`LiftableParam` with an `AdditionalLiftablePositionsList.Shootable_Hook` position: rupees `Obj_Item_Rupee_Green`,
+  hearts `Obj_Item_Heart`, the token `Obj_Item_Token_Gold`). `Obj_Heart_Container` and `Obj_Heart_Piece` set
+  `LiftableRef: ''`, so the custom pickups copied from the Heart Container could not be pulled. They now get the
+  rupee's param (`ModBuilder.PICKUP_LIFTABLE_FILES`, both files copied into the pack); shop articles are left alone.
+  **[game]** (2026-11-29): still not pullable, the Hookshot went through (the token is pullable). The Heart
+  Container's physics (`Phive/ControllerSetParam/Heart`) has no target sensor (`CColSensorNamePathAry` empty); the
+  rupee's and the token's have one (`Tgt`: `RigidBodyControllerSensorParam/Item_Pouch_Tgt`,
+  `ContactCollectionSensorParam/SensorHitGetObject`). The pickups now take the rupee's physics too
+  (`PhysicsRef` = `Component/Physics/Rupee`, its `Phive/*` files copied) **[files]**.
+  Not yet validated in game.
 - Gold Skulltula: `Dynamic.Drop__DropActor` replaces the token **[game]**; it needs a collectable item (copy of
   `Obj_Token_Gold` or of the container). As long as the item is not picked up, the Skulltula reappears.
 - Shuffled Gold Skulltulas: the Skulltula drops its token `OoTRR_Lnnnn` (copy of `Obj_Token_Gold`), model, texts and
@@ -1008,6 +1053,14 @@ Navi's short lines ("You OK?" after a fall: `Near_18`, `Return000`) are balloons
   by `Entry_LonLonRanch` (quest after Step04) and module `HyruleField_Common_5e73` (quest after Step03_02, in the
   ranch); with the forest closed the quest stays at Ready, so seen in a save right after Dodongo's Cavern. Set true at
   the start in all settings (`world.MALON_REMINDER_OFF_FLAG`); **validated in game** (2026-11-27, with the Step04 start).
+- **The Deku Tree's blue warp takes the castle quest back [files]** (2026-11-29, reported in game: door open,
+  forest closed, Malon back in the castle courtyard and gone from the ranch): `Dm_SY_BancChange_EscapeDungeon:Warp_Kokiri`
+  event 21 moves `Goto_HyruleCastle` to Step01 (`IsIgnoreCompletedChallenge` only spares a Complete quest). With the
+  Step04 start the PC mod skips that step (`world.MALON_HOME_STEP_BACK`); the native menu's step hook already blocks it.
+  **[game + save]** (2026-11-29, test seed): still Malon in the courtyard; the save had the quest at Step02_01. The
+  quest's own script moves it back too: `Goto_HyruleCastle_EntryMarket` (event 22, Step02_01) runs on entering the
+  Market; the field owl (event 1, Step02), `_AfterMalonAppear` (event 18, Step03) and Navi's step start (event 38,
+  Step03_02) would too. With the Step04 start all four are skipped (`world.MALON_HOME_STEPS_BACK`).
 - **Owned horse (Epona) [files]**: Epona's Song (`Dm_SY_Ocarina_EponaSong:EponaSong`) as adult asks
   `EventQueryHasOwnedHorse`, then `EventQueryIsCurrentSceneEnableRide`, and calls the horse with
   `EventCreateAndCallOwnedHorse`; without an owned horse it only calls the ranch Epona inside the fence
@@ -1065,6 +1118,30 @@ Navi's short lines ("You OK?" after a fall: `Near_18`, `Return000`) are balloons
   after-rescue lines (`Npc_Hylia_016_Adult` Talk_104 / 105, horseback archery) and no thief appears. So the adult
   start point "Gerudo Fortress" (`data/spawns.json`, `GerudoFortress_FromGerudoValley`) may leave the card
   unobtainable until Link walks back through the valley; not handled by the logic yet.
+
+- **The Gerudo card is the membership [files]** (2026-11-29; reported in game: the card did nothing, only the
+  rescue did). In the game, "member" = quest `SageOfSpirit` past Step01 (`Dm_Gerudo_0025` moves it to Step02). The
+  guards' alarm is `ActorLogicNpcSecurityGuard.EnableSecurityGuard`, on while the quest is at Step01 or before
+  (`HoldChallengeCurrentStepCheckOrder` SageOfSpirit Step01 in `GerudoFortress_Common_178b`, `_1d80`,
+  `Level_Exterior_01_a401`, `Room_02_5d06`, `Room_05_ee1c`, `Room_06_ade9`, `MiniGame_HorsebackArchery_8380`); the
+  capture scene `SageOfSpirit:GerudoFortress_GotoPrison_Alert` asks `SageOfSpirit_IsAfter_Step01_Exp` (events 174,
+  230). These now read `OoTRR_HasGerudoCard_Exp` / `OoTRR_NoGerudoCard_Exp` (`IsGet.Item_Token_Gerudo`;
+  `world.GERUDO_CARD_LOGIC_GRAPH_EDITS`, also HBA's start area). The desert gate (`Obj_Gerudo_SwitchShutter_A_01`,
+  flag `Gerudo_phantomdesert_gate`) is opened by `Npc_Gerudo_006`'s talk, the training ground door (`_A_02`,
+  `GerudoTrainingGround_Gate`) by `Npc_Gerudo_004`: both are guards, reachable once the alarm is off. The rescue
+  keeps the quest (`CarpenterSet_*` modules, thieves, the card giver `Common_58a8`), so the card check stays possible
+  with the card in hand. `Npc_Gerudo_006`'s first talk moves the quest to Step02 (event 4): skipped, otherwise a card
+  holder talking to her before the rescue would lose Step01 (thieves, check). Not yet validated in game.
+  **[game]** (2026-11-29): the guards stopped catching Link, but the training ground guard could not be talked to.
+  Each guard's AI schedule (`Component/AIScheduleParam/Npc_Gerudo_*`, loose files) has a `ConditionalSchedule`
+  entry for the member mode (friendly, talkable) under `SageOfSpirit_IsAfter_Step01_Exp`; otherwise the default
+  "watch for intruders" schedule. These read the card too (`world.GERUDO_CARD_SCHEDULES`,
+  `ModBuilder._write_schedule_flags`); the carpenter boss's (`Npc_Hylia_012_Adult`) keeps the quest.
+  A schedule entry may have `IsReverseCondition: true` (it applies while its flag is false): the training ground
+  guard's (`Npc_Gerudo_004`) member entry is reversed, i.e. her non-member mode, without a talk event; with the card
+  she uses her default schedule (talk). **[game]** (2026-11-29): with that entry pointed at an always-false
+  expression (misread as the member mode) she never talked. BoolExp code 12 + 2 is "Enum strictly after"
+  (`Goto_HyruleCastle_IsAfter_Step03_02_Exp` holds at Step04), code 1 + 2 equality.
 
 ## Age and starting point
 

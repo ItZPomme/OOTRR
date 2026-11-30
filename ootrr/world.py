@@ -236,6 +236,65 @@ MOAT_OCARINA_LOGIC_GRAPH_EDITS = {
                        "source_output": 2}],  # IsEqual
     }
 }
+# Gerudo Membership Card: in the game, being a member is the SageOfSpirit quest past Step01 (the card scene
+# Dm_Gerudo_0025, after the 4 carpenters, moves it to Step02); the card item itself did nothing, while the logic asks
+# for it (reported in game 2026-11-29). The guards' alarm (ActorLogicNpcSecurityGuard.EnableSecurityGuard) is on
+# while the quest is at Step01 or before, and their capture scene (SageOfSpirit:GerudoFortress_GotoPrison_Alert,
+# events 174 and 230) asks "member?": these read "owns the card" instead (IsGet.Item_Token_Gerudo), so the guards
+# let a card holder pass, as do the gate guard (Npc_Gerudo_006: desert gate) and the training ground guard
+# (Npc_Gerudo_004), who can only be reached without being caught; HBA's start area too. The carpenter rescue (the
+# card's location) keeps reading the quest (CarpenterSet modules, thieves, the card giver), so the check stays
+# possible with the card in hand. The gate guard's first talk also moves the quest to Step02 (event 4): with the
+# card and no rescue that would skip Step01 (no thieves, no check), so it is skipped (vanilla: already Step02) [files].
+GERUDO_CARD_EXP, GERUDO_NO_CARD_EXP = "OoTRR_HasGerudoCard_Exp", "OoTRR_NoGerudoCard_Exp"
+GERUDO_CARD_EXPS = {GERUDO_CARD_EXP: [("Bool", "IsGet.Item_Token_Gerudo")],
+                    GERUDO_NO_CARD_EXP: [("Bool", "IsGet.Item_Token_Gerudo"), ("NOT",)]}
+_SPIRIT_STEP01 = {"ChallengeName": "Work/Challenge/SageOfSpirit.game__challenge__Challenge.gyml",
+                  "ChallengeStepName": "Step01"}
+_STEP_OUTPUTS = {"IsAfter": 0, "IsBefore": 1, "IsEqual": 2}  # outputs of HoldChallengeCurrentStepCheckOrder
+
+
+def _gerudo_card_edit(node: int, consumers: list[tuple[int, str, str, str]]) -> dict:
+    """The Step01 check at `node` becomes "owns the card" (IsAfter consumers) / "does not" (IsBefore, IsEqual)."""
+    after = all(out == "IsAfter" for *_, out in consumers)
+    if not after and any(out == "IsAfter" for *_, out in consumers):
+        raise ValueError("a Step01 check read both ways")
+    return {"node": node, "expected": "HoldChallengeCurrentStepCheckOrder", "expected_inputs": _SPIRIT_STEP01,
+            "template_module": "Market_Adult_Prefab_edc2", "template_node": 3,
+            "template_node_name": "HoldGameDataGetBoolExpSimple",
+            "expression": GERUDO_CARD_EXP if after else GERUDO_NO_CARD_EXP, "output": "Bool",
+            "consumers": [{"node": n, "expected": name, "input": plug, "source_output": _STEP_OUTPUTS[out]}
+                          for n, name, plug, out in consumers]}
+
+
+GERUDO_CARD_LOGIC_GRAPH_EDITS = {
+    "GerudoFortress_Common_178b": _gerudo_card_edit(1, [(2, "OperateOR", "BoolMulti", "IsAfter")]),
+    "GerudoFortress_Common_1d80": _gerudo_card_edit(1, [(2, "OperateOR", "BoolMulti", "IsAfter")]),
+    "GerudoFortress_Level_Exterior_01_a401": _gerudo_card_edit(4, [(5, "OperateOR", "BoolMulti", "IsEqual"),
+                                                                   (5, "OperateOR", "BoolMulti", "IsBefore")]),
+    "GerudoFortress_Level_Room_02_5d06": _gerudo_card_edit(3, [(4, "OperateOR", "BoolMulti", "IsAfter")]),
+    "GerudoFortress_Level_Room_05_ee1c": _gerudo_card_edit(2, [(3, "OperateOR", "BoolMulti", "IsAfter")]),
+    "GerudoFortress_Level_Room_06_ade9": _gerudo_card_edit(3, [(4, "OperateOR", "BoolMulti", "IsAfter")]),
+    "MiniGame_HorsebackArchery_8380": [
+        _gerudo_card_edit(1, [(2, "OperateOR", "BoolMulti", "IsEqual"), (2, "OperateOR", "BoolMulti", "IsBefore")]),
+        _gerudo_card_edit(4, [(3, "ActorLogicAreaActor", "Logic_Create", "IsAfter")])],
+}
+GERUDO_CAPTURE_FLOW = "SageOfSpirit"
+GERUDO_CAPTURE_STRINGS = [(e, "GameDataName", "SageOfSpirit_IsAfter_Step01_Exp", GERUDO_CARD_EXP) for e in (174, 230)]
+GERUDO_GATE_STEP = ("Npc_Gerudo_006", "#4")
+# Their AI schedules (Component/AIScheduleParam/Npc_Gerudo_*): the guards' "member" mode (friendly, talkable) is a
+# ConditionalSchedule entry read while SageOfSpirit_IsAfter_Step01_Exp holds; without it they keep their default
+# "watch for intruders" schedule even with the alarm off (seen in game 2026-11-29: the training ground guard, Npc_Gerudo_004,
+# could not be talked to). The carpenter boss (Npc_Hylia_012_Adult) keeps the quest (rescue).
+# Npc_Gerudo_004 (training ground guard): her entry is IsReverseCondition, i.e. the non-member mode without a
+# talk event; with the card she uses her default schedule (talk) or schedule 0 once her own talk moved
+# SubEvent_GetIceArrow past Ready (Link paid). Pointing it at an always-false expression made it apply all the time
+# [game 2026-11-29: she would not talk]. BoolExp code 12 + 2 is "Enum strictly after" (SageOfSpirit_IsAfter_Step01_Exp
+# = past Step01), code 1 + 2 is equality.
+GERUDO_CARD_SCHEDULES = {actor: {"SageOfSpirit_IsAfter_Step01_Exp": GERUDO_CARD_EXP} for actor in (
+    "Npc_Gerudo_003_Adult", "Npc_Gerudo_004", "Npc_Gerudo_006", "Npc_Gerudo_007", "Npc_Gerudo_009", "Npc_Gerudo_010",
+    "Npc_Gerudo_011", "Npc_Gerudo_012", "Npc_Gerudo_013", "Npc_Gerudo_014", "Npc_Gerudo_015", "Npc_Gerudo_016",
+    "Npc_Gerudo_017", "Npc_Gerudo_018")}
 # Darunia's Joy: Saria's Song in front of Darunia always runs Get_StoneOfFire:Get_StoneOfFire_PlayOcarina (RSDB
 # EventSetting Meet_Darunia_PlayOcarina; he hears the ocarina once Dm_Goron_0020 has played). After the dance
 # (Dm_Goron_0025), event 16 plays the reward scene Dm_Goron_0030 only while Get_StoneOfFire_IsAfter_SariaMelodyPlay_Exp
@@ -477,6 +536,17 @@ TALON_GONE = {"FlagName": "DoorOfTime_IsAfter_Step01_Exp", "IsCheckLazy": False,
 # quest IS Step04 (removed with Zelda skipped), the owl module (gone after Step01), the shop Kokiri (already removed),
 # Entry_LonLonRanch (Step04 -> IsArrived_LonLonRanch_AfterMalonAppear, set anyway).
 MALON_HOME_QUEST = ("Enum", 3683238313, "Step04")
+# The Deku Tree's blue warp (Dm_SY_BancChange_EscapeDungeon:Warp_Kokiri, event 21, the file's only step citing
+# Goto_HyruleCastle) moves the castle quest to Step01 (IsIgnoreCompletedChallenge: only a Complete quest is left
+# alone), which takes a Step04 start back: Malon in the castle courtyard again, absent from the ranch (reported in
+# game 2026-11-29, door open, forest closed). The native menu blocks any step going back (hook on 0x2cf54a0); the PC
+# mod skips that step when the quest starts at Step04 [files].
+MALON_HOME_STEP_BACK = ("Dm_SY_BancChange_EscapeDungeon", "Goto_HyruleCastle")
+# The castle quest's own script moves it back too: entering the Market runs Goto_HyruleCastle_EntryMarket (event 22,
+# Step02_01; seen in a save 2026-11-29: Step04 start, quest at Step02_01, Malon in the courtyard again), and the
+# field owl (event 1, Step02), Goto_HyruleCastle_AfterMalonAppear (event 18, Step03) and Navi's step start (event 38,
+# Step03_02) would do the same. With the Step04 start all four are skipped; the forward steps (Complete) stay.
+MALON_HOME_STEPS_BACK = ("Goto_HyruleCastle", ("#1", "#18", "#22", "#38"))
 CASTLE_MEET_ZELDA_REQUEST = 9854201107877740182  # HyruleCastle_Goto_HyruleCastle_MeetZelda (HyruleCastle_Static)
 # Remake reminder: leaving Dodongo's Cavern / Jabu-Jabu runs SubEvent_GetEponaSong:GetEponaSong_StepCheck
 # (Dm_SY_BancChange_EscapeDungeon). While this flag is false (Link has not entered the ranch since Malon went home) and
@@ -1509,7 +1579,12 @@ class World:
 
     def logic_graph_edits(self) -> dict[str, dict]:
         """Runtime AI-module gates that cannot be represented by same-length string replacements."""
-        return {**LIGHT_ARROW_LOGIC_GRAPH_EDITS, **CRATER_SHEIK_LOGIC_GRAPH_EDITS, **MOAT_OCARINA_LOGIC_GRAPH_EDITS}
+        return {**LIGHT_ARROW_LOGIC_GRAPH_EDITS, **CRATER_SHEIK_LOGIC_GRAPH_EDITS, **MOAT_OCARINA_LOGIC_GRAPH_EDITS,
+                **GERUDO_CARD_LOGIC_GRAPH_EDITS}
+
+    def schedule_flags(self) -> dict[str, dict[str, str]]:
+        """NPC AI schedule conditions to change: {actor: {old ConditionFlag: new}} (ModBuilder._write_schedule_flags)."""
+        return {actor: dict(changes) for actor, changes in GERUDO_CARD_SCHEDULES.items()}
 
     def event_entry_gates(self) -> dict[str, dict[str, dict[str, str]]]:
         """Conditions inserted in scripts: call an existing entry ("entry") or jump to an event ("skip_to") when true."""
@@ -1518,7 +1593,8 @@ class World:
 
     def event_strings(self) -> dict[str, list[tuple[int, str, str, str]]]:
         """Text parameters of precise script events: {flow: [(event, parameter, vanilla text, new text)]}."""
-        return {DARUNIA_JOY_FLOW: list(DARUNIA_JOY_STRINGS), BED_FLOW: list(BED_STRINGS)}
+        return {DARUNIA_JOY_FLOW: list(DARUNIA_JOY_STRINGS), BED_FLOW: list(BED_STRINGS),
+                GERUDO_CAPTURE_FLOW: list(GERUDO_CAPTURE_STRINGS)}
 
     def logic_ints(self) -> dict[str, list[tuple[int, str, int, int]]]:
         """Integer inputs to change in logic modules: {module: [(node, input, vanilla value, new value)]}."""
@@ -1550,7 +1626,7 @@ class World:
 
     def bool_exps(self) -> dict[str, list[tuple]]:
         """Expressions booléennes ajoutées aux données de sauvegarde (non sauvegardées)."""
-        out = {**RUNTIME_EVENT_EXPS, **LAKE_OWL_EXPS, **SARIA_MEADOW_EXPS, **MOAT_OCARINA_EXPS, **(BOOL_EXPS if self.settings.get("open_door_of_time") else {})}
+        out = {**RUNTIME_EVENT_EXPS, **LAKE_OWL_EXPS, **SARIA_MEADOW_EXPS, **MOAT_OCARINA_EXPS, **GERUDO_CARD_EXPS, **(BOOL_EXPS if self.settings.get("open_door_of_time") else {})}
         out.update(bridge_exps(self.settings.get("bridge", "vanilla"), self.settings.get("bridge_count", 0)))
         out.update(ganon_key_exps(self.ganon_key, self.settings.get("ganon_boss_key_count", 0)))
         if self.settings.get("fast_bunny_hood"):
@@ -1667,7 +1743,18 @@ class World:
         skips.setdefault(FIELD_BGM_STOP_STEP[0], []).append(FIELD_BGM_STOP_STEP[1])
         # time frozen after the first awakening as an adult (all settings): see ADULT_TIME_FREEZE_STEP
         skips.setdefault(ADULT_TIME_FREEZE_STEP[0], []).append(ADULT_TIME_FREEZE_STEP[1])
+        # Gerudo card (all settings): see GERUDO_CARD_LOGIC_GRAPH_EDITS
+        skips.setdefault(GERUDO_GATE_STEP[0], []).append(GERUDO_GATE_STEP[1])
+        if self.malon_home_start():
+            # see MALON_HOME_STEP_BACK, MALON_HOME_STEPS_BACK
+            skips.setdefault(MALON_HOME_STEP_BACK[0], []).append(MALON_HOME_STEP_BACK[1])
+            skips.setdefault(MALON_HOME_STEPS_BACK[0], []).extend(MALON_HOME_STEPS_BACK[1])
         return skips
+
+    def malon_home_start(self) -> bool:
+        """The castle quest starts at Step04 (MALON_HOME_QUEST): Zelda skipped or the door open, forest not open."""
+        return bool(self.settings.get("skip_child_zelda") or self.settings.get("open_door_of_time")) \
+            and self.settings.get("open_forest") != "open"
 
     def timeline_skips(self) -> tuple[dict[str, list[str]], list[str]]:
         """skip_cutscenes=safe: cutscenes the game lets the player skip (+ / X), never played.
