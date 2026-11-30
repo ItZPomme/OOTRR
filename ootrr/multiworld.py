@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import Any, Iterable, Mapping
 
 from . import __version__, mw_navi, settings as settings_mod
-from .fill import FillError, prefill
+from .fill import ENTRANCE_ATTEMPTS, FillError, prefill
 from .patch import progressive_location
 from .search import EVENT_PREFIX, State
 from .world import DATA_DIR, Location, World
@@ -89,6 +89,7 @@ class MultiResult:
     placements: list[dict[str, Placed]]  # per world: location -> (owner, item)
     unreachable: list[list[str]] = field(default_factory=list)
     version: str = __version__  # version that made it (part of the hash: a running game survives an update)
+    entrances: list[dict[str, str]] = field(default_factory=list)  # per world (shuffle_dungeon_entrances), or empty
 
     def own_items(self, world: int) -> dict[str, str]:
         """Locations of `world` whose item stays in it (the rest goes to other players)."""
@@ -252,6 +253,8 @@ def generate(players: list[Player], seed: int, max_attempts: int = 20,
     worlds = worlds or build_worlds(players, data_dir)
     rng = random.Random(seed)
     last_error: Exception | None = None
+    if any(w.settings.get("shuffle_dungeon_entrances") for w in worlds):
+        max_attempts = max(max_attempts, ENTRANCE_ATTEMPTS)
     for attempt in range(1, max_attempts + 1):
         try:
             placements = _attempt(worlds, rng)
@@ -267,7 +270,8 @@ def generate(players: list[Player], seed: int, max_attempts: int = 20,
         if bad:
             last_error = FillError(f"{bad[0][0]}: {len(bad[0][1])} unreachable locations, e.g. {bad[0][1][0]}")
             continue
-        return MultiResult(seed, attempt, players, placements, unreachable)
+        return MultiResult(seed, attempt, players, placements, unreachable,
+                           entrances=[dict(w.entrances) for w in worlds])
     raise FillError(f"failed after {max_attempts} attempts: {last_error}")
 
 
@@ -277,8 +281,17 @@ def room_hash(result: MultiResult) -> str:
     """Identifies the multiworld: the server refuses a game whose seed has another hash."""
     blob = json.dumps({"p": [[p.name, p.settings] for p in result.players],
                        "l": [sorted(([loc, o, i] for loc, (o, i) in places.items())) for places in result.placements],
-                       "v": result.version}, sort_keys=True)
+                       "v": result.version,
+                      **({"e": result.entrances} if any(result.entrances) else {})}, sort_keys=True)
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:10].upper()
+
+
+def result_worlds(result: MultiResult, worlds: list[World] | None = None) -> list[World]:
+    """The players' worlds (built from their settings if not given), with the result's dungeon entrances."""
+    worlds = worlds or [World(p.settings) for p in result.players]
+    for world, mapping in zip(worlds, result.entrances):
+        world.set_entrances(mapping)
+    return worlds
 
 
 def playthrough(worlds: list[World], result: MultiResult) -> list[list[dict[str, Any]]]:
@@ -296,7 +309,7 @@ def playthrough(worlds: list[World], result: MultiResult) -> list[list[dict[str,
 
 
 def to_json(result: MultiResult, worlds: list[World] | None = None) -> dict[str, Any]:
-    worlds = worlds or [World(p.settings) for p in result.players]
+    worlds = result_worlds(result, worlds)
     return {
         "format": FORMAT,
         "version": result.version,
@@ -304,8 +317,9 @@ def to_json(result: MultiResult, worlds: list[World] | None = None) -> dict[str,
         "hash": room_hash(result),
         "attempts": result.attempts,
         "players": [{"name": p.name, "settings": p.settings,
-                     "placements": {loc: [owner, item] for loc, (owner, item) in sorted(places.items())}}
-                    for p, places in zip(result.players, result.placements)],
+                     "placements": {loc: [owner, item] for loc, (owner, item) in sorted(places.items())},
+                     **({"entrances": result.entrances[k]} if any(result.entrances[k:k + 1]) else {})}
+                    for k, (p, places) in enumerate(zip(result.players, result.placements))],
         "playthrough": playthrough(worlds, result),
     }
 
@@ -316,7 +330,8 @@ def from_json(data: dict[str, Any]) -> MultiResult:
     players = [Player(p["name"], p["settings"]) for p in data["players"]]
     placements = [{loc: (int(o), item) for loc, (o, item) in p["placements"].items()} for p in data["players"]]
     return MultiResult(int(data["seed"]), int(data.get("attempts", 1)), players, placements,
-                       version=str(data.get("version", __version__)))
+                       version=str(data.get("version", __version__)),
+                       entrances=[dict(p.get("entrances") or {}) for p in data["players"]])
 
 
 def load(path: str | Path) -> MultiResult:
@@ -364,6 +379,7 @@ class SlotData:
     # this player's hints (ootrr.hints: they may name other worlds' areas, which the joiner has no other way to
     # know), None when the player's settings ask for none or the host's version does not give them
     hints: dict[str, Any] | None = None
+    entrances: dict[str, str] = field(default_factory=dict)  # this player's dungeon entrances
 
     def sent(self) -> dict[str, Placed]:
         return {loc: p for loc, p in self.placements.items() if p[0] != self.slot}
@@ -373,7 +389,8 @@ def slot_data(result: MultiResult, slot: int, worlds: list[World] | None = None,
     return SlotData(room_hash(result), slot, [p.name for p in result.players], result.players[slot].settings,
                     result.seed, result.attempts, dict(result.placements[slot]),
                     mw_navi.incoming(result.placements, slot),
-                    player_hints(result, slot, worlds) if hints else None)
+                    player_hints(result, slot, worlds) if hints else None,
+                    dict(result.entrances[slot]) if result.entrances else {})
 
 
 def player_hints(result: MultiResult, slot: int, worlds: list[World] | None = None) -> dict[str, Any] | None:
@@ -381,7 +398,7 @@ def player_hints(result: MultiResult, slot: int, worlds: list[World] | None = No
     if result.players[slot].settings.get("hints", "none") == "none":
         return None
     from . import hints as hints_mod
-    worlds = worlds or [World(p.settings) for p in result.players]
+    worlds = result_worlds(result, worlds)
     return hints_mod.for_player(worlds, result.placements, slot, [p.name for p in result.players], result.seed)
 
 
@@ -389,7 +406,7 @@ def slot_to_json(data: SlotData) -> dict[str, Any]:
     return {"slot_format": SLOT_FORMAT, "version": __version__, "hash": data.room_hash, "slot": data.slot + 1,
             "names": data.names, "settings": data.settings, "seed": data.seed, "attempts": data.attempts,
             "placements": {loc: [o, i] for loc, (o, i) in sorted(data.placements.items())},
-            "incoming": [[s, i] for s, i in data.incoming], "hints": data.hints}
+            "incoming": [[s, i] for s, i in data.incoming], "hints": data.hints, "entrances": data.entrances}
 
 
 def slot_from_json(raw: dict[str, Any]) -> SlotData:
@@ -398,7 +415,8 @@ def slot_from_json(raw: dict[str, Any]) -> SlotData:
     return SlotData(str(raw["hash"]), int(raw["slot"]) - 1, [str(n) for n in raw["names"]], dict(raw["settings"]),
                     int(raw["seed"]), int(raw.get("attempts", 1)),
                     {loc: (int(o), str(i)) for loc, (o, i) in raw["placements"].items()},
-                    [(int(s), str(i)) for s, i in raw.get("incoming", ())], raw.get("hints"))
+                    [(int(s), str(i)) for s, i in raw.get("incoming", ())], raw.get("hints"),
+                    dict(raw.get("entrances") or {}))
 
 
 def load_slot(path: str | Path, slot: int | None = None) -> SlotData:
@@ -429,9 +447,11 @@ def slot_patch(source: MultiResult | SlotData, slot: int | None = None, world: W
 
     data = source if isinstance(source, SlotData) else slot_data(source, slot)
     world = world or World(data.settings)
+    world.set_entrances(data.entrances)
     placements = {loc: (item if owner == data.slot else REMOTE_PLACEHOLDER)
                   for loc, (owner, item) in data.placements.items()}
-    patch = build_patch(world, Result(data.seed, data.attempts, placements), f"{data.room_hash}-{data.slot + 1}",
+    patch = build_patch(world, Result(data.seed, data.attempts, placements, entrances=dict(data.entrances)),
+                        f"{data.room_hash}-{data.slot + 1}",
                         remote_chains=True, hints=data.hints)
     remote = data.sent()
     events: dict[str, str] = {}

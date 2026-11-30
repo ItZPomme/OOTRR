@@ -39,3 +39,15 @@ Tool: `python -m ootrr.tools.events --romfs ROMFS <script> [--entry E | --find T
 `Banc/<Area>/<Area>_{Child,Adult}_{Dynamic,Static}.bcett.byml.zs`: `Actors` (Gyaml, Hash, SRTHash, Translate,
 Rotate, Dynamic, Presence, Links, Phive), `AiGroups` (logic modules and their actors), `FarDeleteGroups`,
 `SimultaneousGroups`, `Rails`. A given chest has the same hash in the child and adult maps.
+
+## Static compound collision (`Phive/StaticCompoundBody/<area>/<map>_X?_Z?.*.bphsc.zs`)
+
+The collision of many map actors is baked per map cell: deleting or changing the actor in the Banc does not change it.
+Decoded only as far as removing an actor's shapes (`ootrr/formats/bphsc.py`):
+
+- u32 at `0x10` / `0x14`: start / end of the actor link table;
+- link, 32 bytes: u32 first and last instance index (`0xFFFFFFFF`: none), u64 actor hash, u32 SRTHash, 12 zero bytes;
+- instance (in the first Havok tagfile), 64 bytes: rotation quaternion, translation (3 floats, world) + u32 flags,
+  scale (3 floats) + u32 `0xFFFF0000 | index`, u32 shape offset + 12 zero bytes.
+
+A shape is removed by moving its translation far down: same file size, and the search tree is left as it is.

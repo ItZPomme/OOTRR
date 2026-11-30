@@ -277,11 +277,38 @@ Also PC-only: `free_scarecrow` ("Free Scarecrow" on the "Comfort" page). On: whe
 called (the spots with a scarecrow marker, e.g. in the Fire Temple or at Lake Hylia), just take out the ocarina and he
 appears; no need to learn or play the Scarecrow's Song. Validated in game (Lake Hylia).
 
-### Stuck? Ask Navi for the way back
+Also PC-only: `shuffle_dungeon_entrances` ("Dungeon Entrances" on the "Dungeons" page). On: a dungeon's door may lead
+to another dungeon (the eight dungeons, Bottom of the Well, the Ice Cavern and the Gerudo Training Ground; not Ganon's
+Castle), and leaving through the dungeon's door brings you back to the door you used. The spoiler log lists the pairs.
 
-Call Navi (D-pad right): she offers to bring you back to the entrance of the dungeon you are in, or to your starting
-point. It also works outside, as child or adult and when Navi cannot normally be called. Validated in game on Longshot;
-the PC-built mod holds it for every platform, not tried on an emulator or a console yet.
+- A dungeon only goes behind a door your age can use: the Jabu-Jabu and Bottom of the Well doors (child only) never
+  hold an adult dungeon, and the adult doors never hold a child dungeon. The Deku Tree, Dodongo's Cavern and Spirit
+  Temple doors are open to both ages; the Spirit Temple itself needs both, so it stays behind one of these three.
+- When the dungeon behind the Deku Tree takes adults, the rocks in the tree's mouth are removed from the adult forest and
+  the Deku Tree opens its mouth for adult Link. Going in as adult is validated in game.
+- What a door asks for stays with the door (e.g. the Goron Tunic at the Fire Temple's); what a dungeon asks for goes
+  with it, including most of what its original door asked (e.g. the Water Temple still asks for the Iron Boots, Zora
+  Tunic and Hookshot).
+- How much moves depends on the other settings. With stones and medallions at their bosses, the dungeons holding a
+  stone must be done before the Door of Time: Dodongo's Cavern, the Spirit Temple and Bottom of the Well keep their
+  places. Shuffled rewards free the first two; Bottom of the Well mostly moves with shuffled songs too (it is drained
+  with a song learnt as adult).
+- Blue warps (after a boss) take you to their original places, not back to the door you used; warp songs do not
+  change. Stuck somewhere? Call Navi (below).
+
+Validated in game on Longshot with two swaps (Deku Tree and Dodongo's Cavern, Forest and Fire Temples); the other doors
+and the blue warps of a moved dungeon have not been tried.
+
+### Ask Navi: boss rewards and the way back
+
+Call Navi (D-pad right): she asks **Boss Rewards**, **Stuck?** or Cancel.
+
+- **Boss Rewards**: she says which stone or medallion each boss gives in this seed, and which one is in Link's Pocket.
+  Validated in game on Longshot. Not available with the in-game menu mod, which only asks the way back.
+- **Stuck?**: she offers to bring you back to the entrance of the dungeon you are in, or to your starting point.
+
+It also works outside, as child or adult and when Navi cannot normally be called. The way back is validated in game on
+Longshot; the PC-built mod holds it for every platform, not tried on an emulator or a console yet.
 
 ### Desktop app and races
 

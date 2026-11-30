@@ -6,6 +6,7 @@ Les fichiers du jeu d'origine ne sont jamais modifiés.
 
 from __future__ import annotations
 
+import copy
 import os
 import re
 import shutil
@@ -22,6 +23,16 @@ TITLE_ID = "0400486024DEC000"
 # Medium Quiver from the Kakariko roof man gave the bow without a quiver). A chest gives the quiver too. Scripts that
 # add the weapon add its small container right after (its row fills the ammunition: IsItemStockMaxIfGet).
 SMALL_CONTAINERS = {"Item_Range_Bow": "Item_Quiver_Small", "Item_Range_SlingShot": "Item_BulletBag_Small"}
+# Key Items tab: the game opens it only if an item of the pouch table's StoneArray is obtained, so medallions alone
+# left it on "Unavailable right now" (shuffled rewards, starting medallion). Listing the medallions there too opens it
+# without giving anything [game: Longshot v3.2.0, 2026-11-30]. The screen's nine slots do not come from this list.
+POUCH_TABLE = "UI/Pouch/PouchTable/PouchTable.game__ui__PouchTable.bgyml"
+POUCH_TABLE_MARGIN = 0x1000  # added to the RESTBL entry, as in the build tested in game
+
+
+def open_key_items_with_medals(table: dict) -> None:
+    """Appends the MedalArray entries to StoneArray of the parsed pouch table."""
+    table["StoneArray"] = list(table["StoneArray"]) + copy.deepcopy(list(table["MedalArray"]))
 
 
 class ModBuilder:
@@ -484,19 +495,48 @@ class ModBuilder:
     RETURN_FLOW, RETURN_BASE = "OoTRR_Return", "WarpEvent"
     RETURN_ROW = "NaviTips_Gauntlet_00"  # plain FlowchartEvent asked for by Link's AI
     RETURN_FILE = "EventFlowMsg/Enemy_Event"
-    RETURN_LABELS = {"entrance": 9111, "start": 9112, "cancel": 9113}
+    RETURN_LABELS = {"entrance": 9111, "start": 9112, "cancel": 9113, "rewards": 9114, "stuck": 9115}
+    # {reward location: item} of the seed (patch "rewards"). When set, Navi first asks "Boss Rewards / Stuck?";
+    # the in-game menu mod leaves it empty (its seed is drawn in the game): only the way back is asked.
+    boss_rewards: dict = {}
+    REWARD_ORDER = ("Queen Gohma", "King Dodongo", "Barinade", "Phantom Ganon", "Volvagia", "Morpha", "Bongo Bongo",
+                    "Twinrova", "Links Pocket")
+    REWARD_PAGE_LINES = 3
     RETURN_TEXTS = {
         "en": {"dungeon": "Are you stuck?\nWhere do you want to go back to?",
                "outside": "Are you stuck?\nDo you want to go back to the start?",
-               "entrance": "Dungeon entrance", "start": "Starting point", "cancel": "Cancel"},
+               "entrance": "Dungeon entrance", "start": "Starting point", "cancel": "Cancel",
+               "menu": "What do you need?", "rewards": "Boss Rewards", "stuck": "Stuck?"},
         "fr": {"dungeon": "Tu es bloqué ?\nOù veux-tu retourner ?",
                "outside": "Tu es bloqué ?\nVeux-tu retourner au départ ?",
-               "entrance": "Entrée du donjon", "start": "Point de départ", "cancel": "Annuler"}}
+               "entrance": "Entrée du donjon", "start": "Point de départ", "cancel": "Annuler",
+               "menu": "De quoi as-tu besoin ?", "rewards": "Récompenses des boss", "stuck": "Bloqué ?"}}
+
+    def _reward_pages(self) -> list[list[tuple[str, str]]]:
+        """The (reward location, item) lines of each of Navi's messages, in dungeon order."""
+        lines = [(boss, self.boss_rewards[boss]) for boss in self.REWARD_ORDER if boss in self.boss_rewards]
+        if len(lines) != len(self.boss_rewards):
+            raise KeyError(f"unknown reward locations: {sorted(set(self.boss_rewards) - set(self.REWARD_ORDER))}")
+        n = self.REWARD_PAGE_LINES
+        return [lines[i:i + n] for i in range(0, len(lines), n)]
 
     def _return_messages(self, language: str) -> dict[str, bytes]:
         texts = self.RETURN_TEXTS["fr" if language.endswith("fr") else "en"]
         out = {f"{n:04d}": texts[k].encode() for k, n in self.RETURN_LABELS.items()}
-        out.update({f"OoTRR_Return_{k}": texts[k].encode() for k in ("dungeon", "outside")})
+        out.update({f"OoTRR_Return_{k}": texts[k].encode() for k in ("dungeon", "outside", "menu")})
+        if self.boss_rewards:
+            from .mw_log import labeller
+
+            french = language.endswith("fr")
+            label = labeller(self.romfs, language if french else "USen")
+            for number, page in enumerate(self._reward_pages()):
+                text = bytearray()
+                for i, (boss, item) in enumerate(page):
+                    if boss == "Links Pocket":
+                        boss = "Poche de Link" if french else "Link's Pocket"
+                    text += self._hint_bytes([(("\n" if i else "") + boss + (" : " if french else ": "), False),
+                                              (self.MW_TEXT_FORBIDDEN.sub("", label(item)), True)])
+                out[f"OoTRR_Return_reward{number}"] = bytes(text)
         return out
 
     def _write_navi_return(self, edit: dict, out_romfs: Path,
@@ -531,28 +571,43 @@ class ModBuilder:
             return {"actor": "GameSystemActor", "action": "EventReserveBancChange", "template": warp,
                     "set": {"NextBanc": point[0], "NextStartPos": point[1]}, "next": None}
 
-        def ask(text: str, *labels: str) -> dict:
+        def ask(text: str, *labels: str, after: int = 2) -> dict:
             values = {"MessageId": f"{self.RETURN_FILE}:OoTRR_Return_{text}", "ChoiceNumber": len(labels),
                       "ChoiceDefaultNo": len(labels) - 1, "ChoiceCancelNo": len(labels) - 1}
             values.update({f"ChoiceLabel{i}": self.RETURN_LABELS[k] for i, k in enumerate(labels, 1)})
-            return {"actor": "SystemTextNPC", "action": "EventTalk", "template": talk, "set": values, "next": 2}
+            return {"actor": "SystemTextNPC", "action": "EventTalk", "template": talk, "set": values, "next": after}
 
         join = {"actor": "Player_Event", "action": "EventTriggerParticipateEvent", "template": (flow, 0), "next": 1}
+        pages = len(self._reward_pages()) if self.boss_rewards else 0
+        offset = 2 + pages if pages else 0  # nodes of the first menu, before the way back's question
+
+        def menu() -> list[dict]:
+            """Join, then (with the seed's rewards) "Boss Rewards / Stuck? / Cancel" and the reward messages."""
+            if not pages:
+                return [dict(join)]
+            out = [dict(join), ask("menu", "rewards", "stuck", "cancel"),
+                   {"actor": "GameSystemActor", "query": "EventQueryTalkChoice3", "template": (flow, 0),
+                    "cases": {0: 3, 1: 1 + offset, 2: None}}]
+            for k in range(pages):
+                out.append({"actor": "SystemTextNPC", "action": "EventTalk", "template": talk,
+                            "set": {"MessageId": f"{self.RETURN_FILE}:OoTRR_Return_reward{k}"},
+                            "next": 4 + k if k + 1 < pages else None})
+            return out
         graphs: list[tuple[list[str], list[dict]]] = []
         for game, pos in edit["dungeons"].items():
-            graphs.append(([game], [
-                dict(join), ask("dungeon", "entrance", "start", "cancel"),
+            graphs.append(([game], menu() + [
+                ask("dungeon", "entrance", "start", "cancel", after=offset + 2),
                 {"actor": "GameSystemActor", "query": "EventQueryTalkChoice3", "template": (flow, 0),
-                 "cases": {0: 3, 1: 4, 2: None}},
+                 "cases": {0: offset + 3, 1: offset + 4, 2: None}},
                 go((game, pos)),
                 {"actor": "Player_Event", "query": "EventQueryPlayerIsChild", "template": (flow, 0),
-                 "cases": {0: 5, 1: 6}},
+                 "cases": {0: offset + 5, 1: offset + 6}},
                 go(edit["points"]["child"]), go(edit["points"]["adult"])]))
         for age, maps in edit["outside"].items():
-            graphs.append((maps, [
-                dict(join), ask("outside", "start", "cancel"),
+            graphs.append((maps, menu() + [
+                ask("outside", "start", "cancel", after=offset + 2),
                 {"actor": "GameSystemActor", "query": "EventQueryTalkChoice2", "template": (flow, 0),
-                 "cases": {0: 3, 1: None}},
+                 "cases": {0: offset + 3, 1: None}},
                 go(edit["points"][age])]))
         if len(graphs) > len(entries):
             raise ValueError(f"{self.RETURN_BASE}: {len(entries)} entry points for {len(graphs)} questions")
@@ -2980,6 +3035,34 @@ class ModBuilder:
                 rsdb["PouchActorInfo"][name]["BuyingPrice"] = self.pickup_prices[name]
         return rsdb
 
+    def _write_pouch_table(self, out_romfs: Path) -> list[str]:
+        """See open_key_items_with_medals. The file is not compressed in the RomFS."""
+        raw = (self.romfs / POUCH_TABLE).read_bytes()
+        root = read_byml(raw)
+        open_key_items_with_medals(root)
+        new = write_byml(root, byml_version(raw))
+        self.restbl.resize_like(POUCH_TABLE, len(raw), len(new) + POUCH_TABLE_MARGIN)
+        dest = out_romfs / POUCH_TABLE
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(new)
+        return ["pouch table: the Key Items tab also opens with medallions"]
+
+    collision_removals: dict = {}  # {static compound file: [actor hash]} (World.collision_removals)
+
+    def _write_collision(self, removals: dict[str, list[int]], out_romfs: Path) -> list[str]:
+        """Takes baked map collision away (formats/bphsc.remove_actors). Same size: no RESTBL change."""
+        from .formats import bphsc
+
+        report = []
+        for rel, actors in sorted(removals.items()):
+            path = self.romfs / (rel + ".zs")
+            new = bphsc.remove_actors(self.codec.decompress(path), [int(a) for a in actors])
+            dest = out_romfs / (rel + ".zs")
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(self.codec.compress(path.name, new))
+            report.append(f"{rel}: baked collision of {len(actors)} actors removed")
+        return report
+
     def build(self, changes: dict[int, dict], out_romfs: Path | str,
               start_flags: dict[str, object] | None = None,
               event_changes: dict[str, dict[str, str]] | None = None,
@@ -3010,7 +3093,7 @@ class ModBuilder:
         start_flags : {nom de drapeau: valeur au début d'une nouvelle partie}
         event_changes : {flux d'événements: {ancien objet: nouvel objet}}"""
         out_romfs = Path(out_romfs)
-        report = []
+        report = self._write_collision(self.collision_removals, out_romfs)
         applied: set[int] = set()
         three_step_chests: dict[str, list] = {}  # {chest actor: [[step, pouch name]] x 3}
         for path in self.find_files_with(set(changes)):
@@ -3220,6 +3303,7 @@ class ModBuilder:
             rsdb_all.setdefault(table, {}).update(rows)
         if rsdb_all:
             report += self._write_rsdb(rsdb_all, out_romfs)
+        report += self._write_pouch_table(out_romfs)
 
         rel = self.restbl_path.relative_to(self.romfs)
         dest = out_romfs / rel

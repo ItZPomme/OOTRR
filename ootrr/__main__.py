@@ -239,6 +239,7 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
         builder.skip_collapse = bool(patch.get("skip_tower_collapse"))
         builder.free_scarecrow = bool(patch.get("free_scarecrow"))
         builder.hints = patch.get("hints") or None
+        builder.boss_rewards = patch.get("rewards") or {}
         builder.skulltula_rewards = patch.get("skulltula_rewards") or {}
         if patch.get("moat_items"):
             builder.moat_items = tuple(patch["moat_items"])
@@ -258,6 +259,7 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
             builder.extra_bool_exps = shop_levels_plan["bool_exps"]
         builder.drop_chains = drop_chains
         builder.given_flags = True
+        builder.collision_removals = patch.get("collision_removals") or {}
         builder.event_ints = {f: [tuple(e) for e in v] for f, v in (patch.get("event_ints") or {}).items()}
         builder.event_bools = {f: [tuple(e) for e in v] for f, v in (patch.get("event_bools") or {}).items()}
         builder.event_strings = {f: [tuple(e) for e in v] for f, v in (patch.get("event_strings") or {}).items()}

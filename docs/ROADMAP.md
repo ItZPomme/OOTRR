@@ -114,7 +114,7 @@ Bugs and improvements found during test sessions. Tick when fixed **and** valida
   (`world.FIELD_OWL_SCENES`), so the event runs at once without cutscenes (BGM, quest Step02, Navi balloon, the "Threads of Time"
   tutorial frame). **Validated in game** (2026-11-27, Fritchii, open forest). Still open: settings where the castle quest does not start at Step01 (skipped Zelda / open
   door with a closed forest) never request the owl.
-- [ ] Key Items tab still unavailable without a child stone (any one): re-reported, see "Menu / settings" below.
+- [x] Key Items tab still unavailable without a child stone (any one): re-reported, see "Menu / settings" below.
 
 #### Reported 2026-11-28 (Longshot, multiworld)
 - [ ] Bow without a quiver: a progressive Medium Quiver from the Kakariko roof man (Willx, mw 0AEF6F9822) gave the bow
@@ -170,8 +170,8 @@ Bugs and improvements found during test sessions. Tick when fixed **and** valida
   reward. With the native module, a medallion alone opens the tab: **validated in game** (2026-11-27, Fritchii, child
   Link with only the starting Light Medallion; log "Key Items ouvert (recompense obtenue), appel 0xa694dc"). The
   2026-11-27 report "unavailable without a child stone" comes from Longshot (below).
-- [ ] Key Items tab on Longshot (no native module): still "Unavailable right now" until a child stone is owned
-  (reported 2026-11-26 and 2026-11-27). The test is in the game's code, not in data **[files]**: tab 0xa69220 and
+- [x] Key Items tab on Longshot (no native module), fixed through the pouch table (end of this item): it stayed "Unavailable right now" until a child stone is owned
+  (reported 2026-11-26 and 2026-11-27). First analysis **[files]** (its conclusion is superseded below): tab 0xa69220 and
   screen 0x33dd6b0 walk list 4 (0xa6f690 -> 0x3397ac0, item names hard-coded in `main`: `Item_Stone_*`,
   `Item_Medal_*`) and call 0x181160 ("obtained?") at 0xa694d8 / 0x33dd828; `Sequence/ImportantMenu.module.ainb` only
   sets the pouch display type 4, stones and medallions have identical `PouchActorInfo` rows. A code patch (both calls
@@ -181,6 +181,21 @@ Bugs and improvements found during test sessions. Tick when fixed **and** valida
   tab "???" and "Unavailable right now", as child and as adult (`age age=adult`). So the walked list holds the three
   stones only, for both ages. 0x181160 reads `IsGet.<name>` (murmur3 of the name, member of GameData struct
   0xade0ef78); no `GameActorInfo` / `PouchActorInfo` field redirects it [files].
+  **Add then remove a stone: does not work** (tested in Longshot v3.2.0, 2026-11-30, control pipe, existing child save
+  with Shadow and Light medallions): `IsGet.Item_Stone_Forest` true -> the tab becomes "Key Items" and shows the
+  stone and both medallions; set back to false -> "???" and "Unavailable right now" again (re-read each time the menu
+  opens). Only the flag was tested, not the game's own pouch removal.
+  **RomFS fix, validated in game, now written by every build** (2026-11-30, `ModBuilder._write_pouch_table`; the
+  generated file and its RESTBL size are identical to the tested ones [files]): this replaces the "needs a code patch"
+  conclusion above. In `UI/Pouch/PouchTable/PouchTable.game__ui__PouchTable.bgyml`, append the 6 `MedalArray`
+  entries, unchanged, to `StoneArray` (file 14412 -> 14444 bytes, RESTBL entry raised). Longshot v3.2.0, test mod
+  (copy of OoTRR-essai, kept in `output/OoTRR-keyitems`), flags set over the control pipe: Shadow Medallion only ->
+  "Key Items", the medallion and its Details page; all 9 rewards -> every slot filled, no duplicate seen, a stone's
+  Details page opens; no reward -> "???" as before; adult with the Light Medallion only -> opens. Not tested: a
+  reward obtained through real gameplay, Fritchii / Eden, and the native module together with this file. [files]
+  The list getter of list 4 (0x3397ac0) reads a parameter field with `$parent` fallback (presence flag +0x1c6,
+  array +0x150); that list 4 is `StoneArray` matches this test (parser not decompiled). The nine names hard-coded
+  in `main` are used by the screen's slot loop (0x33cd200).
 - [x] Threads of Time tab: `UI_IsFinishChallengeMenuOpenEvent` is set at the start (validated in game). The
   "MsgNotFound" in Threads of Time (skipped quest steps) remain to look at.
 - [x] Menu: end-of-page button and navigation, **validated in game** (2026-11-12). "Next Page" / "Start the Game"

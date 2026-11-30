@@ -76,6 +76,7 @@ python -m ootrr.tools.make_icon                          # redraws the logo: oot
 | `ootrr/rules.py` | Rule compiler (vocabulary at the top of the file) |
 | `ootrr/search.py` | Child / adult reachability, spheres (the child only uses adult items after going back) |
 | `ootrr/fill.py` | "Assumed fill" placement, shuffled boss rewards, dungeon keys first |
+| `ootrr/entrances.py` | Dungeon entrance shuffle (setting `shuffle_dungeon_entrances`, data in `data/entrances.json`): age-compatible draw, exit rules (`World.set_entrances`), entrance actor changes |
 | `ootrr/keys.py` | Dungeon keys (`small_keys`, `boss_keys`, data in `data/keys.json`): names, chest changes, key events |
 | `ootrr/plando.py` | Plandomizer files: chosen placements (pool, shuffled rewards / songs), start point, settings; used by `fill` through `World.plando` |
 | `ootrr/multiworld.py` | Multiworld: one world per player, shared fill, multiworld file; `mw_protocol.py` + `tools/mw_server.py` relay the items, `mw_log.py` logs who sent what to whom; `mw_code.py` room codes, `mw_session.py` + `upnp.py` hosting / joining (waiting room: each player's settings), `tools/mw_app.py` the app's window; `mw_navi.py` Navi's balloons ("You received X from Y!") (see `docs/MULTIWORLD.md`) |

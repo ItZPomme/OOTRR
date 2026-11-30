@@ -13,6 +13,7 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass, field
 
+from . import entrances as entrances_mod
 from . import keys as keys_mod
 from .search import State
 from .world import JUNK_REPLACEMENT, Location, World
@@ -22,6 +23,11 @@ class FillError(RuntimeError):
     pass
 
 
+# shuffle_dungeon_entrances: some mappings leave very few ways to place the rest (e.g. a child dungeon behind the Bottom
+# of the Well, drained with a song learnt as adult), so many more attempts are allowed, each with a new mapping
+ENTRANCE_ATTEMPTS = 100
+
+
 @dataclass
 class Result:
     seed: int
@@ -29,6 +35,7 @@ class Result:
     placements: dict[str, str]
     starting_items: list[str] = field(default_factory=list)
     unreachable: list[str] = field(default_factory=list)
+    entrances: dict[str, str] = field(default_factory=dict)  # shuffle_dungeon_entrances: {entrance: dungeon}
 
 
 def _candidates(world: World, item: str, locations: list[Location], placements: dict[str, str],
@@ -69,6 +76,32 @@ def _assumed_fill(world: World, rng: random.Random, items: list[str], locations:
         items.remove(item)
         assumed.remove(item)
         placements[rng.choice(candidates).name] = item
+
+
+def _draw_entrances(world: World, rng: random.Random, starting_items: list[str]) -> None:
+    """shuffle_dungeon_entrances: a new mapping for this attempt, drawn again while some of the game stays out of reach
+    even with every item of the pool. What stays at its place is not given: it has to be reached (e.g. the Goron Ruby
+    opens the Door of Time, so with fixed rewards Dodongo's Cavern cannot be behind an adult door). Shuffled rewards
+    and songs are given."""
+    if not world.settings.get(entrances_mod.SETTING):
+        return  # no random draw: other seeds do not change
+    moved = []
+    if world.settings.get("shuffle_rewards") == "shuffled":
+        moved += world.reward_locations()
+    if world.settings.get("shuffle_songs") == "shuffle":
+        moved += world.song_locations()
+    names = {l.name for l in moved}
+    everything = [item for item, _ in world.pool()] + [l.vanilla for l in moved] + starting_items
+    fixed = {l.name: l.vanilla for l in world.fixed_locations() if l.name not in names}
+    for _ in range(200):
+        world.set_entrances(entrances_mod.draw(rng))
+        if world.settings.get("logic") == "none":
+            return
+        state = State(world, everything).sweep(fixed)
+        if state.beaten() and (world.settings["accessibility"] != "all"
+                               or all(state.can_reach(l) for l in world.locations.values())):
+            return
+    raise FillError("no dungeon entrance shuffle fits these settings")
 
 
 def _place_keys(world: World, rng: random.Random, pool: list[tuple[str, str | None]], shuffled: list[Location],
@@ -153,6 +186,7 @@ def prefill(world: World, rng: random.Random, starting_items: list[str] = ()) \
     world by the multiworld fill (`ootrr.multiworld`): these items always stay in their own world."""
     no_logic = world.settings.get("logic") == "none"
     starting_items = list(starting_items)
+    _draw_entrances(world, rng, starting_items)
     plando = getattr(world, "plando", None) or {}  # location -> item chosen by the player (ootrr/plando.py)
     placements = {l.name: l.vanilla for l in world.fixed_locations()}
     pool = _pool_with_start_items(world, starting_items)
@@ -167,6 +201,9 @@ def prefill(world: World, rng: random.Random, starting_items: list[str] = ()) \
             trial.update({loc.name: item for loc, item in zip(rewards, items)})
             if no_logic or State(world, everything + starting_items).sweep(trial).beaten():
                 break
+        else:
+            if world.entrances:  # no reward order for these entrances: give up on them at once
+                raise FillError("no boss reward order fits these dungeon entrances")
         for loc, item in zip(rewards, items):
             placements[loc.name] = item
     if world.settings.get("shuffle_songs") == "shuffle":
@@ -212,6 +249,8 @@ def generate(world: World, seed: int, max_attempts: int = 20, starting_items: li
     rng = random.Random(seed)
     starting_items = list(starting_items)
     last_error: Exception | None = None
+    if world.settings.get(entrances_mod.SETTING):
+        max_attempts = max(max_attempts, ENTRANCE_ATTEMPTS)
     for attempt in range(1, max_attempts + 1):
         try:
             placements = _attempt(world, rng, starting_items)
@@ -220,12 +259,12 @@ def generate(world: World, seed: int, max_attempts: int = 20, starting_items: li
             continue
         beaten, unreachable = check(world, placements, starting_items)
         if world.settings.get("logic") == "none":
-            return Result(seed, attempt, placements, starting_items, unreachable)
+            return Result(seed, attempt, placements, starting_items, unreachable, dict(world.entrances))
         if not beaten:
             last_error = FillError("seed non finissable")
             continue
         if world.settings["accessibility"] == "all" and unreachable:
             last_error = FillError(f"{len(unreachable)} lieux inaccessibles, ex. {unreachable[0]}")
             continue
-        return Result(seed, attempt, placements, starting_items, unreachable)
+        return Result(seed, attempt, placements, starting_items, unreachable, dict(world.entrances))
     raise FillError(f"échec après {max_attempts} tentatives : {last_error}")

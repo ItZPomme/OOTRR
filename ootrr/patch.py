@@ -88,6 +88,7 @@ def build_patch(world: World, result: Result, seed_hash: str, remote_chains: boo
         "rsdb_changes": rsdb,
         "key_events": {event: list(key) for event, key in key_events.items()},
         "pack_changes": world.pack_changes(),
+        "collision_removals": world.collision_removals(),
         "start_items": world.start_items(result.placements) + result.starting_items,
         "rewards": {l.name: result.placements[l.name] for l in world.reward_locations()},
         "event_changes": _merge_events(world.reward_event_changes(result.placements),

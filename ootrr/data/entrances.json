@@ -1,0 +1,115 @@
+{
+  "_doc": [
+    "Dungeon entrances (setting shuffle_dungeon_entrances, ootrr/entrances.py). One entry per dungeon, used both for its vanilla entrance (the door) and for the dungeon itself (what is behind it). Ganon's Castle is not shuffled.",
+    "outside / lobby: logic regions on each side of the vanilla door. door: what it takes to go through that door (stays with the entrance). inside: what the dungeon's own rules take for granted (follows the dungeon, wherever it is). The shuffled exit asks for the door of the entrance AND the inside of the dungeon behind it. The rules inside a dungeon were written for its vanilla entrance rule: inside keeps all of it except what only opens the door (Jabu's fish, the drained well, the Gerudo card, the bombs or strength of Dodongo's Cavern are kept as dc_explosives).",
+    "ages: ages the dungeon's rules are written for, and that can go through its door unless door_ages says otherwise. adult_blockers: map actors closing the door to adult Link (the Deku Tree: two mossy rocks and three props in its mouth, adult map), removed when the dungeon behind the door takes adults. adult_actors / adult_packs, same condition: the Deku Tree's invisible mouth collision (adult map A_08) becomes the child map's (A_07, at the child's place), and the tree's AI gets OpendMouth_Adult, the saved Bool that opens its mouth for adult Link (the game only sets OpendMouth_Child): one that every mod sets at the new game. adult_collision, same condition: {static compound file: actors whose baked collision is taken away} (the rocks and A_08: their collision stays when the map changes). needs: ages the dungeon must be reachable with (empty: any age), so a dungeon only goes to an entrance whose ages hold all of them.",
+    "Game side, FieldAndDungeonEntranceEventRequestActor actors in the maps: enter = outside actors leading into the dungeon (child and adult maps), leave = actors inside the dungeon leading outside; to / back are the destination values of those actors (to: into the dungeon; back: out through its door), copied to a redirected actor; a key they do not have is removed from it. Not redirected: the Spirit Temple's two hand exits (their chests are on the statue's hands) and the Ice Cavern's outside back door (only reached through the back exit)."
+  ],
+  "dungeons": {
+    "Deku Tree": {
+      "outside": "Kokiri Forest", "lobby": "Deku Tree Lobby",
+      "door": "(is_child and deku_tree_open) or is_adult", "inside": "is_child",
+      "ages": ["child"], "needs": ["child"], "door_ages": ["child", "adult"],
+      "adult_blockers": [3018160259590756533, 15123958794573127274, 16680444440944320445, 3542030604015290706, 14042205327208366681],
+      "adult_actors": {"1873139170811345887": {"Gyaml": "Land_Kokiri_DekuTree_A_07", "Translate": [102.999, 109.516, -29.627], "Rotate": [0.0, -1.4285694, 0.0]}},
+      "adult_collision": {"Phive/StaticCompoundBody/KokiriForest/KokiriForest_Adult_X2_Z1.Nin_Ounce_NVN2.bphsc": [3018160259590756533, 15123958794573127274, 16680444440944320445, 3542030604015290706, 14042205327208366681, 1873139170811345887]},
+      "adult_packs": {"Land_Kokiri_DekuTree_A_04": {"GameParameter/NpcKokiriDekuTreeParam/Default.game__npc__NpcKokiriDekuTreeParam.bgyml": {"OpendMouth_Adult": "Work/GameData/Entity/UI_IsFinishChallengeMenuOpenEvent.gmdentity.json?UI_IsFinishChallengeMenuOpenEvent"}}},
+      "enter": [5055470052273839817, 11591212048579065524],
+      "leave": [7202597688446125475],
+      "to": {"NextBancParamNameAdult": "InsideTheDekuTree", "NextBancParamNameChild": "InsideTheDekuTree", "NextStartPosName": "Entrance", "NextEventName": "Dm_SY_BancChangeArrive_InsideTheDekuTree_01", "InitEventName": "InsideTheDekuTree_Arrive", "InitEventFlag": "HavePlayedEvent.Dm_Deku_0000"},
+      "back": {"NextBancParamNameAdult": "KokiriForest_Adult", "NextBancParamNameChild": "KokiriForest_Child", "NextStartPosName": "FrontDekuTree", "NextEventName": "Dm_SY_BancChangeArrive_KokiriForest_01"}
+    },
+    "Dodongos Cavern": {
+      "outside": "Death Mountain Trail", "lobby": "Dodongos Cavern",
+      "door": "has_explosives or Progressive_Strength or can_use(Megaton_Hammer)", "inside": "dc_explosives",
+      "ages": ["child", "adult"], "needs": [],
+      "enter": [14899609633248452346, 7450436466790279046],
+      "leave": [13182986850363170417],
+      "to": {"NextBancParamNameAdult": "DodongoCavern", "NextBancParamNameChild": "DodongoCavern", "NextStartPosName": "DodongoCavern_MountainTrailSide", "NextEventName": "Dm_SY_BancChangeArrive"},
+      "back": {"NextBancParamNameAdult": "DeathMountainTrail_Adult", "NextBancParamNameChild": "DeathMountainTrail_Child", "NextStartPosName": "MountainTrail_DodongoCavernSide", "NextEventName": "Dm_SY_BancChangeArrive_DeathMountainTrail_03"}
+    },
+    "Jabu Jabus Belly": {
+      "outside": "Zoras Fountain", "lobby": "Jabu Jabus Belly",
+      "door": "is_child and has_bottle", "inside": "is_child",
+      "ages": ["child"], "needs": ["child"],
+      "enter": [4228704915231375030],
+      "leave": [17995796037457417799],
+      "to": {"NextBancParamNameAdult": "InsideJabuJabuBelly", "NextBancParamNameChild": "InsideJabuJabuBelly", "NextStartPosName": "InsideJabuJabuBelly_FromZoraFountain", "NextEventName": "Dm_SY_BancChangeArrive"},
+      "back": {"NextBancParamNameAdult": "ZoraFountain_Adult", "NextBancParamNameChild": "ZoraFountain_Child", "NextStartPosName": "ZoraFountain_FromInsideJabuJabuBelly", "NextEventName": "Dm_SY_BancChangeArrive_ZoraFountain_01"}
+    },
+    "Forest Temple": {
+      "outside": "Sacred Forest Meadow", "lobby": "Forest Temple",
+      "door": "is_adult and can_use(Progressive_Hookshot)", "inside": "is_adult and can_use(Progressive_Hookshot)",
+      "ages": ["adult"], "needs": ["adult"],
+      "enter": [16062333584792453828, 12111229406165987984],
+      "leave": [6424309957238316552],
+      "to": {"NextBancParamNameAdult": "ForestTemple", "NextBancParamNameChild": "ForestTemple", "NextStartPosName": "ForestTemple", "NextEventName": "Dm_SY_BancChangeArrive", "InitEventName": "Dm_ForestTemple_0000", "InitEventFlag": "HavePlayedEvent.Dm_ForestTemple_0000"},
+      "back": {"NextBancParamNameAdult": "SacredForestMeadow_Adult", "NextBancParamNameChild": "SacredForestMeadow_Child", "NextStartPosName": "OutsideOfForestTemple", "NextEventName": "Dm_SY_BancChangeArrive_SacredForestMeadow_01"}
+    },
+    "Fire Temple": {
+      "outside": "DMC Central", "lobby": "Fire Temple",
+      "door": "is_adult and can_use(Goron_Tunic)", "inside": "is_adult and can_use(Goron_Tunic)",
+      "ages": ["adult"], "needs": ["adult"],
+      "enter": [7902523242437326635, 5610205918630370402],
+      "leave": [15777142521042929903],
+      "to": {"NextBancParamNameAdult": "FireTemple", "NextBancParamNameChild": "FireTemple", "NextStartPosName": "FireTemple", "NextEventName": "Dm_SY_BancChangeArrive", "InitEventName": "Goto_FireTemple", "InitEventFlag": "HavePlayedEvent.Goto_FireTemple"},
+      "back": {"NextBancParamNameAdult": "DeathMountainCrater_Adult", "NextBancParamNameChild": "DeathMountainCrater_Child", "NextStartPosName": "OutsideOfFireTemple", "NextEventName": "Dm_SY_BancChangeArrive_DeathMountainCrater_02"}
+    },
+    "Water Temple": {
+      "outside": "Lake Hylia", "lobby": "Water Temple",
+      "door": "is_adult and can_use(Iron_Boots) and can_use(Zora_Tunic) and can_use(Progressive_Hookshot)",
+      "inside": "is_adult and can_use(Iron_Boots) and can_use(Zora_Tunic) and can_use(Progressive_Hookshot)",
+      "ages": ["adult"], "needs": ["adult"],
+      "enter": [1570045424068288510, 17562902631547701330],
+      "leave": [15195247349712517277],
+      "to": {"NextBancParamNameAdult": "WaterTemple", "NextBancParamNameChild": "WaterTemple", "NextStartPosName": "WaterTemple_FromLakeHylia", "NextEventName": "SageOfWater_Arrival_WaterTemple"},
+      "back": {"NextBancParamNameAdult": "HyruleField_Adult", "NextBancParamNameChild": "HyruleField_Child", "NextStartPosName": "OutsideOfWaterTemple", "NextEventName": "Dm_SY_BancChangeArrive"}
+    },
+    "Shadow Temple": {
+      "outside": "Graveyard Warp Pad", "lobby": "Shadow Temple",
+      "door": "is_adult and can_use(Dins_Fire) and can_see_invisible",
+      "inside": "is_adult and can_use(Dins_Fire) and can_see_invisible",
+      "ages": ["adult"], "needs": ["adult"],
+      "enter": [2492461338144615701, 8073930803580665285],
+      "leave": [18111227224209553662],
+      "to": {"NextBancParamNameAdult": "ShadowTemple", "NextBancParamNameChild": "ShadowTemple", "NextStartPosName": "Entrance", "NextEventName": "ShadowTemple_Arrive"},
+      "back": {"NextBancParamNameAdult": "Graveyard_Adult", "NextBancParamNameChild": "Graveyard_Child", "NextStartPosName": "GraveYard_ShadowTempleSide", "NextEventName": "Dm_SY_BancChangeArrive_ShadowTemple_01"}
+    },
+    "Spirit Temple": {
+      "outside": "Desert Colossus", "lobby": "Spirit Temple",
+      "door": "True", "inside": "True",
+      "ages": ["child", "adult"], "needs": ["child", "adult"],
+      "enter": [15448624735210695325, 13187812046230253833],
+      "leave": [6726536725586102117],
+      "to": {"NextBancParamNameAdult": "SpiritTemple", "NextBancParamNameChild": "SpiritTemple", "NextStartPosName": "SpiritTemple_Entrance", "NextEventName": "FromColossus_ArriveSpiritTemple", "InitEventName": "Goto_SpritTemple", "InitEventFlag": "HavePlayedEvent.Goto_SpritTemple"},
+      "back": {"NextBancParamNameAdult": "DesertColossus_Adult", "NextBancParamNameChild": "DesertColossus_Child", "NextStartPosName": "DesertColossus_FromSpiritTempleEntrance", "NextEventName": "FromSpiritTemple_ArriveColossus"}
+    },
+    "Bottom of the Well": {
+      "outside": "Kakariko Village", "lobby": "Bottom of the Well",
+      "door": "is_child and Drain_Well", "inside": "is_child",
+      "ages": ["child"], "needs": ["child"],
+      "enter": [7282308262581659982, 7724348420662166424, 6398355764627578761],
+      "leave": [5879842905123968374],
+      "to": {"NextBancParamNameAdult": "BottomOfTheWell", "NextBancParamNameChild": "BottomOfTheWell", "NextStartPosName": "Well_KakarikoSide", "NextEventName": "Dm_SY_BancChangeArrive", "InitEventName": "Goto_KakarikoWells", "InitEventFlag": "HavePlayedEvent.Goto_KakarikoWells"},
+      "back": {"NextBancParamNameAdult": "KakarikoVillage_Adult", "NextBancParamNameChild": "KakarikoVillage_Child", "NextStartPosName": "Kakariko_WellSide", "NextEventName": "Dm_SY_BancChangeArrive", "IsAlternativeGameDataBool": "Sequence_IsAlternative_KakarikoAdult"}
+    },
+    "Ice Cavern": {
+      "outside": "Zoras Fountain", "lobby": "Ice Cavern",
+      "door": "is_adult", "inside": "is_adult",
+      "ages": ["adult"], "needs": ["adult"],
+      "enter": [3056948024719440641],
+      "leave": [4069798734802445712, 10544815606216485062],
+      "to": {"NextBancParamNameAdult": "IceCavern", "NextBancParamNameChild": "IceCavern", "NextStartPosName": "IceCavern_FromZoraFountain", "NextEventName": "SageOfWater_Arrival_IceCavern"},
+      "back": {"NextBancParamNameAdult": "ZoraFountain_Adult", "NextBancParamNameChild": "ZoraFountain_Child", "NextStartPosName": "ZoraFountain_FromIceCavern", "NextEventName": "Dm_SY_BancChangeArrive_IceCaven_02"}
+    },
+    "Gerudo Proving Grounds": {
+      "outside": "Gerudo Fortress", "lobby": "Gerudo Proving Grounds",
+      "door": "is_adult and Gerudo_Membership_Card", "inside": "is_adult",
+      "ages": ["adult"], "needs": ["adult"],
+      "enter": [16659021570705780937],
+      "leave": [9849011308940982015],
+      "to": {"NextBancParamNameAdult": "GerudoTrainingGround", "NextBancParamNameChild": "GerudoTrainingGround", "NextStartPosName": "GerudoTrainingGround_FromGerudoFortress", "NextEventName": "FromGerudoFortress_ArriveTrainingGround", "InitEventName": "FromGerudoFortress_ArriveTrainingGround", "InitEventFlag": "HavePlayedEvent.Goto_GerudoTrainingGround"},
+      "back": {"NextBancParamNameAdult": "GerudoFortress_Adult", "NextBancParamNameChild": "GerudoFortress_Adult", "NextStartPosName": "GerudoFortress_FromGerudoTrainingGround", "NextEventName": "Dm_SY_BancChangeArrive_GerudoFortress_01", "AddEventFlag": "Npc_Gerudo_004_FinishTalk", "AddEventName": "Npc_Gerudo_004_GerudoTrainingGround_FinishTalk"}
+    }
+  }
+}

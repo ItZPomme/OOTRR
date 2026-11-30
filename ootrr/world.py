@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from . import entrances as entrances_mod
 from . import keys as keys_mod
 from .rules import Rule, RuleCompiler, RuleError
 from .settings import COUNT_LIMITS
@@ -984,6 +985,36 @@ class World:
         except RuleError as exc:
             raise DataError(str(exc)) from None
         self._validate()
+        self.entrances: dict[str, str] = {}  # {entrance: dungeon behind it}, see set_entrances
+        self._vanilla_exits = {name: list(region.exits) for name, region in self.regions.items()}
+
+    # ------------------------------------------------------------------ dungeon entrances (data/entrances.json)
+    def set_entrances(self, mapping: dict[str, str] | None) -> None:
+        """Puts `mapping` ({entrance: dungeon behind it}, entrances.draw) in the region graph; None or {}: the
+        original entrances. The fill draws a new one at each attempt (setting shuffle_dungeon_entrances)."""
+        for name, exits in self._vanilla_exits.items():
+            self.regions[name].exits[:] = exits
+        self.entrances = dict(mapping or {})
+        if not self.entrances:
+            return
+        entrances_mod.check_mapping(self.entrances)
+        data = entrances_mod.dungeons()
+
+        def replace(region: str, target: str, new: Exit) -> None:
+            found = [i for i, ex in enumerate(self._vanilla_exits[region]) if ex.target == target]
+            if len(found) != 1:
+                raise DataError(f"entrances.json: expected one exit {region} -> {target}")
+            self.regions[region].exits[found[0]] = new
+
+        for entrance, dungeon in self.entrances.items():
+            if entrance == dungeon:
+                continue
+            host, guest = data[entrance], data[dungeon]
+            src = entrances_mod.exit_rule(entrance, dungeon)
+            replace(host["outside"], host["lobby"],
+                    Exit(host["outside"], guest["lobby"], self.compiler.compile(src, f"entrance {entrance}"), src))
+            replace(guest["lobby"], guest["outside"],
+                    Exit(guest["lobby"], host["outside"], self.compiler.compile("True"), "True"))
 
     # ------------------------------------------------------------------ dungeon keys (data/keys.json)
     def key_mode(self, kind: str) -> str:
@@ -1684,6 +1715,7 @@ class World:
                 out[h] = {"RequestEventName": REQUIEM_FAST_EVENT}
         for h in KAKARIKO_ENTRANCES:  # see KAKARIKO_NOCTURNE_ARRIVAL
             out[h] = dict(KAKARIKO_NOCTURNE_ARRIVAL)
+        out.update(entrances_mod.actor_changes(self.entrances))  # shuffle_dungeon_entrances
         if self.settings.get("skip_cutscenes") == "safe":
             for h in KOKIRI_INTERRUPTIONS:
                 out[h] = {"Presence": dict(NEVER_AFTER_INTRO)}
@@ -1695,7 +1727,12 @@ class World:
 
     def pack_changes(self, romfs: Path | None = None, codec=None) -> dict[str, dict[str, dict]]:
         """Parameters changed inside actor archives: {actor: {inner file: {key: value}}}."""
-        return {SARIA_MEADOW_ACTOR: {SARIA_MEADOW_SPECIAL_PARAM: dict(SARIA_MEADOW_NO_WARP)}}
+        return {SARIA_MEADOW_ACTOR: {SARIA_MEADOW_SPECIAL_PARAM: dict(SARIA_MEADOW_NO_WARP)},
+                **entrances_mod.pack_changes(self.entrances)}  # shuffle_dungeon_entrances: the Deku Tree's mouth
+
+    def collision_removals(self) -> dict[str, list[int]]:
+        """Baked map collision to take away: {static compound file: [actor hash]} (ModBuilder._write_collision)."""
+        return entrances_mod.collision_removals(self.entrances)
 
     def extra_pickups(self) -> dict[str, str]:
         return {}

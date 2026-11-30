@@ -257,7 +257,7 @@
       "locations": {
         "LW Skull Kid":           {"rule": "is_child and can_play(Sarias_Song)", "vanilla": "Obj_Heart_Piece", "gift": true},
         "LW Ocarina Memory Game": {"rule": "is_child and Ocarina", "vanilla": "Obj_Heart_Piece", "gift": true},
-        "LW Target in Woods":     {"rule": "can_use(Slingshot)", "vanilla": "Item_BulletBag_Medium", "gift": true},
+        "LW Target in Woods":     {"rule": "child_ranged", "vanilla": "Item_BulletBag_Medium", "gift": true},
         "LW Deku Scrub Stick Upgrade": {"rule": "is_child", "vanilla": "Item_StickBag_Medium", "hashes": [5406759280757349546, 11192313919554167152], "scrub": true, "price": 40}
       },
       "events": {
@@ -371,7 +371,7 @@
       "exits": {
         "Zora River": "True",
         "Lake Hylia": "is_child and can_dive",
-        "Zoras Fountain": "King_Zora_Moved"
+        "Zoras Fountain": "King_Zora_Moved or is_adult"
       }
     },
     "Zoras Fountain": {

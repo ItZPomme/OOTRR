@@ -20,7 +20,7 @@ PAGES: list[tuple[str, list[str]]] = [
     ("Shuffle", ["shuffle_rewards", "shuffle_songs", "shuffle_ocarinas", "shuffle_skulltulas", "adult_trade_sequence",
                  "gerudo_card", "skulltula_reward_100"]),
     ("Shops", ["shuffle_shops", "shop_prices", "shuffle_scrubs", "scrub_prices"]),
-    ("Dungeons", ["maps_compasses", "small_keys", "boss_keys", "key_locations", "ganon_boss_key",
+    ("Dungeons", ["shuffle_dungeon_entrances", "maps_compasses", "small_keys", "boss_keys", "key_locations", "ganon_boss_key",
                   "ganon_boss_key_count", "skip_tower_collapse"]),
     ("Comfort", ["skip_cutscenes", "skip_child_zelda", "fast_songs", "start_with_consumables", "complete_mask_quest",
                  "fast_bunny_hood", "blue_fire_arrows", "free_scarecrow"]),
@@ -102,6 +102,10 @@ APP_TEXTS: dict[str, tuple[str, str, dict[str, str]]] = {
     # PC-only: the common ocarina script (the native menu's mod is built once and has no row)
     "free_scarecrow": ("Free Scarecrow", "Take out the ocarina where Pierre the scarecrow can be called and he "
                        "appears at once: no need to play the Scarecrow's Song.", {}),
+    # PC-only: destinations of the maps' entrance actors (the native menu's mod is built once and has no row)
+    "shuffle_dungeon_entrances": ("Dungeon Entrances", "A dungeon's door may lead to another dungeon; going back out "
+                                  "returns you to that door. Each dungeon stays behind a door your age can use. "
+                                  "Ganon's Castle and blue warps do not change.", {}),
     "accessibility": ("Accessibility", "All: every location can be reached. Beatable: only Ganon has to be "
                       "reachable, some items may be locked away.", {"all": "All", "beatable": "Beatable"}),
 }

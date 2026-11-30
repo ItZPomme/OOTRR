@@ -24,7 +24,15 @@ class NaviReturnTest(unittest.TestCase):
 
     def test_texts(self):
         for texts in ModBuilder.RETURN_TEXTS.values():
-            self.assertEqual(set(texts), {"dungeon", "outside", *ModBuilder.RETURN_LABELS})
+            self.assertEqual(set(texts), {"dungeon", "outside", "menu", *ModBuilder.RETURN_LABELS})
+
+    def test_reward_pages_cover_every_boss(self):
+        world = World(settings.build({}))
+        builder = ModBuilder.__new__(ModBuilder)
+        builder.boss_rewards = {l.name: l.vanilla for l in world.reward_locations()}
+        pages = builder._reward_pages()
+        self.assertEqual([len(p) for p in pages], [3, 3, 3])
+        self.assertEqual(dict(line for page in pages for line in page), builder.boss_rewards)
 
     def test_adult_map_and_night(self):
         for options in ({}, {"skip_child_zelda": "on", "starting_age": "adult"}):

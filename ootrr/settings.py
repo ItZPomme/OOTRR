@@ -166,6 +166,12 @@ SETTINGS: dict[str, tuple[Any, Any, str]] = {
                              "House of Skulltula 100-token reward in the item pool: the father's first reward "
                              "(200 rupees in the original game) gives a seed item; off: 200 rupees, as in the "
                              "original game. The 10 to 50-token rewards are always in the pool (with the gifts)"),
+    # PC-built mod only (destinations of the maps' entrance actors, data/entrances.json); added last, see small_keys
+    "shuffle_dungeon_entrances": (False, bool,
+                                  "Dungeon entrances shuffled between the eight dungeons, Bottom of the Well, the "
+                                  "Ice Cavern and the Gerudo Training Ground (not Ganon's Castle); leaving a dungeon "
+                                  "brings you back to the entrance you used. A dungeon only goes to an entrance that "
+                                  "lets in the age it needs; blue warps keep their original destinations"),
 }
 # settings that are a condition with a count: {condition: count setting}; the count's limit per condition
 COUNT_SETTINGS = {"bridge": "bridge_count", "ganon_boss_key": "ganon_boss_key_count"}

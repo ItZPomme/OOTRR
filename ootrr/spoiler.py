@@ -18,6 +18,8 @@ def seed_hash(world: World, result: Result) -> str:
     data = {"s": world.settings, "p": result.placements, "v": __version__}
     if result.starting_items:
         data["i"] = result.starting_items
+    if result.entrances:
+        data["e"] = result.entrances
     blob = json.dumps(data, sort_keys=True)
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:10].upper()
 
@@ -74,6 +76,7 @@ def build(world: World, result: Result) -> dict[str, Any]:
         "required": [{"location": l, "item": i, "shuffled": world.locations[l].shuffle} for l, i in required],
         "playthrough": [[{"location": l, "item": i} for l, i in sphere] for sphere in spheres],
         "locations": areas,
+        "entrances": result.entrances,
     }
 
 
@@ -95,6 +98,10 @@ def to_text(spoiler: dict[str, Any]) -> str:
         out.append("  Objets de départ : " + ", ".join(spoiler["starting_items"]))
     if not spoiler.get("beatable", True):
         out += ["", "!! Seed not beatable according to the logic (logic = none) !!"]
+    if spoiler.get("entrances"):
+        out += ["", "== Dungeon entrances (entrance -> dungeon behind it) =="]
+        for entrance, dungeon in spoiler["entrances"].items():
+            out.append(f"  {entrance:<26} -> {dungeon}")
     out += ["", "== Objets requis dans les coffres mélangés (voie du héros) =="]
     for entry in spoiler["required"]:
         if entry["shuffled"]:

@@ -230,6 +230,10 @@ confirmed.
   outside): question, then `EventReserveBancChange` to the entrance (`StartPos` of the map) or to the starting point.
   RomFS only: every platform. Tested: question in a dungeon and outside, cancel, entrance, starting point of both ages,
   during a fight. Navi's own hints may no longer be heard (the question comes first).
+  **Boss Rewards [game]** (2026-11-30, Longshot, test mod, reported working by the player): with the seed's rewards (`ModBuilder.boss_rewards`, patch
+  `rewards`), each entry first asks "Boss Rewards / Stuck? / Cancel" (`OoTRR_Return_menu`). Boss Rewards chains plain
+  `EventTalk` messages (`OoTRR_Return_reward0..2`, 3 lines each: the 8 bosses and Link's Pocket); Stuck? leads to the
+  question above. The in-game menu mod draws its seed in the game, so it keeps the way-back question only.
 - **Spirit Temple**: the statue room's west door (room 7 -> 6) opens with the sun switch of the child side only
   (`SpiritTemple_Level_Room_07_SunSwitchOn`) **[game]** (2026-11-24): the Bombchu Chest is child only in the logic.
 - **Strength [files]**: the pouch holds `Armor_Child_Gauntlet_Goron`, `Armor_Adult_Gauntlet_Silver`,
@@ -295,6 +299,36 @@ confirmed.
   child, and why Mido's chests (test 13) did not lose them. Tools: `testmod --test 13|14`.
 - Reading a GameData boolean (non-struct): `0x3744460` (manager, bool*, hash, index >= 0), function of the
   `SeqQueryGetNonStructGameDataBool` node **[files]**.
+
+## Dungeon entrances (2026-11-30)
+
+- **[game]** (reported by the player, Longshot, test mod with `logic=none` and two forced swaps): Deku Tree <->
+  Dodongo's Cavern as child, Forest <-> Fire Temple as adult; the requested checks (entering, leaving, Navi's
+  "Dungeon entrance") all worked. The other doors have not been tried.
+- **[files]** Every dungeon door is a map actor `FieldAndDungeonEntranceEventRequestActor`, both ways. Its `Dynamic` values give
+  the destination: `NextBancParamNameAdult` / `Child` (map), `NextStartPosName`, `NextEventName` (arrival event), on
+  the way in `InitEventName` / `InitEventFlag` (first visit), on some ways out `IsAlternativeGameDataBool` (well ->
+  Kakariko) and `AddEventFlag` / `AddEventName` (Gerudo Training Ground). `FirstEventName` is the way of leaving
+  (Jabu's swallow, the swim into the Water Temple) and stays with the actor. Redirecting a door = rewriting these
+  values (`data/entrances.json`, `ootrr/entrances.py`).
+- Extra doors: the Spirit Temple's hands (two each way, their chests are on the statue) and the Ice Cavern's back door.
+- Not touched, still to check in game: blue warps (`Dm_SY_BancChange_EscapeDungeon`, `ChangeBancBeforehandAnchor` in the
+  dungeon maps), the arrival events when reached from another place, the map icons (`MapIconEntranceAnchor`).
+- **[files]** Adult Kokiri Forest closes the Deku Tree's mouth with `Land_Kokiri_RockMossy_A_01` x2 and
+  `Land_Kokiri_FieldProp_A_32` x3 (`adult_blockers` in `data/entrances.json`), actors the child map does not have there.
+  They are `Bakeable` and listed in `Phive/StaticCompoundBody/KokiriForest/KokiriForest_Adult_X2_Z1` (hash +
+  SRTHash). Deleted from the map, they are gone **[game]** (2026-11-30); their mouth then stayed shut by the tree.
+- Deku Tree mouth **[files]**: `Land_Kokiri_DekuTree_A_04` (beard model, `ActorLogicDekuTree`) plays `Open_Close` when
+  the saved Bool named by its `NpcKokiriDekuTreeParam` is true: `OpendMouth_Child` for child Link
+  (`KokiriForest_Meet_DekuTree_OpenDekuTreeMouth`), `OpendMouth_Adult` for adult Link, not set by the game (empty =
+  shut). `A_07` (child map) and `A_08` (adult map) have no model, only the mouth's collision and air wall.
+- **Baked collision [game]** (2026-11-30): with the rocks deleted, `A_08` changed to `A_07` and the mouth open, an
+  invisible wall stayed. The static compound of the cell holds their shapes (`formats/bphsc.py`, FORMATS.md): 1
+  instance per rock, 2 for `A_08` (which is not `Bakeable`); changing the map does not change them. The mod moves those
+  instances 10 km down: adult Link then goes in through the Deku Tree **[game]** (2026-11-30, Longshot, reported by
+  the player).
+- Logic: a dungeon's chest rules take its original door for granted (age, Goron Tunic, Iron Boots...), so a moved
+  dungeon keeps those requirements (`inside`) on top of the new door's (`door`).
 
 ## Ocarinas
 
@@ -1195,6 +1229,11 @@ Navi's short lines ("You OK?" after a fall: `Near_18`, `Return000`) are balloons
 - The native module now forces the Key Items tab title open from the start (hook 0xa6ab50) **[files, not yet validated
   in game]**. The separate content hook (0x181160) remains reward-gated; before a stone or medallion, the screen may
   still say "Unavailable right now".
+- Without the module, the tab and its screen open only if an item of `StoneArray` in
+  `UI/Pouch/PouchTable/PouchTable.game__ui__PouchTable.bgyml` is obtained (`IsGet`, re-read each time the menu opens:
+  adding then removing a stone closes it again). Every build appends the `MedalArray` entries to `StoneArray`, so a
+  medallion alone opens it, with no false stone and no duplicate in the nine slots **[game]** (Longshot v3.2.0,
+  2026-11-30, flags set over the control pipe, child and adult). Not tested: Fritchii / Eden, with the native module.
 
 ## Rainbow bridge
 
