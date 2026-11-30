@@ -58,11 +58,11 @@
     "Forest Temple": {
       "dungeon": "Forest Temple",
       "locations": {
-        "Forest Temple Phantom Ganon Heart": {"rule": "can_use(Bow) and Boss_Key_Forest_Temple", "vanilla": "Obj_Heart_Container", "hashes": [18379569660496940670], "pickup": "boss"},
-        "Phantom Ganon":                     {"kind": "reward", "rule": "can_use(Bow) and Boss_Key_Forest_Temple", "vanilla": "Item_Medal_Forest"}
+        "Forest Temple Phantom Ganon Heart": {"rule": "can_use(Bow) and Boss_Key_Forest_Temple and has(Small_Key_Forest_Temple, 5)", "vanilla": "Obj_Heart_Container", "hashes": [18379569660496940670], "pickup": "boss"},
+        "Phantom Ganon":                     {"kind": "reward", "rule": "can_use(Bow) and Boss_Key_Forest_Temple and has(Small_Key_Forest_Temple, 5)", "vanilla": "Item_Medal_Forest"}
       },
       "events": {
-        "Forest_Temple_Clear": "can_use(Bow) and Boss_Key_Forest_Temple"
+        "Forest_Temple_Clear": "can_use(Bow) and Boss_Key_Forest_Temple and has(Small_Key_Forest_Temple, 5)"
       },
       "exits": {
         "Sacred Forest Meadow": "True"
