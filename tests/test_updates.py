@@ -1,9 +1,34 @@
-"""Update check (ootrr.updates): version parsing and comparison, no network."""
+"""Update check and self-update (ootrr.updates): version comparison, download checks, file swap. No network."""
 
+import hashlib
+import io
+import json
+import os
+import sys
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from ootrr import updates
+
+NEW = b"new version" * 10_000
+URL = updates.DOWNLOADS + "v99.0.0/OoTRR-App.exe"
+
+
+def listed(**over) -> dict:
+    """An asset as GitHub's API lists it."""
+    return {"name": "OoTRR-App.exe", "state": "uploaded", "size": len(NEW), "browser_download_url": URL,
+            "digest": "sha256:" + hashlib.sha256(NEW).hexdigest(), **over}
+
+
+def asset(**over) -> updates.Asset:
+    return updates.Asset(**{"name": "OoTRR-App.exe", "url": URL, "size": len(NEW),
+                            "sha256": hashlib.sha256(NEW).hexdigest(), **over})
+
+
+def answer(body: bytes):
+    return mock.patch("urllib.request.urlopen", return_value=io.BytesIO(body))
 
 
 class UpdatesTest(unittest.TestCase):
@@ -27,26 +52,99 @@ class UpdatesTest(unittest.TestCase):
             self.assertIsNone(updates.check())
 
     def test_check_newer(self):
-        class Resp:
-            def __init__(self, body):
-                self.body = body
-
-            def read(self):
-                return self.body
-
-            def __enter__(self):
-                return self
-
-            def __exit__(self, *a):
-                return False
-
-        body = b'{"tag_name": "v99.0.0", "name": "OoTRR v99", "html_url": "https://evil.example/x"}'
-        with mock.patch("urllib.request.urlopen", return_value=Resp(body)):
+        with answer(b'{"tag_name": "v99.0.0", "name": "OoTRR v99", "html_url": "https://evil.example/x"}'):
             rel = updates.check()
         self.assertEqual(rel["tag"], "v99.0.0")
         self.assertEqual(rel["url"], updates.RELEASES_PAGE)  # only pages of the repository are opened
-        with mock.patch("urllib.request.urlopen", return_value=Resp(b'{"tag_name": "v0.0.1"}')):
+        self.assertEqual(rel["assets"], {})
+        with answer(b'{"tag_name": "v0.0.1"}'):
             self.assertIsNone(updates.check())
+
+    def test_assets(self):
+        def parsed(a):
+            with answer(json.dumps({"tag_name": "v99.0.0", "assets": [a]}).encode()):
+                return updates.check()["assets"]
+
+        self.assertEqual(parsed(listed()), {"OoTRR-App.exe": asset()})
+        for bad in (listed(digest=None), listed(digest="md5:00"), listed(state="starter"), listed(size=0),
+                    listed(browser_download_url="https://evil.example/OoTRR-App.exe")):
+            self.assertEqual(parsed(bad), {}, bad)
+
+
+class SelfUpdateTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        self.target = self.dir / "OoTRR-App (1).exe"  # a renamed download is replaced under its own name
+        self.target.write_bytes(b"old version")
+
+    def files(self):
+        return sorted(p.name for p in self.dir.iterdir())
+
+    def test_not_packaged_from_source(self):
+        self.assertIsNone(updates.packaged_file())
+        self.assertIsNone(updates.installable({"assets": {"OoTRR-App.exe": asset()}}))
+
+    def test_installable(self):
+        with mock.patch.object(sys, "frozen", True, create=True), mock.patch.object(sys, "platform", "win32"), \
+                mock.patch.object(sys, "executable", str(self.target)):
+            self.assertEqual(updates.installable({"assets": {"OoTRR-App.exe": asset()}}), (asset(), self.target))
+            self.assertIsNone(updates.installable({"assets": {}}))  # not uploaded yet
+
+    def test_appimage(self):
+        mount = self.dir / "mount"
+        env = {"APPIMAGE": str(self.target), "APPDIR": str(mount)}
+        with mock.patch.object(sys, "frozen", True, create=True), mock.patch.object(sys, "platform", "linux"), \
+                mock.patch.dict(os.environ, env):
+            with mock.patch.object(sys, "executable", str(mount / "usr" / "bin" / "OoTRR-App")):
+                self.assertEqual(updates.packaged_file(), self.target)
+            # variables inherited from another AppImage: never replace that one
+            with mock.patch.object(sys, "executable", str(self.dir / "OoTRR-App")):
+                self.assertIsNone(updates.packaged_file())
+
+    def test_download_and_apply(self):
+        seen = []
+        with answer(NEW):
+            new = updates.download(asset(), self.target, lambda done, size: seen.append((done, size)))
+        self.assertEqual(seen[-1], (len(NEW), len(NEW)))
+        self.assertEqual(self.target.read_bytes(), b"old version")
+        updates.apply(new, self.target)
+        self.assertEqual(self.target.read_bytes(), NEW)
+        updates.cleanup(self.target)
+        self.assertEqual(self.files(), [self.target.name])
+
+    def test_download_refused(self):
+        for body, wanted in ((NEW[:-1], asset()), (NEW + b"x", asset()), (NEW, asset(sha256="0" * 64))):
+            with answer(body), self.assertRaises(updates.UpdateError):
+                updates.download(wanted, self.target)
+            self.assertEqual(self.files(), [self.target.name])
+        with mock.patch("urllib.request.urlopen", side_effect=OSError("offline")), \
+                self.assertRaises(updates.UpdateError):
+            updates.download(asset(), self.target)
+        self.assertEqual(self.target.read_bytes(), b"old version")
+
+    def test_apply_failure_keeps_current_version(self):
+        new = self.dir / (self.target.name + ".new")
+        new.write_bytes(NEW)
+        replace = os.replace
+
+        def locked(src, dst):  # the new file cannot be moved into place (antivirus, rights)
+            if Path(src) == new:
+                raise PermissionError("locked")
+            replace(src, dst)
+
+        with mock.patch("os.replace", side_effect=locked), self.assertRaises(updates.UpdateError):
+            updates.apply(new, self.target)
+        self.assertEqual(self.target.read_bytes(), b"old version")
+        self.assertEqual(self.files(), [self.target.name])
+
+    def test_restart_env(self):
+        env = updates.restart_env({"PATH": "p", "LD_LIBRARY_PATH": "bundle", "LD_LIBRARY_PATH_ORIG": "mine"})
+        self.assertEqual(env["PYINSTALLER_RESET_ENVIRONMENT"], "1")
+        self.assertEqual(env["PATH"], "p")
+        if sys.platform == "linux":
+            self.assertEqual(env["LD_LIBRARY_PATH"], "mine")
 
 
 if __name__ == "__main__":

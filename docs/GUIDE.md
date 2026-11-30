@@ -313,9 +313,19 @@ Longshot; the PC-built mod holds it for every platform, not tried on an emulator
 ### Desktop app and races
 
 The desktop app (Windows release `OoTRR-App.exe`, Linux AppImage, or `python -m ootrr.tools.longshot_app`) builds the same PC mod
-for Longshot or Eden, with the settings on pages instead of `--set`. At start it checks GitHub for a newer release:
-if there is one, an **Update available** button (bottom left) opens its page, where you download the new
-`OoTRR-App.exe` (the app downloads nothing itself; offline, it just says nothing). For a race:
+for Longshot or Eden, with the settings on pages instead of `--set`.
+
+**Updates.** At start the app checks GitHub for a newer release (offline, it just says nothing). If there is one, the
+Windows exe and the Linux AppImage show an **Update to vX.Y.Z** button (bottom left): one click downloads the new
+version, checks its size and SHA-256 against the release, replaces the file you started and restarts the app. Your
+options are kept; close the Multiworld window first. If it cannot (folder not writable, download cut or blocked, files
+of a fresh release not uploaded yet), nothing is changed and the release page opens, so you can download it yourself.
+Run from source, the button only opens that page. The plandomizer does not update itself. On Windows the replaced exe
+stays beside the new one as `.old` until the next start. Updating the app does not change a mod already installed:
+install your seed again to get the new version's fixes (not in the middle of a playthrough or race: another version
+can place items differently).
+
+For a race:
 
 1. The host sets the options, presses **Install Seed**, then **Copy with Seed** (under Install Seed): a short string such
    as `R2-0VZV0RT00T4-999-HE668CBE6F0` goes to the clipboard (settings + seed + the host's seed hash; copied before

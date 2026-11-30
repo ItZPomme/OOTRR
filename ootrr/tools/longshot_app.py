@@ -16,7 +16,8 @@ Once the host has installed the seed, "Copy with Seed" also adds the seed hash t
 is told after the install whether they got the host's seed (a different hash = another OoTRR version).
 
 At start, the app asks GitHub for the latest release (`ootrr.updates`, background thread); if it is newer, a
-button at the bottom left opens its page. Nothing is downloaded by the app.
+button shows at the bottom left. In the Windows exe and the Linux AppImage, clicking it downloads the new version,
+checks it, replaces the running file and restarts; run from source, or if that fails, the release page is opened.
 
 Everything is drawn on a single tkinter canvas (no extra dependency): bronze leather rows, amber selectors on dark
 tracks, a white focus halo, ornamental dividers and a paged list with a "Next Page" button, like the in-game menu.
@@ -35,6 +36,7 @@ import subprocess
 import sys
 import threading
 import tkinter as tk
+import webbrowser
 from pathlib import Path
 from tkinter import font as tkfont
 
@@ -157,6 +159,7 @@ class App:
         self.status = ("Ready", CREAM)
         self.result: dict = {}
         self.new_release: dict | None = None  # newer release on GitHub, see updates.check
+        self.updating = False  # the new version is being downloaded (`busy` is set too)
         # (string of the pasted settings and seed, host's seed hash): checked after an install of that very seed
         self.expected: tuple[str, str] | None = None
         self.q: queue.Queue = queue.Queue()
@@ -185,6 +188,7 @@ class App:
         self.root.protocol("WM_DELETE_WINDOW", self._close)
         self.root.after(33, self._tick)
         threading.Thread(target=lambda: self.q.put(("update", updates.check())), daemon=True).start()
+        threading.Thread(target=updates.cleanup, daemon=True).start()  # files left by an earlier update
 
     # ---- config ---------------------------------------------------------------------------------------------
     def _load_cfg(self) -> dict:
@@ -546,7 +550,8 @@ class App:
         if self.busy:  # amber light sweeping through the track while forging
             sx = 981 + (self.t * 240) % 170
             self.rect(max(981, sx - 60), y + 50, min(1134, sx), y + 56, fill=AMBER)
-            self.text(1057, y + 28, "Forging…", self.f_row, AMBER_HI, anchor="center")
+            self.text(1057, y + 28, "Updating…" if self.updating else "Forging…", self.f_row, AMBER_HI,
+                      anchor="center")
         elif self.done_at and self.t - self.done_at < 4 and self.result.get("ok"):
             self.text(1057, y + 31, "Installed ✓", self.f_row, AMBER_HI, anchor="center")
         else:
@@ -604,13 +609,19 @@ class App:
 
     def _footer(self):
         if self.new_release:
-            self._small_button((50, 693, 300, 717), f"Update available: {self.new_release['tag']}", "update",
-                               self.open_update, True,
-                               f"{self.new_release['name']} is out (this app is v{__version__}). Open the release "
-                               "page to download the new OoTRR-App.exe. Racers must all use the same version.")
+            tag = self.new_release["tag"]
+            if updates.packaged_file():
+                label = f"Update to {tag}"
+                what = "Click to download it and restart the app. Your options are kept."
+            else:
+                label = f"Update available: {tag}"
+                what = "Open the release page."
+            self._small_button((50, 693, 300, 717), label, "update", self.start_update, not self.busy,
+                               f"{self.new_release['name']} is out (this app is v{__version__}). {what} Racers must "
+                               "all use the same version.")
         else:
             self.text(56, 705, f"OoTRR v{__version__}", self.f_small, FAINT)
-        items = [("Multiworld", "+", "multiworld", self.open_multiworld, True),
+        items = [("Multiworld", "+", "multiworld", self.open_multiworld, not self.updating),
                  ("Spoiler", "X", "spoiler", self.open_spoiler, bool(self.result.get("spoiler"))),
                  ("Default Settings", "Y", "defaults", lambda: self.apply_preset("Standard"), True),
                  ("Back", "B", "close", self._close, True)]
@@ -814,10 +825,70 @@ class App:
         romfs = self._romfs() if self.target == "longshot" else (self.longshot / "romfs" if self.longshot else None)
         self._mw_window = MultiworldWindow(self.root, settings=dict(self.values), longshot=self.longshot, romfs=romfs)
 
-    def open_update(self):
-        if self.new_release:
-            import webbrowser
+    # ---- update ---------------------------------------------------------------------------------------------
+    def start_update(self):
+        if self.busy or not self.new_release:
+            return
+        if not updates.packaged_file():  # run from source: nothing to replace
             webbrowser.open(self.new_release["url"])
+            return
+        win = getattr(self, "_mw_window", None)
+        if win is not None and win.root.winfo_exists():
+            self.status = ("Close the Multiworld window first", RED)
+            self.log_line("The update restarts the app: close the Multiworld window, then click again.\n")
+            return
+        self.busy = self.updating = True
+        self.done_at = 0.0
+        self.status = ("Downloading the update…", AMBER_HI)
+        self.log_line(f"Downloading {self.new_release['tag']}…\n")
+        threading.Thread(target=self._download_update, args=(self.new_release,), daemon=True).start()
+
+    def _download_update(self, release: dict):
+        try:
+            # ask again: the files are uploaded a few minutes after the release is published
+            release = updates.check() or release
+            found = updates.installable(release)
+            if not found:
+                raise updates.UpdateError(f"{release['tag']} has no file for this app yet")
+            asset, target = found
+            shown = [-1]
+
+            def progress(done, size):
+                percent = done * 100 // size
+                if percent != shown[0]:
+                    shown[0] = percent
+                    self.q.put(("update_progress", (release["tag"], percent)))
+
+            self.q.put(("update_ready", (updates.download(asset, target, progress), target, release)))
+        except Exception as exc:  # whatever happens, the app must not stay locked
+            self.q.put(("update_failed", (str(exc), release["url"])))
+
+    def _finish_update(self, new: Path, target: Path, release: dict) -> bool:
+        """Swaps the files and restarts; True if the window was closed for it. No import after `updates.apply` (see
+        ootrr.updates)."""
+        try:
+            updates.apply(new, target)
+        except updates.UpdateError as exc:
+            self._update_failed(str(exc), release["url"])
+            return False
+        self._save_cfg()
+        try:
+            updates.restart(target)
+        except updates.UpdateError as exc:
+            self.busy = self.updating = False
+            self.new_release = None
+            self.status = ("Updated: close and reopen the app", AMBER_HI)
+            self.log_line(f"{release['tag']} is installed, but the app could not restart by itself ({exc}).\n")
+            return False
+        self.root.destroy()
+        return True
+
+    def _update_failed(self, why: str, url: str):
+        self.busy = self.updating = False
+        self.status = ("Update not installed", RED)
+        self.log_line(f"The update could not be installed: {why}.\nThis version is unchanged. Download the new "
+                      f"one from the release page: {url}\n")
+        webbrowser.open(url)
 
     def open_mods(self):
         mods = self._mods_dir()
@@ -888,6 +959,15 @@ class App:
                 kind, data = self.q.get_nowait()
                 if kind == "log":
                     self.log_line(data)
+                elif kind == "update_progress":
+                    self.status = (f"Downloading {data[0]}… {data[1]}%", AMBER_HI)
+                elif kind == "update_failed":
+                    self._update_failed(*data)
+                    self.draw()
+                elif kind == "update_ready":
+                    if self._finish_update(*data):
+                        return  # restarting: the window is gone
+                    self.draw()
                 elif kind == "update":
                     self.new_release = data
                     if data:
