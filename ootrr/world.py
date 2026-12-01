@@ -311,6 +311,12 @@ DARUNIA_JOY_STRINGS = [(16, "GameDataName", "Get_StoneOfFire_IsAfter_SariaMelody
 BED_FLOW = "LinkSleepInBed"
 BED_STRINGS = [(e, "GameDataName", "HavePlayedEvent.HyruleCastle_Goto_HyruleCastle_MeetZelda",
                 "UI_IsFinishChallengeMenuOpenEvent") for e in (13, 85, 131)]
+# Great Fairies: at the Triforce mark (TriForcePoint, after Zelda's Lullaby), only Din's fountain goes straight to the
+# fairy; the five others first test IsGet.Item_DinFire (event 3) and Navi only talks without it. With the reward of
+# Din's fountain shuffled, their checks asked for Din's Fire, which the logic does not (reported by players 2026-11-30)
+# [files]. The test reads a flag that is true from the start of every game instead.
+GREAT_FAIRY_FLOW = "TriForcePoint"
+GREAT_FAIRY_STRINGS = [(3, "GameDataName", "IsGet.Item_DinFire", "UI_IsFinishChallengeMenuOpenEvent")]
 # The end of Dm_Goron_0030 (C11, event 164) sets Get_StoneOfFire to DodongoCavernOpne: skipped (to event 47, the
 # camera reset after the progress UI) when the quest is already past it, so a late Darunia's Joy cannot rewind it.
 DARUNIA_JOY_STEP_GATES = {
@@ -1625,7 +1631,7 @@ class World:
     def event_strings(self) -> dict[str, list[tuple[int, str, str, str]]]:
         """Text parameters of precise script events: {flow: [(event, parameter, vanilla text, new text)]}."""
         return {DARUNIA_JOY_FLOW: list(DARUNIA_JOY_STRINGS), BED_FLOW: list(BED_STRINGS),
-                GERUDO_CAPTURE_FLOW: list(GERUDO_CAPTURE_STRINGS)}
+                GERUDO_CAPTURE_FLOW: list(GERUDO_CAPTURE_STRINGS), GREAT_FAIRY_FLOW: list(GREAT_FAIRY_STRINGS)}
 
     def logic_ints(self) -> dict[str, list[tuple[int, str, int, int]]]:
         """Integer inputs to change in logic modules: {module: [(node, input, vanilla value, new value)]}."""

@@ -494,6 +494,14 @@ confirmed.
   with the `IsExistInPouch` condition (single pointer), `replace_strings` would break it.
 - The DMT Power flow calls `ActionGuide:OpenActionGuideSceenForce` after the reward, for the magic guide. If that
   reward is shuffled away from `Item_FairyBless_MP`, the mod skips the stale guide call **[files]** (not validated in game).
+- **Great Fairies need Din's Fire in the vanilla game [files]** (reported by players 2026-11-30): after Zelda's Lullaby,
+  `TriForcePoint` asks which fairy it is (`EventQueryFairyFountainSelectSpecialAbility`); all but Din's then test
+  `IsGet.Item_DinFire` (event 3), else Navi only talks. Event 3 now reads `UI_IsFinishChallengeMenuOpenEvent` (true
+  from the start; `world.GREAT_FAIRY_*`). **Not validated in game yet.**
+  - Still open: the fountain flows tell "reward taken" from the vanilla reward (`IsGet.<item>`; Din:
+    `IsGet.Item_DinFire` once `GreatFairy_MeetFirst` is set), so a shuffled reward looks repeatable, and finding the
+    vanilla item elsewhere first looks able to hide the check. The other fountains also ask for rupees (50 to 500;
+    Din 25), which the logic ignores.
 - **Darunia's Joy after Dodongo's Cavern [files + game]** (2026-11-27): Darunia hears the ocarina once `Dm_Goron_0020` has
   played (`ReplaceEventParam` of `Npc_Goron_Darunia_Child`, `GoronCity_CanDaruniaNotHearOcarina`); the RSDB
   EventSetting `Meet_Darunia_PlayOcarina` always runs `Get_StoneOfFire:Get_StoneOfFire_PlayOcarina`. After Saria's Song

@@ -92,6 +92,12 @@ class StoryGateTests(unittest.TestCase):
         self.assertEqual(patch["event_strings"]["Get_StoneOfFire"],
                          [[16, "GameDataName", "Get_StoneOfFire_IsAfter_SariaMelodyPlay_Exp", DARUNIA_JOY_DONE_EXP]])
 
+    def test_great_fairies_do_not_need_dins_fire(self):
+        """The Triforce mark opens every fountain without Din's Fire, as the rules say."""
+        edit = (3, "GameDataName", "IsGet.Item_DinFire", "UI_IsFinishChallengeMenuOpenEvent")
+        self.assertEqual(self.world.event_strings()["TriForcePoint"], [edit])
+        self.assertTrue(self.world.start_flags()[edit[3]])
+
     def test_ocarina_checks_use_stones(self):
         """As the moat module (world.MOAT_OCARINA_*): the ocarina is there once Link owns the three stones."""
         stones = ["Kokiri_Emerald", "Goron_Ruby", "Zora_Sapphire"]
