@@ -24,7 +24,7 @@ PAGES: list[tuple[str, list[str]]] = [
                   "ganon_boss_key_count", "skip_tower_collapse"]),
     ("Comfort", ["skip_cutscenes", "skip_child_zelda", "fast_songs", "start_with_consumables", "complete_mask_quest",
                  "fast_bunny_hood", "blue_fire_arrows", "free_scarecrow"]),
-    ("Minigames", ["cucco_count", "big_poe_count"]),
+    ("Minigames", ["cucco_count", "big_poe_count", "short_memory_game"]),
     ("Logic", ["logic", "logic_lens_required", "accessibility", "hints"]),
 ]
 MAX_ROWS = 8
@@ -106,6 +106,9 @@ APP_TEXTS: dict[str, tuple[str, str, dict[str, str]]] = {
     # PC-only: the common ocarina script (the native menu's mod is built once and has no row)
     "free_scarecrow": ("Free Scarecrow", "Take out the ocarina where Pierre the scarecrow can be called and he "
                        "appears at once: no need to play the Scarecrow's Song.", {}),
+    # PC-only: the Lost Woods Skull Kids' script (the native menu's mod is built once and has no row)
+    "short_memory_game": ("Short Memory Game", "Winning the first phase of the Skull Kids' ocarina game in the Lost "
+                          "Woods gives the final reward at once, instead of 5 rupees and two more phases.", {}),
     # PC-only: destinations of the maps' entrance actors (the native menu's mod is built once and has no row)
     "shuffle_dungeon_entrances": ("Dungeon Entrances", "A dungeon's door may lead to another dungeon; going back out "
                                   "returns you to that door. Each dungeon stays behind a door your age can use. "

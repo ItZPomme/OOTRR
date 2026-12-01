@@ -83,6 +83,50 @@ def _flowchart(d: bytes) -> dict:
     return {"events": events, "n_events": n_events, "entries": entries, "n_entries": n_entries}
 
 
+def _redirect_incoming(out: bytearray, fc: dict, ev: list[int], idx: int, nxt: int) -> int:
+    """Everything that led to event `idx` (entry points, previous steps, switch cases, fork branches) leads to
+    `nxt` instead. Only 2-byte indices change. Returns the number of links changed."""
+    redirected = 0
+    for e in range(fc["n_entries"]):
+        at = fc["entries"] + e * ENTRY_SIZE + 0x1C
+        if struct.unpack_from("<H", out, at)[0] == idx:
+            struct.pack_into("<H", out, at, nxt)
+            redirected += 1
+    for o in ev:
+        t = out[o + 8]
+        if t in (EV_ACTION, EV_JOIN, EV_SUBFLOW) and struct.unpack_from("<H", out, o + 0x0A)[0] == idx:
+            struct.pack_into("<H", out, o + 0x0A, nxt)
+            redirected += 1
+        elif t == EV_SWITCH:
+            n = struct.unpack_from("<H", out, o + 0x0A)[0]
+            cases = struct.unpack_from("<Q", out, o + 0x18)[0]
+            for c in range(n):
+                at = cases + 8 * c + 4
+                if struct.unpack_from("<H", out, at)[0] == idx:
+                    struct.pack_into("<H", out, at, nxt)
+                    redirected += 1
+        elif t == EV_FORK:
+            n = struct.unpack_from("<H", out, o + 0x0A)[0]
+            forks = struct.unpack_from("<Q", out, o + 0x10)[0]
+            for c in range(n):
+                if struct.unpack_from("<H", out, forks + 2 * c)[0] == idx:
+                    struct.pack_into("<H", out, forks + 2 * c, nxt)
+                    redirected += 1
+    return redirected
+
+
+def redirect_event(d: bytes, old: int, new: int) -> tuple[bytes, int]:
+    """Every link to event `old` now goes to event `new` (the structure of the file does not change)."""
+    fc = _flowchart(d)
+    n = fc["n_events"]
+    if not (0 <= old < n and 0 <= new < n):
+        raise IndexError(f"events {old}/{new} out of the file ({n} events)")
+    out = bytearray(d)
+    ev = [fc["events"] + i * EVENT_SIZE for i in range(n)]
+    count = _redirect_incoming(out, fc, ev, old, new)
+    return bytes(out), count
+
+
 def skip_event_steps(d: bytes, scene_names: list[str]) -> tuple[bytes, list[str]]:
     """Fait sauter les étapes « action » dont les paramètres citent une de ces scènes
     (« #N » : l'étape numéro N, ex. un mouvement de caméra sans nom).
@@ -116,33 +160,7 @@ def skip_event_steps(d: bytes, scene_names: list[str]) -> tuple[bytes, list[str]
                 targets.add(i)
         for idx in sorted(targets):
             nxt = struct.unpack_from("<H", out, ev[idx] + 0x0A)[0]
-            redirected = 0
-            # points d'entrée
-            for e in range(fc["n_entries"]):
-                at = fc["entries"] + e * ENTRY_SIZE + 0x1C
-                if struct.unpack_from("<H", out, at)[0] == idx:
-                    struct.pack_into("<H", out, at, nxt)
-                    redirected += 1
-            for j, o in enumerate(ev):
-                t = out[o + 8]
-                if t in (EV_ACTION, EV_JOIN, EV_SUBFLOW) and struct.unpack_from("<H", out, o + 0x0A)[0] == idx:
-                    struct.pack_into("<H", out, o + 0x0A, nxt)
-                    redirected += 1
-                elif t == EV_SWITCH:
-                    n = struct.unpack_from("<H", out, o + 0x0A)[0]
-                    cases = struct.unpack_from("<Q", out, o + 0x18)[0]
-                    for c in range(n):
-                        at = cases + 8 * c + 4
-                        if struct.unpack_from("<H", out, at)[0] == idx:
-                            struct.pack_into("<H", out, at, nxt)
-                            redirected += 1
-                elif t == EV_FORK:
-                    n = struct.unpack_from("<H", out, o + 0x0A)[0]
-                    forks = struct.unpack_from("<Q", out, o + 0x10)[0]
-                    for c in range(n):
-                        if struct.unpack_from("<H", out, forks + 2 * c)[0] == idx:
-                            struct.pack_into("<H", out, forks + 2 * c, nxt)
-                            redirected += 1
+            redirected = _redirect_incoming(out, fc, ev, idx, nxt)
             report.append(f"{scene} : étape {idx} sautée -> {nxt if nxt != NO_EVENT else 'fin'} ({redirected} renvois)")
     return bytes(out), report
 

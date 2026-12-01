@@ -118,6 +118,7 @@ def build_patch(world: World, result: Result, seed_hash: str, remote_chains: boo
         "removed_actors": world.removed_actors(),
         "skip_tower_collapse": bool(world.settings.get("skip_tower_collapse")),
         "free_scarecrow": bool(world.settings.get("free_scarecrow")),
+        "short_memory_game": bool(world.settings.get("short_memory_game")),
         "ground_native": world.ground_native,
         "progressive": world.progressive,
         "progressive_pouch": world.progressive_pouch,

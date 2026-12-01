@@ -749,6 +749,13 @@ The five bottles that exist in the game files (scan of every `Event/EventFlow` s
   `complete_mask_quest`: the Enum starts at Complete (start flag, PC-built mod only). The Lost Woods Skull Kid
   only disappears with `NPC_SkullKid_Delete` (set when he buys the mask), not with the quest step. **To test in
   game.**
+- **Lost Woods ocarina memory game** (`Npc_SkullKid_Child_02`, entry `SessionStart`, [files] 2026-12-01): three phases
+  kept in `Minigame_SkullKidSession_CurrentGradeSoundNumForSession` (the query answers 0 = less, 1 = equal, 2 = greater).
+  After a won phase step 8 asks the grade against 6 and step 9 against 8: grade < 6 sets 6 and pays a Blue Rupee
+  (step 201), grade < 8 sets 8 and pays a Red Rupee (202), otherwise step 161 -> 35 asks
+  `Minigame_SkullKidSession_IsGetHeartPiece`: Piece of Heart (203, the gift) the first time, Blue Rupee after.
+  `short_memory_game` redirects every link to step 201 to step 161 (a 2-byte change). The grade is still set to 6, so
+  talking again plays phase 2 (20 rupees). **To test in game.**
 - **Red ice and Blue Fire**: `Obj_RedIce_A_*` has no Chemical or Life component: its AI (`Obj_RedIce_A_01.root`)
   only melts on a message `QueryMessageBlueFireReceiveMessage` (MessageType 890699779), then relays it to its
   linked actors. The poured Blue Fire (`Obj_BlueFire_A_03`, ActorHolder of `Weapon_Bottle_BlueFire`) finds the

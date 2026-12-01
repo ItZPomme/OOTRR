@@ -167,6 +167,7 @@ class ModBuilder:
             | set(event_entry_gates)
             | ({self.COLLAPSE_FLOW} if self.skip_collapse else set())
             | ({self.SCARECROW_FLOW} if self.free_scarecrow else set())
+            | ({self.SKULLKID_FLOW} if self.short_memory_game else set())
             | ({self.GOSSIP_FLOW} if (self.hints or {}).get("stones") else set())
             | ({self.GANON_FLOW} if (self.hints or {}).get("ganon") else set())
             | ({self.START_FLOW} if start_items or start_warp or questions else set())
@@ -270,6 +271,9 @@ class ModBuilder:
             if self.free_scarecrow and flow == self.SCARECROW_FLOW:
                 new, scarecrow_report = self._free_scarecrow(new)
                 report += scarecrow_report
+            if self.short_memory_game and flow == self.SKULLKID_FLOW:
+                new, memory_report = self._short_memory_game(new)
+                report += memory_report
             if flow == self.GOSSIP_FLOW and (self.hints or {}).get("stones"):
                 new, hint_report = self._gossip_hints(new)
                 report += hint_report
@@ -2275,6 +2279,28 @@ class ModBuilder:
         new, report = insert_flow(flow, self.SCARECROW_ENTRY, [
             {"actor": self.SCARECROW_QUERY[0], "query": self.SCARECROW_QUERY[1], "cases": cases}])
         return new, report + [f"{self.SCARECROW_FLOW}: Pierre appears when the ocarina is taken out (free_scarecrow)"]
+
+    # Short Ocarina Memory Game (setting short_memory_game). The Lost Woods Skull Kids' game has three phases, kept in
+    # Minigame_SkullKidSession_CurrentGradeSoundNumForSession (less than 6 / 6 / 8 once the phase before was won; the
+    # query answers 0 = less, 1 = equal, 2 = greater). After a won phase the script asks the grade (steps 8 and 9) and
+    # pays: phase 1 a Blue Rupee (step 201, then CloseRupeeDisplay), phase 2 a Red Rupee (202), phase 3 (step 161, Navi
+    # looks, then step 35 asks Minigame_SkullKidSession_IsGetHeartPiece) the Piece of Heart (203, the gift of
+    # "LW Ocarina Memory Game") or a Blue Rupee once it was given. With the setting, whatever led to the phase-1
+    # Blue Rupee goes to step 161: the first phase pays what the third one does [files, 2026-12-01].
+    SKULLKID_FLOW = "Npc_SkullKid_Child_02"
+    SKULLKID_PHASE1_REWARD, SKULLKID_FINAL_REWARD = 201, 161
+    short_memory_game = False  # setting short_memory_game
+
+    def _short_memory_game(self, flow: bytes) -> tuple[bytes, list[str]]:
+        from .formats.evfl import redirect_event
+        from .tools.events import event_line
+
+        if "Obj_Rupee_Blue" not in event_line(flow, self.SKULLKID_PHASE1_REWARD)[0] or                 "Npc_Navi.EventNaviLookAtObject" not in event_line(flow, self.SKULLKID_FINAL_REWARD)[0]:
+            raise KeyError(f"{self.SKULLKID_FLOW}: reward steps not as expected")
+        new, count = redirect_event(flow, self.SKULLKID_PHASE1_REWARD, self.SKULLKID_FINAL_REWARD)
+        if count != 1:
+            raise KeyError(f"{self.SKULLKID_FLOW}: {count} links to the phase 1 reward, expected 1")
+        return new, [f"{self.SKULLKID_FLOW}: first phase pays the final reward (short_memory_game)"]
 
     # hints (setting `hints`, ootrr.hints): {"stones": {stone instance name: hint}, "ganon": hint or None}
     hints: dict | None = None

@@ -172,6 +172,10 @@ SETTINGS: dict[str, tuple[Any, Any, str]] = {
                                   "Ice Cavern and the Gerudo Training Ground (not Ganon's Castle); leaving a dungeon "
                                   "brings you back to the entrance you used. A dungeon only goes to an entrance that "
                                   "lets in the age it needs; blue warps keep their original destinations"),
+    # PC-built mod only (script of the Lost Woods Skull Kids); added last, see small_keys
+    "short_memory_game": (False, bool,
+                          "Ocarina Memory Game (Lost Woods, the Skull Kids): winning the first phase gives the final "
+                          "reward (the Piece of Heart place), instead of 5 rupees and two more phases"),
 }
 # settings that are a condition with a count: {condition: count setting}; the count's limit per condition
 COUNT_SETTINGS = {"bridge": "bridge_count", "ganon_boss_key": "ganon_boss_key_count"}

@@ -277,6 +277,10 @@ Also PC-only: `free_scarecrow` ("Free Scarecrow" on the "Comfort" page). On: whe
 called (the spots with a scarecrow marker, e.g. in the Fire Temple or at Lake Hylia), just take out the ocarina and he
 appears; no need to learn or play the Scarecrow's Song. Validated in game (Lake Hylia).
 
+Also PC-only: `short_memory_game` ("Short Memory Game" on the "Minigames" page). On: the Skull Kids' ocarina game in the
+Lost Woods pays its final reward (the Piece of Heart place) as soon as you win the first phase, instead of 5 rupees
+and two more phases. Not yet tried in game.
+
 Also PC-only: `shuffle_dungeon_entrances` ("Dungeon Entrances" on the "Dungeons" page). On: a dungeon's door may lead
 to another dungeon (the eight dungeons, Bottom of the Well, the Ice Cavern and the Gerudo Training Ground; not Ganon's
 Castle), and leaving through the dungeon's door brings you back to the door you used. The spoiler log lists the pairs.
