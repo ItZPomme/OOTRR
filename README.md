@@ -129,15 +129,3 @@ repository: [OOTRR-Tracker](https://github.com/ItZPomme/OOTRR-Tracker).
 | `ootrr/tools/` | Verification, inspection, saves, test mods |
 | `docs/` | Game knowledge, formats, remaining work |
 
-## Current limitations
-
-- Rules marked `prudent` in `chests.json`: the exact chest location is not confirmed.
-- Not shuffled: NPCs, songs, fairies, chests with conditional content, minigame chests and 4 story-event chests.
-- Dungeon keys (`small_keys`, `boss_keys`): the dungeons have no door layout in the data, so the logic is prudent:
-  with shuffled small keys, every location of a dungeon needs all its small keys, except (with `own_dungeon`) the
-  chests of the rooms that hold keys in the original game. A key of another dungeon is shown as the Treasure Chest
-  Shop's "door key" (also for boss keys); the chest event adds it to the right dungeon (see GAME_KNOWLEDGE,
-  "Dungeon keys"). Not available with the in-game menu.
-- Upgrades are not yet progressive in chests.
-- The rainbow bridge with conditions has not been tested in game yet.
-- See [`docs/ROADMAP.md`](docs/ROADMAP.md).
