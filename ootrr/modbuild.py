@@ -922,6 +922,47 @@ class ModBuilder:
                 raise KeyError(f"gift event {event}: {param} = {found[1] if found else None!r}, expected {old!r}")
             n = len(steps)
             nodes: list[dict] = []
+            if steps[0][0].startswith("Item_Ocarina_"):
+                # An ocarina named as the gift's actor crashed the game in the get-item display (ShowItem lookup
+                # returned null, read at +0x270; Longshot v3.2.0, LW Target in Woods, 2026-12-01 [game]): the scene
+                # only loads its own item actors (here the two bullet bags), and naming a bag gave the bag as well
+                # [game]. The copies name a rupee, which gives nothing, add the ocarina silently (the pouch action, as Saria's
+                # scene does), then Navi says what Link got in a text box (no get window).
+                if add is None:
+                    tpl = self.codec.decompress(self.romfs / "Event" / "EventFlow" / f"{self.POUCH_TEMPLATE}.bfevfl.zs")
+                    add = (tpl, find_action(tpl, *self.POUCH_ACTION))
+                    flow = ensure_actor_member(flow, self.POUCH_ACTION[0], "action", self.POUCH_ACTION[1])
+
+                # Navi talks (a text box of the cutscene) with the balloon's text: a balloon asked for in this cutscene
+                # was never shown [game]. Template: a Navi line of Dm_Goron_0030 that closes its box.
+                from .formats.evfl import EVENT_SIZE, _flowchart_full, _q, find_action_event
+
+                goron = self.codec.decompress(self.romfs / "Event" / "EventFlow" / "Dm_Goron_0030.bfevfl.zs")
+                line = find_action_event(goron, "Npc_Navi", "EventTalk", "MessageId",
+                                         "EventFlowMsg/Dm_Goron_0030:Dm_Goron_0030_0025")
+                if line is None:
+                    raise KeyError("Dm_Goron_0030: Navi's line not found")
+                talk = (goron, _q(goron, _flowchart_full(goron)["events"] + line * EVENT_SIZE + 0x10))
+                flow = ensure_actor_member(flow, "Npc_Navi", "action", "EventTalk")
+
+                def give(item: str, at: int) -> list[dict]:  # silent add, then Navi says what Link got
+                    label = self._navi_label(self._fast_balloons()[f"ocarina:{item}"][0])
+                    return [{"actor": self.POUCH_ACTION[0], "action": self.POUCH_ACTION[1], "template": add,
+                             "set": {"Actor": item}, "next": at + 1},
+                            {"actor": "Npc_Navi", "action": "EventTalk", "template": talk,
+                             "set": {"MessageId": f"EventFlowMsg/NaviChat:{label}"}, "next": "after"}]
+                for k in range(n):
+                    owned = n - 1 - k
+                    nodes.append({"actor": "PouchSystemActor", "query": "EventQueryIsExistInPouch", "template": ask,
+                                  "set": {"Actor": steps[owned][1]},
+                                  "cases": {0: 4 * k + 1, 1: 4 * k + 4}})
+                    nodes.append({"copy_event": event, "set": {param: self.GIFT_NO_ITEM_DISPLAY}, "next": 4 * k + 2})
+                    nodes += give(steps[min(owned + 1, n - 1)][0], 4 * k + 2)
+                nodes.append({"copy_event": event, "set": {param: self.GIFT_NO_ITEM_DISPLAY}, "next": 4 * n + 1})
+                nodes += give(steps[0][0], 4 * n + 1)
+                flow, _ = insert_flow(flow, f"ProgressiveGift{event}", nodes, before=event)
+                report.append(f"progressive gift, event {event}: {' / '.join(s[0] for s in steps)} (Navi talk)")
+                continue
             first = steps[0][1]
             # a weapon first (bow, slingshot): no weapon, whatever bag Link has -> the weapon, then its small
             # container (SMALL_CONTAINERS), added last so that it sits after the 2n+1 nodes below
@@ -1534,6 +1575,10 @@ class ModBuilder:
         gifts = {s: (fast[s],) for s in keys}
         if self._fast_moat_on():
             gifts[self.FAST_MOAT_KEY] = tuple(self.moat_items)
+        for entries in self.gift_progressive.values():  # ocarinas given by a scene gift (_progressive_gift)
+            for _, _, _, steps in entries:
+                if steps[0][0].startswith("Item_Ocarina_"):
+                    gifts.update({f"ocarina:{step[0]}": (step[0],) for step in steps})
         numbers = list(reversed(NUMBERS))
         return {key: (numbers[i], items) for i, (key, items) in enumerate(sorted(gifts.items()))}
 
@@ -2694,6 +2739,8 @@ class ModBuilder:
             dest.write_bytes(bytes(data))
         return report
     POUCH_TEMPLATE = "Dm_Kokiri_0155"
+    # ActorName that gives nothing and needs no actor in the scene (Dm_LostWood_0040 uses it when the wallet is full)
+    GIFT_NO_ITEM_DISPLAY = "TBox_Rupee_Green"
     POUCH_ACTION = ("PouchSystemActor", "EventTriggerAddOrRemovePouchContent")
     PICKUP_BASE = "Obj_Heart_Container"
     # The Heart Container (and Piece) clears LiftableRef, so the Hookshot / Boomerang cannot bring it: a custom

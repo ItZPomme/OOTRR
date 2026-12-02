@@ -279,7 +279,7 @@ appears; no need to learn or play the Scarecrow's Song. Validated in game (Lake 
 
 Also PC-only: `short_memory_game` ("Short Memory Game" on the "Minigames" page). On: the Skull Kids' ocarina game in the
 Lost Woods pays its final reward (the Piece of Heart place) as soon as you win the first phase, instead of 5 rupees
-and two more phases. Not yet tried in game.
+and two more phases. Validated in game.
 
 Also PC-only: `shuffle_dungeon_entrances` ("Dungeon Entrances" on the "Dungeons" page). On: a dungeon's door may lead
 to another dungeon (the eight dungeons, Bottom of the Well, the Ice Cavern and the Gerudo Training Ground; not Ganon's

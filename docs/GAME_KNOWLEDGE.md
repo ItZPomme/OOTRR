@@ -492,6 +492,14 @@ confirmed.
   listed in `data/gifts.json` (flow, event number, parameter, original text).
 - `evfl.replace_event_strings` only changes these precise events: the string "Item_BulletBag_Medium" is **shared**
   with the `IsExistInPouch` condition (single pointer), `replace_strings` would break it.
+- **An ocarina cannot be named as the actor of a scene gift [game]** (Longshot v3.2.0, 2026-12-01, `LW Target in Woods`,
+  `Dm_LostWood_0040`): `Dm_SY_GetInEvent:GetInEvent_NotLookatObjectTurnOff {ActorName: Item_Ocarina_Fairy}` crashed the
+  game before the item showed (read of `[x0+0x270]` with `x0` = 0, in the "ShowItem" handler: the item display could
+  not be created because the scene only loads its own item actors, here the two bullet bags). Naming a bag instead
+  gave the bag as well. Now (`ModBuilder._progressive_gift`, ocarina steps): the copies name `TBox_Rupee_Green` (no
+  actor needed, gives nothing; the script already does it when the wallet is full), the ocarina is added by the pouch
+  action (as Saria's scene), then `Npc_Navi.EventTalk` says "You got X!" with a `NaviChat` label of the fast-gift
+  balloons. A balloon asked for in this cutscene (`EventNaviRequestBallonMessage`) was never shown **[game]**.
 - The DMT Power flow calls `ActionGuide:OpenActionGuideSceenForce` after the reward, for the magic guide. If that
   reward is shuffled away from `Item_FairyBless_MP`, the mod skips the stale guide call **[files]** (not validated in game).
 - **Great Fairies need Din's Fire in the vanilla game [files]** (reported by players 2026-11-30): after Zelda's Lullaby,
@@ -749,13 +757,13 @@ The five bottles that exist in the game files (scan of every `Event/EventFlow` s
   `complete_mask_quest`: the Enum starts at Complete (start flag, PC-built mod only). The Lost Woods Skull Kid
   only disappears with `NPC_SkullKid_Delete` (set when he buys the mask), not with the quest step. **To test in
   game.**
-- **Lost Woods ocarina memory game** (`Npc_SkullKid_Child_02`, entry `SessionStart`, [files] 2026-12-01): three phases
+- **Lost Woods ocarina memory game** (`Npc_SkullKid_Child_02`, entry `SessionStart`, [files, game] 2026-12-01): three phases
   kept in `Minigame_SkullKidSession_CurrentGradeSoundNumForSession` (the query answers 0 = less, 1 = equal, 2 = greater).
   After a won phase step 8 asks the grade against 6 and step 9 against 8: grade < 6 sets 6 and pays a Blue Rupee
   (step 201), grade < 8 sets 8 and pays a Red Rupee (202), otherwise step 161 -> 35 asks
   `Minigame_SkullKidSession_IsGetHeartPiece`: Piece of Heart (203, the gift) the first time, Blue Rupee after.
   `short_memory_game` redirects every link to step 201 to step 161 (a 2-byte change). The grade is still set to 6, so
-  talking again plays phase 2 (20 rupees). **To test in game.**
+  talking again plays phase 2 (20 rupees). **Validated in game** (2026-12-01).
 - **Red ice and Blue Fire**: `Obj_RedIce_A_*` has no Chemical or Life component: its AI (`Obj_RedIce_A_01.root`)
   only melts on a message `QueryMessageBlueFireReceiveMessage` (MessageType 890699779), then relays it to its
   linked actors. The poured Blue Fire (`Obj_BlueFire_A_03`, ActorHolder of `Weapon_Bottle_BlueFire`) finds the

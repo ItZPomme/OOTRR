@@ -281,9 +281,8 @@ and play) is validated in game on one PC.
   only, in the app (Comfort page, race format 10), **validated in game** at Lake Hylia (adult, 2026-11-29); the
   other spots not tried. To do: the native menu; the logic does not model the Scarecrow's Song at all.
 - `short_memory_game` (first phase of the Lost Woods memory game pays the final reward,
-  `ModBuilder._short_memory_game`): PC-built mod only, in the app (Minigames page, race format 13), **verified in the
-  files** only: step 201 (phase-1 Blue Rupee) redirected to step 161 (phase-3 reward). To test in game: reward
-  given, then talking again (the grade stays at phase 2, which pays 20 rupees).
+  `ModBuilder._short_memory_game`): PC-built mod only, in the app (Minigames page, race format 13), **validated in
+  game** (2026-12-01). Step 201 (phase-1 Blue Rupee) is redirected to step 161 (phase-3 reward).
 - Moat ocarina with the three stones (`world.MOAT_OCARINA_*`): PC-built mod, validated in game (2026-11-29). The
   native menu still writes its own moat module (`ingame_menu.moat_module`, quest after Step03), while the logic now
   asks for the three stones: align the native menu (and check that the Song of Time opens the door from Step05).
