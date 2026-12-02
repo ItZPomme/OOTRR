@@ -281,6 +281,18 @@ Also PC-only: `short_memory_game` ("Short Memory Game" on the "Minigames" page).
 Lost Woods pays its final reward (the Piece of Heart place) as soon as you win the first phase, instead of 5 rupees
 and two more phases. Validated in game.
 
+Also PC-only: `shuffle_pots` ("Pots" on the "Shuffle" page): off / overworld / dungeons / all. A shuffled pot drops
+an item of the seed instead of its usual drop (hearts, rupees...), and its vanilla drop joins the item pool. Only
+items that can lie on the ground go in a pot (rupees, songs, medallions, bags...). Pots of dungeons only hold junk,
+and the respawning pots, large pots and the Dream World are left alone. Verified in the files only: not yet tested
+in game.
+
+Also PC-only: `unchecked_tint` ("Yellow unchecked pots", needs `shuffle_pots`). A pot that still holds its seed item
+is tinted yellow. Every shuffled pot comes back when you reload the area: a rupee pot as it was; an item pot with its
+item until you pick it up, then as a standard pot (one saved flag per pot, also for progressive items such as the
+Golden Scale). Validated in game for those. Exceptions: a bow / slingshot step is tracked by the last step's flag, and a Piece of
+Heart or Heart Container pot keeps its item forever (it can be farmed).
+
 Also PC-only: `shuffle_dungeon_entrances` ("Dungeon Entrances" on the "Dungeons" page). On: a dungeon's door may lead
 to another dungeon (the eight dungeons, Bottom of the Well, the Ice Cavern and the Gerudo Training Ground; not Ganon's
 Castle), and leaving through the dungeon's door brings you back to the door you used. The spoiler log lists the pairs.

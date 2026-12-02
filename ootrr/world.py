@@ -33,6 +33,11 @@ GAME_DUNGEONS = {
     "Gerudo Proving Grounds": "GerudoTrainingGround",
 }
 JUNK_REPLACEMENT = "TBox_Rupee_Green"
+# breakables (PC-built mod only): setting -> data file; kind -> setting that shuffles it
+BREAKABLE_FILES = {"shuffle_pots": "pots.json", "shuffle_crates": "crates.json", "shuffle_grass": "grass.json",
+                   "shuffle_rocks": "rocks.json"}
+BREAKABLE_SETTINGS = {"pot": "shuffle_pots", "crate": "shuffle_crates", "grass": "shuffle_grass",
+                      "rock": "shuffle_rocks"}
 # réglage skip_child_zelda : ces lieux donnent leur objet dès la nouvelle partie
 SKIP_CHILD_ZELDA = ("HC Zeldas Letter", "Song from Impa")
 # scène de Rauru sautée : la récompense de la poche de Link est donnée au départ
@@ -836,6 +841,8 @@ class Location:
     no_progression: bool = False  # emplacement incertain : jamais d'objet nécessaire pour finir
     scrub: bool = False  # Peste Mojo vendeuse : hashes = l'acteur Enemy_Scrub_Business (enfant / adulte)
     skulltula: bool = False  # Skulltula d'or : hashes = l'acteur Enemy_Skulltula_Gold, l'objet remplace le jeton
+    pot: bool = False  # pot, crate, grass or rock (data/pots.json...): hashes = its actor, the item replaces its drop
+    breakable: str = "pot"  # which one: pot, crate, grass or rock (BREAKABLE_SETTINGS)
     shop: int = 0  # article de boutique : rang (mélangé si rang <= shuffle_shops), hashes = l'acteur Shop_*
     shop_actor: str | None = None  # article d'origine (Shop_*)
     price: int = 0  # prix d'origine de l'article
@@ -848,7 +855,7 @@ class Location:
 
     @property
     def is_chest(self) -> bool:
-        return bool(self.hashes) and not self.pickup and not self.scrub and not self.skulltula and not self.shop
+        return bool(self.hashes) and not self.pickup and not self.scrub and not self.skulltula and not self.pot and not self.shop
 
 
 @dataclass
@@ -898,7 +905,11 @@ class World:
         helpers_raw = _read_json(data_dir / "helpers.json")["helpers"]
         regions_raw: dict[str, dict] = {}
         extra_locations: dict[str, dict] = {}
-        for path in sorted((data_dir / "world").glob("*.json")):
+        paths = sorted((data_dir / "world").glob("*.json"))
+        for setting, filename in BREAKABLE_FILES.items():
+            if settings.get(setting, "off") != "off" and (data_dir / filename).exists():
+                paths.append(data_dir / filename)  # PC-built mod only: not exported to the native module
+        for path in paths:
             content = _read_json(path)
             for name, body in content.get("regions", {}).items():
                 if name in regions_raw:
@@ -1116,7 +1127,7 @@ class World:
             return False
         ground = ("pickup", "skulltula") if self.keys_on_ground else ()
         if not lbody.get("hashes") or lbody.get("kind", "general") != "general" or any(
-                lbody.get(f) for f in ("pickup", "scrub", "skulltula", "shop", "gift", "ocarina") if f not in ground):
+                lbody.get(f) for f in ("pickup", "scrub", "skulltula", "pot", "shop", "gift", "ocarina") if f not in ground):
             return False
         if kd.layout:
             return rname in kd.regions
@@ -1274,6 +1285,8 @@ class World:
             no_progression=bool(lbody.get("no_progression", False)),
             scrub=bool(lbody.get("scrub", False)),
             skulltula=bool(lbody.get("skulltula", False)),
+            pot=bool(lbody.get("pot", False)),
+            breakable=str(lbody.get("breakable", "pot")),
             shop=int(lbody.get("shop", 0)),
             shop_actor=lbody.get("shop_actor"),
             price=int(lbody.get("price", 0)),
@@ -1299,6 +1312,9 @@ class World:
             loc.shuffle = bool(self.settings.get("shuffle_scrubs"))
         if loc.skulltula:
             mode = self.settings.get("shuffle_skulltulas", "off")
+            loc.shuffle = mode == "all" or mode == ("overworld" if loc.dungeon is None else "dungeons")
+        if loc.pot:
+            mode = self.settings.get(BREAKABLE_SETTINGS[loc.breakable], "off")
             loc.shuffle = mode == "all" or mode == ("overworld" if loc.dungeon is None else "dungeons")
         if loc.shop:
             loc.shuffle = loc.shop <= shop_count(self.settings)
@@ -1826,6 +1842,8 @@ class World:
             return False
         if loc.skulltula and item not in self.ground and item not in self.ground_native:
             return False  # lâché par la Skulltula : objet ramassable (objet sur mesure ou version au sol)
+        if loc.pot and item not in self.ground and item not in self.ground_native:
+            return False  # dropped by the pot: a pickup item (custom or ground version)
         if loc.shop and item not in self.ground and item not in self.ground_native:
             return False  # article de boutique : objet donné par le jeton (le module natif ajoute les rubis)
         if loc.scrub and (item not in self.ground and item not in self.ground_native

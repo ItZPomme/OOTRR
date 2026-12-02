@@ -283,6 +283,19 @@ and play) is validated in game on one PC.
 - `short_memory_game` (first phase of the Lost Woods memory game pays the final reward,
   `ModBuilder._short_memory_game`): PC-built mod only, in the app (Minigames page, race format 13), **validated in
   game** (2026-12-01). Step 201 (phase-1 Blue Rupee) is redirected to step 161 (phase-3 reward).
+- `shuffle_pots` (pots drop the item placed, data in `ootrr/data/pots.json`, `patch.pot_changes`): PC-built mod
+  only, in the app (Shuffle page, race format 14). **Verified in the files only, to validate in game**: that a pot
+  honours a custom pickup in `Drop__DropActor` (103 vanilla pots already use a native drop actor), and that it
+  ignores its `Drop__DropTable` once a drop actor is set. Not shuffled: respawning pots, pots with a presence flag,
+  the Dream World, the collapsing tower, other pot-like actors (large pots, flying pots, skull pots). Rooms and
+  hidden pots are not modelled: dungeon pots only hold junk (`no_progression`). To do: the native menu.
+- `unchecked_tint` (yellow pot while it holds its item, `pot_tint.py`, `ModBuilder._write_tinted_pots`): PC-built
+  mod, **validated in game** (2026-12-02). Every shuffled pot is a respawning copy (`_Rup`, AlwaysRespawn with the
+  DeathParam files of `Obj_Pot_A_02_Respawn`). An item pot has two map actors, the item version (`Presence` = flag
+  not set) and a standard one (flag set). The flag: a unique item, its `IsGet` flag; a `Item_*` with several copies
+  or a non-weapon chain step, a saved flag `OoTRR_Pot_NNN` set by the pickup script (`Dm_SY_Get`, via a pickup named
+  after itself, `patch.OWN_PICKUP`, `ModBuilder._ground_pre_add`). To do: Piece of Heart / Heart Container pots (not
+  `Item_*`: they keep the item forever) and weapon chains (last step's flag).
 - Moat ocarina with the three stones (`world.MOAT_OCARINA_*`): PC-built mod, validated in game (2026-11-29). The
   native menu still writes its own moat module (`ingame_menu.moat_module`, quest after Step03), while the logic now
   asks for the three stones: align the native menu (and check that the Song of Time opens the door from Step05).

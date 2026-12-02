@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from typing import Any
 
 from . import __version__
@@ -60,7 +61,8 @@ def build_patch(world: World, result: Result, seed_hash: str, remote_chains: boo
             "pickup": loc.pickup,
             "scrub": loc.scrub,
             "skulltula": loc.skulltula,
-            "shop": loc.shop,
+            "pot": loc.pot,
+            "breakable": loc.breakable,
             "shop_actor": loc.shop_actor,
             "price": loc.price,
             "ocarina": loc.ocarina,
@@ -160,7 +162,7 @@ def ground_chain(item: str, chains: list[list[str]], ground: set[str] | list[str
 
 def ground_chains(chests: list[dict], world: World) -> list[list[list[str]]]:
     """[[[step, pouch name], ...]] of the chains with a copy on the ground."""
-    items = {c["item"] for c in chests if c.get("pickup") or c.get("skulltula")}
+    items = {c["item"] for c in chests if c.get("pickup") or c.get("skulltula") or c.get("pot")}
     return [[[s, world.progressive_pouch.get(s, s)] for s in c] for c in world.progressive
             if c[-1] in world.ground and items & set(c)]
 
@@ -227,16 +229,16 @@ def _source(chest: dict) -> str | None:
         return "scrub"
     if chest.get("shop"):
         return "shop"  # sells the chain's last step, put right after the purchase (ModBuilder._progressive_shop)
-    if chest.get("hashes") and not any(chest.get(k) for k in ("pickup", "scrub", "skulltula", "shop", "ocarina")):
+    if chest.get("hashes") and not any(chest.get(k) for k in ("pickup", "scrub", "skulltula", "pot", "shop", "ocarina")):
         return "chest"
-    if chest.get("pickup") or chest.get("skulltula"):
+    if chest.get("pickup") or chest.get("skulltula") or chest.get("pot"):
         return "ground"
     return None
 
 
 def progressive_location(loc: Location) -> bool:
     """`_source` of a Location is not None: a chain item placed there is given as the next step."""
-    return (loc.gift or bool(loc.pickup) or loc.scrub or loc.skulltula or bool(loc.shop)
+    return (loc.gift or bool(loc.pickup) or loc.scrub or loc.skulltula or loc.pot or bool(loc.shop)
             or (loc.is_chest and not loc.ocarina)
             or (loc.kind == "song" and loc.name != SONG_OF_TIME_LOCATION))
 
@@ -324,7 +326,7 @@ def chest_changes(patch: dict[str, Any]) -> dict[int, dict]:
     changes: dict[int, dict] = {}
     chains = progressive_chains(patch)
     for chest in patch["chests"]:
-        if chest.get("pickup") or chest.get("scrub") or chest.get("skulltula") or chest.get("shop"):
+        if chest.get("pickup") or chest.get("scrub") or chest.get("skulltula") or chest.get("pot") or chest.get("shop"):
             continue
         if chest.get("remote"):  # multiworld: another player's item (multiworld.slot_patch)
             for h in chest["hashes"]:
@@ -402,6 +404,77 @@ def skulltula_changes(patch: dict[str, Any], pickups: dict[str, str]) -> dict[in
             made[item] = actor
         for h in loc["hashes"]:
             changes[int(h)] = {"Drop__DropActor": actor}
+    return changes
+
+
+OWN_PICKUP = "OWN%"  # pickup spec: an item that carries its pickup's own name (ModBuilder._write_pickups)
+
+
+def pot_flag(actor: str) -> str:
+    """Saved flag set when the pot holding the pickup `actor` has its item taken."""
+    return "OoTRR_Pot_" + actor.rsplit("_", 1)[1]
+
+
+def pot_own_pickups(pickups: dict[str, str]) -> dict[str, tuple[str, str]]:
+    """{pickup actor: (item, saved flag)} of the pots tracked one by one."""
+    return {a: (s[len(OWN_PICKUP):], pot_flag(a)) for a, s in pickups.items() if s.startswith(OWN_PICKUP)}
+
+
+def pot_changes(patch: dict[str, Any], pickups: dict[str, str]) -> dict[int, dict]:
+    """Shuffled pots, crates, grass and rocks: {hash: {"Drop__DropActor": dropped actor}}, like skulltula_changes.
+    Always written, even for the vanilla item: a vanilla one drops from its table."""
+    native = patch.get("ground_native", {})
+    changes: dict[int, dict] = {}
+    made: dict[str, str] = {v: k for k, v in pickups.items()}
+    tint = bool((patch.get("settings") or {}).get("unchecked_tint"))
+    once = Counter(c["item"] for c in patch["chests"])
+    chained = {step for chain in patch.get("ground_chains") or [] for step, _ in chain}
+    # the steps of the chains without a weapon (a weapon chain's pickup has its own small bag, see WEAPON_DROPS)
+    tracked_chain = {step for chain in patch.get("ground_chains") or []
+                     if not chain[0][1].startswith("Weapon_") for step, _ in chain}
+    for loc in patch["chests"]:
+        if not loc.get("pot"):
+            continue
+        item = ground_item(loc, patch)
+        # Only rupees have the rupee physics natively; the other items are custom pickups, which get it
+        # (ModBuilder.PICKUP_PHYSICS) so a pot's drop cannot stay stuck in a wall
+        own_flag = None
+        if item in native and native[item].startswith("Obj_Rupee_"):
+            # a rupee is tracked like the other items (a pickup of its own, its pot's flag), so the pot loses its
+            # tint once the rupee is taken
+            actor = f"{PICKUP_PREFIX}{len(pickups):03d}"
+            pickups[actor] = f"{OWN_PICKUP}{item}"
+            own_flag = pot_flag(actor)
+        elif item.startswith("Item_") and (
+                (loc["item"] == item and loc["item"] not in chained and once.get(loc["item"]) > 1)
+                or loc["item"] in tracked_chain):
+            # several copies of the item (or a step of a progressive chain, whose last step's IsGet flag cannot tell
+            # which copy was taken): a pickup of its own, whose name the pickup script reads to set this pot's saved
+            # flag (ModBuilder.pot_own, OWN_PICKUP)
+            actor = f"{PICKUP_PREFIX}{len(pickups):03d}"
+            pickups[actor] = f"{OWN_PICKUP}{item}"
+            own_flag = pot_flag(actor)
+        elif item in made:
+            actor = made[item]
+        else:
+            actor = f"{PICKUP_PREFIX}{len(pickups):03d}"
+            pickups[actor] = item
+            made[item] = actor
+        for h in loc["hashes"]:
+            changes[int(h)] = {"Drop__DropActor": actor}
+            respawn = True  # every pot comes back: a rupee pot is farmable without harm, an item pot never loses it
+            flag = own_flag
+            if flag:
+                pass
+            elif item.startswith("Item_") and (once.get(loc["item"]) == 1 or loc["item"] in chained):
+                # a unique item: the pot comes back holding it until its IsGet flag is set (ModBuilder, `__pot`),
+                # then as a standard pot. A progressive item: until the chain's last step is owned (the copies
+                # cannot be told apart, so the pot can be farmed up to that step). Any other item (several copies,
+                # no flag of its own): the pot keeps the item for good, so it can be farmed
+                flag = f"IsGet.{item}"
+            # only the pots have a yellow copy: a crate, grass or rock keeps its look
+            changes[int(h)]["__pot"] = {"tint": tint,
+                                        "respawn": respawn, "flag": flag}
     return changes
 
 

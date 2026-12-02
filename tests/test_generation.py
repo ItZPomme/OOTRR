@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from ootrr import settings as settings_mod  # noqa: E402
 from ootrr.fill import Result, generate  # noqa: E402
 from ootrr.formats.byml import F64, I64, U32, U64, HashDict, read_byml, write_byml  # noqa: E402
-from ootrr.patch import BOMB_ITEM_PREFIX, build_patch, chest_changes, progressive_chains  # noqa: E402
+from ootrr.patch import BOMB_ITEM_PREFIX, build_patch, chest_changes, pot_changes, progressive_chains  # noqa: E402
 from ootrr.rules import RuleCompiler, RuleError  # noqa: E402
 from ootrr.search import State, is_beatable  # noqa: E402
 from ootrr.spoiler import build as build_spoiler  # noqa: E402
@@ -38,6 +38,11 @@ PRESETS = {
     "boutiques": {"shuffle_shops": "4", "shop_prices": "random", "shuffle_scrubs": True},
     "boutiques et Skulltulas": {"shuffle_shops": "2", "shuffle_skulltulas": "all", "shuffle_hearts": "all"},
     "Skulltulas toutes": {"shuffle_skulltulas": "all", "shuffle_hearts": "freestanding", "open_forest": "open"},
+    "pots extérieur": {"shuffle_pots": "overworld", "shuffle_skulltulas": "overworld"},
+    "pots donjons": {"shuffle_pots": "dungeons", "small_keys": "own_dungeon"},
+    "pots tous": {"shuffle_pots": "all", "shuffle_hearts": "all", "shuffle_scrubs": True},
+    "pots caisses herbe roches": {"shuffle_pots": "all", "shuffle_crates": "all", "shuffle_grass": "all",
+                                  "shuffle_rocks": "all", "unchecked_tint": True},
     "ocarinas mélangés": {"shuffle_ocarinas": True, "skip_cutscenes": "safe", "open_door_of_time": True},
     "chants mélangés": {"shuffle_songs": "shuffle", "shuffle_rewards": "shuffled"},
     "chants aléatoires": {"shuffle_songs": "random", "shuffle_hearts": "all", "skip_child_zelda": True},
@@ -282,6 +287,41 @@ class GenerationTests(unittest.TestCase):
                     self.assertEqual(bool(got), item != old, (loc.name, item))
                     if got:
                         self.assertEqual(got[0][3], item)
+
+    def test_shuffled_pots(self):
+        """shuffle_pots: pots are loaded only when on, shuffled by area, hold ground items only, and the patch
+        writes their drop actor."""
+        self.assertFalse([l for l in World(settings_mod.build({})).locations.values() if l.pot])
+        counts = {}
+        for mode in ("overworld", "dungeons", "all"):
+            world = World(settings_mod.build({"shuffle_pots": mode}))
+            pots = [l for l in world.locations.values() if l.pot]
+            self.assertTrue(all(not l.is_chest for l in pots))
+            counts[mode] = sum(l.shuffle for l in pots)
+        self.assertEqual(counts["overworld"] + counts["dungeons"], counts["all"])
+        self.assertTrue(counts["overworld"] and counts["dungeons"])
+        world = World(settings_mod.build({"shuffle_pots": "all"}))
+        pot = next(l for l in world.locations.values() if l.pot and l.shuffle)
+        self.assertFalse(world.can_place("Item_Sword_Master", pot))
+        self.assertTrue(world.can_place("TBox_Rupee_Red", pot))
+        result = generate(world, 3)
+        patch = build_patch(world, result, "test")
+        changes = pot_changes(patch, {})
+        self.assertEqual(len(changes), counts["all"])
+
+    def test_shuffled_crates_grass_rocks(self):
+        """shuffle_crates / grass / rocks: each loads its own file only when on, and its locations are written to the
+        patch like the pots (tinted too)."""
+        for setting, kind in (("shuffle_crates", "crate"), ("shuffle_grass", "grass"), ("shuffle_rocks", "rock")):
+            self.assertFalse([l for l in World(settings_mod.build({})).locations.values() if l.breakable == kind])
+            world = World(settings_mod.build({setting: "all", "unchecked_tint": True}))
+            spots = [l for l in world.locations.values() if l.pot]
+            self.assertTrue(spots and all(l.breakable == kind and l.shuffle for l in spots), setting)
+            result = generate(world, 3)
+            patch = build_patch(world, result, "test")
+            changes = pot_changes(patch, {})
+            self.assertEqual(len(changes), len(spots))
+            self.assertTrue(any(c["__pot"]["tint"] for c in changes.values()))
 
     def test_skulltula_rewards(self):
         """House of Skulltula: each reward asks its number of Gold Skulltula tokens (one logic item per token,

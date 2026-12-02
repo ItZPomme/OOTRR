@@ -12,9 +12,11 @@ import re
 import shutil
 import struct
 from pathlib import Path
+from . import pot_tint
 
 from .formats.zs import ZsCodec, zstandard  # vérifie la présence de zstandard avec un message clair
 from .formats.byml import byml_version, read_byml, write_byml
+from .formats.gamedata import flag_hash
 from .formats.restbl import Restbl
 
 TITLE_ID = "0400486024DEC000"
@@ -176,7 +178,7 @@ class ModBuilder:
         )
         if self.given_flags:
             flows.add(self.WINDMILL_FLOW)
-        if self.ground_chains:
+        if self.ground_chains or self.pot_own:
             flows |= set(self.GROUND_FLOWS)
         if self.shop_sold:
             flows.add(self.SHOP_FLOW)
@@ -259,7 +261,7 @@ class ModBuilder:
             if self.shop_sold and flow == self.SHOP_FLOW:
                 new, shop_report = self._shop_sold_flags(new)
                 report += [f"{flow}: {r}" for r in shop_report]
-            if self.ground_chains and flow in self.GROUND_FLOWS:
+            if (self.ground_chains or self.pot_own) and flow in self.GROUND_FLOWS:
                 new, ground_report = self._progressive_ground(new, self.GROUND_FLOWS[flow])
                 report += [f"{flow}: {r}" for r in ground_report]
             if flow == self.DAMPE_FLOW:
@@ -873,6 +875,8 @@ class ModBuilder:
                     report.append(f"RSDB {table} {row_id} : copie de {src}")
                 for key, value in fields.items():
                     old = row.get(key)
+                    if isinstance(value, dict) and "add" in value:  # relative change of a number
+                        value = old + value["add"]
                     if value is None:
                         row.pop(key, None)
                     else:
@@ -1579,6 +1583,8 @@ class ModBuilder:
             for _, _, _, steps in entries:
                 if steps[0][0].startswith("Item_Ocarina_"):
                     gifts.update({f"ocarina:{step[0]}": (step[0],) for step in steps})
+        for item in sorted({i for i, _ in self.pot_own.values() if i.startswith("TBox_Rupee_")}):
+            gifts[f"rupee:{item}"] = (item,)  # Navi names the rupee taken from a shuffled object
         numbers = list(reversed(NUMBERS))
         return {key: (numbers[i], items) for i, (key, items) in enumerate(sorted(gifts.items()))}
 
@@ -1930,6 +1936,63 @@ class ModBuilder:
             blocks.append((chain, questions))
         nodes: list[dict] = [{"actor": "EventSystemActor", "action": "EventWait", "template": templates["wait"],
                               "next": k + 1} for k in range(self.WAIT_FRAMES)]
+        # pots tracked one by one: a pickup named after itself (patch.OWN_PICKUP) sets its pot's saved flag, then
+        # gives its item the way the chain fixes do (name, window, add by name), skipping the pickup's own add
+        flow = ensure_actor_member(flow, "GameDataActor", "action", "EventTriggerSetGameDataBool")
+        flow = ensure_actor_member(flow, "PouchContentGuestPerformer", "action", "EventTriggerRequestDeath")
+        # A pot of a progressive chain gives the step Link gets next: the highest step he owns + 1 (the first one if
+        # none), by the pouch name like the chain questions; the "give" blocks (one per item, a step each) follow the
+        # pots' own nodes
+        pots = []  # (pickup, flag, steps [(item, pouch name)])
+        for pickup, (item, flag) in sorted(self.pot_own.items()):
+            chain = next((c for c in self.ground_chains if c[-1][0] == item and not c[0][1].startswith("Weapon_")),
+                         [[item, item]])
+            pots.append((pickup, flag, chain))
+        pots_end = len(nodes) + sum(2 + (len(c) if len(c) > 1 else 0) for _, _, c in pots)
+        at = pots_end
+        give_at: dict[str, int] = {}
+        for _, _, steps in pots:
+            if steps[-1][0] not in give_at:
+                give_at[steps[-1][0]] = at
+                at += 4 * len(steps)
+        tail = at  # past the pots: the chains' blocks, or the pickup's own add when there are none
+        for pickup, flag, steps in pots:
+            at, n = len(nodes), len(steps)
+            give = give_at[steps[-1][0]]
+            following = at + 2 + (n if n > 1 else 0)  # the query, the flag, then n questions
+            nodes += [{"actor": sq[0], "query": sq[1], "template": templates["string"],
+                       "set": {"GameDataName": self.PICKUP_NAME, "Value": pickup},
+                       "cases": {0: at + 1, 1: following if following < pots_end else (tail if blocks else "old")}},
+                      {"actor": "GameDataActor", "action": "EventTriggerSetGameDataBool", "template": templates["set"],
+                       "set": {"GameDataName": flag, "Value": 1}, "next": at + 2 if n > 1 else give}]
+            if n > 1:  # owns step i: gets step i + 1 (the last step again if it owns it), else a lower step is asked
+                for i in range(n - 1, -1, -1):
+                    nodes.append({"actor": pq[0], "query": pq[1], "template": templates["has"],
+                                  "set": {"Actor": steps[i][1]},
+                                  "cases": {0: give + 4 * min(i + 1, n - 1), 1: len(nodes) + 1 if i > 0 else give}})
+        for _, _, steps in pots:
+            if len(nodes) == give_at[steps[-1][0]]:
+                for s, (step, _) in enumerate(steps):
+                    at = len(nodes)
+                    if step.startswith("TBox_Rupee_"):
+                        # a rupee has no "You got" window: it is added, Navi says what Link got, and the pickup goes
+                        # away (the entry shortcut of _rupee_shortcut skips Link's get animation)
+                        flow, navi = self._fast_navi_node(flow, f"rupee:{step}")
+                        nodes += [{"actor": sa[0], "action": sa[1], "template": templates["set_string"],
+                                   "set": {"GameDataName": self.PICKUP_NAME, "Value": step}, "next": at + 1},
+                                  {"actor": self.POUCH_ACTION[0], "action": self.POUCH_ACTION[1],
+                                   "template": templates["add"], "set": {"Actor": step}, "next": at + 2},
+                                  dict(navi, next=at + 3),
+                                  {"actor": "PouchContentGuestPerformer", "action": "EventTriggerRequestDeath",
+                                   "template": templates["death"], "next": {"event": after}}]
+                        continue
+                    nodes += [{"actor": sa[0], "action": sa[1], "template": templates["set_string"],
+                               "set": {"GameDataName": self.PICKUP_NAME, "Value": step}, "next": at + 1},
+                              {"actor": self.POUCH_ACTION[0], "action": self.SET_FOR_WINDOW,
+                               "template": templates["window"], "set": {"Actor": step}, "next": at + 2},
+                              {"copy_event": window, "next": at + 3},
+                              {"actor": self.POUCH_ACTION[0], "action": self.POUCH_ACTION[1],
+                               "template": templates["add"], "set": {"Actor": step}, "next": {"event": after}}]
         for number, (chain, questions) in enumerate(blocks):
             start = len(nodes)
             fixes = sorted({t[1] for _, yes, no in questions for t in (yes, no)
@@ -1980,6 +2043,28 @@ class ModBuilder:
         new, _ = insert_flow(flow, None, nodes, before=window)
         return new
 
+    def _rupee_shortcut(self, flow: bytes, templates: dict) -> bytes:
+        """At the start of Dm_SY_Get: a rupee of a shuffled object goes straight to the simple pickup path
+        (PouchAddItem, event 9), so Link does not play the get animation. The pickup's name is read first."""
+        from .formats.evfl import ensure_actor_member, insert_flow
+
+        rupees = sorted(p for p, (item, _) in self.pot_own.items() if item.startswith("TBox_Rupee_"))
+        if not rupees:
+            return flow
+        sq = ("GameDataActor", "EventQueryIsGameDataString64")
+        flow = ensure_actor_member(flow, sq[0], "query", sq[1])
+        waits = self.WAIT_FRAMES
+        nodes: list[dict] = [{"copy_event": 9, "next": 1}]
+        nodes += [{"actor": "EventSystemActor", "action": "EventWait", "template": templates["wait"],
+                   "next": k + 2} for k in range(waits)]
+        first = len(nodes)
+        for i, pickup in enumerate(rupees):
+            nodes.append({"actor": sq[0], "query": sq[1], "template": templates["string"],
+                          "set": {"GameDataName": self.PICKUP_NAME, "Value": pickup},
+                          "cases": {0: {"event": 9}, 1: first + i + 1 if i + 1 < len(rupees) else "old"}})
+        flow, _ = insert_flow(flow, "Dm_SY_Get", nodes)
+        return flow
+
     def _progressive_ground(self, flow: bytes, steps: tuple[int, int, int]) -> tuple[bytes, list[str]]:
         from .formats.evfl import (ensure_actor_member, event_params, find_action, find_action_event, find_query,
                                    insert_flow)
@@ -2011,12 +2096,15 @@ class ModBuilder:
         templates["set_string"] = (strings, find_action(strings, "GameDataActor", "EventTriggerSetGameDataString64"))
         get = load("Dm_SY_Get")  # EventSystemActor.EventWait, Frames 1
         templates["wait"] = (get, find_action(get, "EventSystemActor", "EventWait"))
+        templates["death"] = (get, find_action(get, "PouchContentGuestPerformer", "EventTriggerRequestDeath"))
         boss = load(self.WINDOW_TEMPLATE[0])  # SetForGetWindow with a written Actor (GetPouchContent's reads an argument)
         line = event_line(boss, self.WINDOW_TEMPLATE[1])[0]
         if self.SET_FOR_WINDOW not in line or "'Item_Arrow_Light'" not in line:
             raise KeyError(f"{self.WINDOW_TEMPLATE[0]}: unexpected step {self.WINDOW_TEMPLATE[1]}")
         templates["window"] = (boss, event_params(boss, self.WINDOW_TEMPLATE[1]))
         flow = self._ground_pre_add(flow, window, before, templates)
+        if window == 11:
+            flow = self._rupee_shortcut(flow, templates)
         nodes: list[dict] = []
 
         def owned(step: list[str], yes, no) -> dict:
@@ -2051,8 +2139,11 @@ class ModBuilder:
             if container:  # see SMALL_CONTAINERS
                 nodes.append({"actor": self.POUCH_ACTION[0], "action": self.POUCH_ACTION[1],
                               "template": templates["add"], "set": {"Actor": container}, "next": after})
+        if not nodes:
+            return flow, ["pot pickups: " + ", ".join(sorted(self.pot_own))]
         new, _ = insert_flow(flow, None, nodes, before=before)
-        return new, ["progressive ground items: " + ", ".join("/".join(s[0] for s in c) for c in self.ground_chains)]
+        return new, ["progressive ground items: " + ", ".join("/".join(s[0] for s in c) for c in self.ground_chains)
+                     + ("; pots: " + ", ".join(sorted(self.pot_own)) if self.pot_own else "")]
 
     # Per-level shop articles of a PC-built mod (shop_levels): the article is the step Link gets, the shop adds it.
     # In DisplayShop, right after every add (EventTriggerGetItemAtShop 16 / 156 / 461, EventTriggerShopItemPutInPouch
@@ -2127,6 +2218,7 @@ class ModBuilder:
     # merchant copies of the per-level shops (shop_levels): [{"name", "keeper", "file", "list"}]
     merchant_variants: list = []
     extra_saved_bools: list = []
+    pot_own: dict = {}  # {pickup actor: (item, saved flag)}: pots tracked one by one (patch.pot_own_pickups)
     extra_bool_exps: dict = {}
 
     def _write_merchant_variants(self, out_romfs: Path) -> dict[str, dict[str, dict]]:
@@ -3034,6 +3126,101 @@ class ModBuilder:
             rsdb["GameActorInfo"][name] = {"__new": True, "__copy_from": base}
         return rsdb
 
+    _gd_index: dict | None = None
+
+    def _game_flags(self) -> dict:
+        """{hash: (type, entry)} of the game's GameData flags (formats.gamedata.index), read once."""
+        if self._gd_index is None:
+            from .formats.gamedata import index
+            path = next((self.romfs / "GameData").glob("GameDataList*.byml.zs"))
+            self._gd_index = index(read_byml(self.codec.decompress(path)))
+        return self._gd_index
+
+    def _write_tinted_pots(self, variants: list[tuple[str, bool, bool]],
+                           out_romfs: Path) -> dict[str, dict[str, dict]]:
+        """Copies of the pots (pot_tint), (pot, tint, respawn) each. Per copy, a pack whose ActorParam is its own;
+        respawn: the pot comes back whenever the area is loaded (AlwaysRespawn, like the game's *_Respawn pots);
+        tint: its ModelInfo is its own too (the model project is its own, `pot_tint.tinted_project`) and its model points to a solid
+        yellow albedo texture (the textures are written once, the same RESTBL size as the originals). Returns the
+        RSDB rows (copies of the pot's)."""
+        from .formats.sarc import Sarc
+
+        rsdb: dict[str, dict[str, dict]] = {"ActorInfo": {}, "GameActorInfo": {}}
+        textures: set[str] = set()
+        models: set[str] = set()
+        anim_copied: set[str] = set()
+        death_files: dict[str, bytes] | None = None
+        for pot, tint, respawn in variants:
+            name = pot_tint.variant_actor(pot, tint, respawn)
+            raw = self.codec.decompress(self.romfs / "Pack" / "Actor" / f"{pot}.pack.zs")
+            margin = self.restbl.get(f"Pack/Actor/{pot}.pack") - len(raw)
+            sarc = Sarc(raw)
+            old_param = f"Actor/{pot}.engine__actor__ActorParam.bgyml"
+            new_param = f"Actor/{name}.engine__actor__ActorParam.bgyml"
+            sarc.files[new_param] = sarc.files.pop(old_param)
+            sarc.align[new_param] = sarc.align.pop(old_param)
+            version = byml_version(sarc.files[new_param])
+            param = read_byml(sarc.files[new_param])
+            if respawn:
+                param["Components"]["ActorGameDataSetting"] = pot_tint.RESPAWN_SETTING
+                param["Components"]["DeathRef"] = pot_tint.RESPAWN_DEATH
+                if death_files is None:  # the pack of the game's own respawning pot carries these death params
+                    src = Sarc(self.codec.decompress(
+                        self.romfs / "Pack" / "Actor" / f"{pot_tint.RESPAWN_PACK}.pack.zs"))
+                    death_files = {f: d for f, d in src.files.items() if f.startswith("Component/DeathParam/")}
+                for path, data in death_files.items():
+                    sarc.files[path] = data
+                    sarc.align.setdefault(path, 8)
+            if tint:
+                project, model_name, albedo = pot_tint.model_info(pot)
+                old_model = param["Components"]["ModelInfoRef"].lstrip("?")
+                info = read_byml(sarc.files[old_model])
+                info["ModelProjectName"] = pot_tint.tinted_project(project)
+                new_model = f"Component/ModelInfo/{name}.engine__component__ModelInfo.bgyml"
+                sarc.files[new_model] = write_byml(info, version)
+                sarc.align[new_model] = sarc.align.get(old_model, 8)
+                param["Components"]["ModelInfoRef"] = "?" + new_model
+                self.restbl.set(new_model, max(self.restbl.get(old_model) if self.restbl.has(old_model) else 0,
+                                               len(sarc.files[new_model]) + 0x100))
+            sarc.files[new_param] = write_byml(param, version)
+            data = sarc.to_bytes()
+            rel = f"Pack/Actor/{name}.pack"
+            self.restbl.set(rel, len(data) + margin + (0x1000 if respawn else 0))
+            dest = out_romfs / (rel + ".zs")
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(self.codec.compress(dest.name, data))
+            rsdb["ActorInfo"][name] = {"__new": True, "__copy_from": pot}
+            rsdb["GameActorInfo"][name] = {"__new": True, "__copy_from": pot}
+            if respawn:  # like the game's own *_Respawn pots: more instance heap (168 to 224 bytes), no IsRespawn
+                rsdb["ActorInfo"][name]["InstanceHeapSize"] = {"add": 224}
+                rsdb["GameActorInfo"][name]["IsRespawn"] = None
+            if not tint or pot in models:
+                continue
+            models.add(pot)
+            src = self.romfs / "Model" / f"{project}.{model_name}.bfres.zs"
+            model = pot_tint.tint_model(self.codec.decompress(src), pot)
+            new_project = pot_tint.tinted_project(project)
+            dest = out_romfs / "Model" / f"{new_project}.{model_name}.bfres.zs"
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(self.codec.compress(dest.name, model))
+            self.restbl.set(pot_tint.model_file(new_project, model_name), self.restbl.get(
+                pot_tint.model_file(project, model_name)))
+            textures.update(pot_tint.albedos(pot))
+            anim = self.romfs / "Model" / f"{project}.anim.bfres.zs"  # the project's shared animations
+            if anim.exists() and new_project not in anim_copied:
+                anim_copied.add(new_project)
+                dest = out_romfs / "Model" / f"{new_project}.anim.bfres.zs"
+                dest.write_bytes(anim.read_bytes())
+                self.restbl.set(f"Model/{new_project}.anim.bfres", self.restbl.get(f"Model/{project}.anim.bfres"))
+        for tex in sorted(textures):
+            src = self.romfs / "Tex" / f"{tex}.bntx.zs"
+            new_tex = pot_tint.tinted_texture(tex)
+            dest = out_romfs / "Tex" / f"{new_tex}.bntx.zs"
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(self.codec.compress(dest.name, pot_tint.tint_bntx(self.codec.decompress(src))))
+            self.restbl.set(f"Tex/{new_tex}.bntx", self.restbl.get(f"Tex/{tex}.bntx"))
+        return rsdb
+
     def _write_pickups(self, pickups: dict[str, str], out_romfs: Path) -> dict[str, dict[str, dict]]:
         """Crée des objets ramassables sur mesure : copie du réceptacle de cœur qui donne un autre objet.
 
@@ -3051,6 +3238,9 @@ class ModBuilder:
         for name, spec in sorted(pickups.items()):
             item, _, base = spec.partition("@")
             item, _, model_item = item.partition("%")  # ITEM%MODEL: another item's look (patch.WEAPON_DROPS)
+            own = item == "OWN"  # OWN%ITEM: ITEM's look and pouch row, but the pickup is named after itself, so the
+            if own:              # pickup script can tell this pickup (patch.pot_own_pickups)
+                item, model_item = model_item, ""
             base = base or self.PICKUP_BASE
             pouch_from = item
             if item == "SELF":
@@ -3101,7 +3291,7 @@ class ModBuilder:
             dest = out_romfs / (rel + ".zs")
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(self.codec.compress(dest.name, data))
-            rsdb["ActorInfo"][name] = {"__new": True, "__copy_from": base, "ActorName": item}
+            rsdb["ActorInfo"][name] = {"__new": True, "__copy_from": base, "ActorName": name if own else item}
             rsdb["GameActorInfo"][name] = {"__new": True, "__copy_from": base}
             rsdb["PouchActorInfo"][name] = {"__new": True, "__copy_from": pouch_from}
             if name in self.pickup_prices:  # shop article of a PC-built mod: the shop reads this row's price
@@ -3166,9 +3356,12 @@ class ModBuilder:
         start_flags : {nom de drapeau: valeur au début d'une nouvelle partie}
         event_changes : {flux d'événements: {ancien objet: nouvel objet}}"""
         out_romfs = Path(out_romfs)
+        from .patch import pot_own_pickups
+        self.pot_own = pot_own_pickups(pickups or {})
         report = self._write_collision(self.collision_removals, out_romfs)
         applied: set[int] = set()
         three_step_chests: dict[str, list] = {}  # {chest actor: [[step, pouch name]] x 3}
+        pot_variants: set[tuple[str, bool, bool]] = set()  # (pot actor, yellow, respawning) copies (pot_tint)
         for path in self.find_files_with(set(changes)):
             raw = self.codec.decompress(path)
             root = read_byml(raw)
@@ -3202,8 +3395,33 @@ class ModBuilder:
                     # nouvel acteur : copie de celui-ci (après modification), décalée et renommée
                     added.append((actor, clone))
                 dyn = actor.setdefault("Dynamic", {})
+                original_drop = dyn.get("Drop__DropActor")
                 for key, value in change.items():
                     if key == "__clone":
+                        continue
+                    if key == "__pot":  # a shuffled pot becomes its yellow and / or respawning copy (pot_tint)
+                        old = actor.get("Gyaml", "")
+                        if not pot_tint.BREAKABLE_ACTOR.match(old):
+                            raise ValueError(f"{actor['Hash']}: {old} is not a pot, crate, grass or rock that can be "
+                                             "copied")
+                        tint, respawn = bool(value.get("tint")), bool(value.get("respawn"))
+                        flag = value.get("flag")  # respawns holding its item until this flag says it was taken
+                        if flag and self._game_flags().get(flag_hash(flag)) is None \
+                                and flag not in {f for _, f in self.pot_own.values()}:
+                            flag = None
+                        pot_variants.add((old, tint, respawn))
+                        actor["Gyaml"] = pot_tint.variant_actor(old, tint, respawn)
+                        if flag:
+                            pot_variants.add((old, False, True))
+                            actor["Presence"] = pot_tint.presence(flag, True)
+                            clone_hash = (actor["Hash"] * 0x9E3779B1 + 777) & 0xFFFFFFFFFFFFFFFF
+                            clone = {"Hash": clone_hash, "Gyaml": pot_tint.variant_actor(old, False, True),
+                                     "Presence": pot_tint.presence(flag, False), "DropActor": original_drop}
+                            if actor.get("Links"):  # grass: its Reference link to the tuft drawing, from the copy
+                                clone["Links"] = [dict(l, Src=type(l["Src"])(clone_hash)) for l in actor["Links"]]
+                            added.append((actor, clone))
+                        report.append(f"{path.parent.name}/{path.name}: {actor['Hash']} Gyaml: {old} -> "
+                                      f"{actor['Gyaml']} (unchecked tint / respawn{' until ' + flag if flag else ''})")
                         continue
                     if key == "__links":  # the actor's links replaced (a shop article without its boards)
                         actor["Links"] = [dict(l) for l in value]
@@ -3263,6 +3481,12 @@ class ModBuilder:
                 else:
                     off = clone.get("Offset", [0.0, 0.0, 0.0])
                     new_actor["Translate"] = [type(v)(v + o) for v, o in zip(source["Translate"], off)]
+                if "DropActor" in clone:  # the copy drops what the original map's actor did (None: its default table)
+                    dyn_copy = new_actor.setdefault("Dynamic", {})
+                    if clone["DropActor"] is None:
+                        dyn_copy.pop("Drop__DropActor", None)
+                    else:
+                        dyn_copy["Drop__DropActor"] = clone["DropActor"]
                 for key in ("Rotate", "Presence", "Dynamic"):
                     if key in clone:
                         new_actor[key] = list(clone[key]) if key == "Rotate" else dict(clone[key])
@@ -3297,7 +3521,7 @@ class ModBuilder:
             from .world import DAMPE_FLAG, GIVEN_MODULES, WINDMILL_FLAG
             saved_bools = [DAMPE_FLAG, WINDMILL_FLAG]
             logic_patches = {**(logic_patches or {}), **GIVEN_MODULES}
-        saved_bools = saved_bools + list(self.extra_saved_bools)
+        saved_bools = saved_bools + list(self.extra_saved_bools) + [f for _, f in self.pot_own.values()]
         if self.extra_bool_exps:
             bool_exps = {**(bool_exps or {}), **self.extra_bool_exps}
         if start_flags or bool_exps or saved_ints or saved_bools:
@@ -3360,7 +3584,16 @@ class ModBuilder:
             for table, rows in self._write_merchant_variants(out_romfs).items():
                 rsdb_all.setdefault(table, {}).update(rows)
             report.append(f"shop merchant copies: {len(self.merchant_variants)}")
-            report += self._write_actor_tags({v["name"]: v["keeper"] for v in self.merchant_variants}, out_romfs)
+        tag_copies = {v["name"]: v["keeper"] for v in self.merchant_variants}
+        if pot_variants:
+            variants = sorted(pot_variants)
+            for table, rows in self._write_tinted_pots(variants, out_romfs).items():
+                rsdb_all.setdefault(table, {}).update(rows)
+            names = {pot_tint.variant_actor(*v): v[0] for v in variants}
+            tag_copies.update(names)
+            report.append(f"pot copies: {', '.join(sorted(names))}")
+        if tag_copies:  # one write: the Tag table is read from the game's RomFS each time
+            report += self._write_actor_tags(tag_copies, out_romfs)
         if three_step_chests:
             for table, rows in self._write_three_step_chests(three_step_chests, out_romfs).items():
                 rsdb_all.setdefault(table, {}).update(rows)

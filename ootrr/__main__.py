@@ -173,6 +173,12 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
         changes.setdefault(h, {}).update(change)
     if gs:
         print(f"Skulltulas d'or mélangées : {len(gs)} acteurs")
+    from .patch import pot_changes
+    pots = pot_changes(patch, pickups)
+    for h, change in pots.items():
+        changes.setdefault(h, {}).update(change)
+    if pots:
+        print(f"Pots mélangés : {len(pots)} acteurs")
     shop_packs, shop_prices, shop_levels_plan = _shop_changes(patch, romfs, changes, pickups)
     from .world import SCRUB_SECRET_LOCATION
     scrubs, scrub_sales = scrub_changes(patch)

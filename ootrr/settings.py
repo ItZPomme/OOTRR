@@ -176,6 +176,25 @@ SETTINGS: dict[str, tuple[Any, Any, str]] = {
     "short_memory_game": (False, bool,
                           "Ocarina Memory Game (Lost Woods, the Skull Kids): winning the first phase gives the final "
                           "reward (the Piece of Heart place), instead of 5 rupees and two more phases"),
+    # PC-built mod only (actor field Drop__DropActor of the pots, data/pots.json); added last
+    "shuffle_pots": ("off", ("off", "overworld", "dungeons", "all"),
+                     "Pots that drop the item placed instead of their usual drop: overworld = those outside "
+                     "dungeons; dungeons = those in dungeons (junk only); all = both. Only items that can lie on "
+                     "the ground go in a pot"),
+    # PC-built mod only (a yellow copy of the pot's actor and model, ootrr/pot_tint.py); added last
+    "unchecked_tint": (False, bool,
+                       "Shuffled pots are yellow until you break them (a pot is gone once checked); off: vanilla "
+                       "look. Needs shuffle_pots"),
+    # PC-built mod only (same mechanism as the pots: data/crates.json, grass.json, rocks.json); added last
+    "shuffle_crates": ("off", ("off", "overworld", "dungeons", "all"),
+                       "Wooden crates that drop the item placed instead of their usual drop (same values as "
+                       "shuffle_pots)"),
+    "shuffle_grass": ("off", ("off", "overworld", "dungeons", "all"),
+                      "Cuttable grass that drops the item placed instead of its usual drop (same values as "
+                      "shuffle_pots)"),
+    "shuffle_rocks": ("off", ("off", "overworld", "dungeons", "all"),
+                      "Small liftable rocks that drop the item placed instead of their usual drop (same values as "
+                      "shuffle_pots)"),
 }
 # settings that are a condition with a count: {condition: count setting}; the count's limit per condition
 COUNT_SETTINGS = {"bridge": "bridge_count", "ganon_boss_key": "ganon_boss_key_count"}

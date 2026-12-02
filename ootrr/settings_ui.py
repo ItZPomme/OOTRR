@@ -17,8 +17,9 @@ from . import settings as settings_mod
 PAGES: list[tuple[str, list[str]]] = [
     ("World", ["starting_age", "open_forest", "open_door_of_time", "free_time_travel",
                "bridge", "bridge_count", "skip_trials", "gerudo_fortress"]),
-    ("Shuffle", ["shuffle_rewards", "shuffle_songs", "shuffle_ocarinas", "shuffle_skulltulas", "adult_trade_sequence",
-                 "gerudo_card", "skulltula_reward_100"]),
+    ("Shuffle", ["shuffle_rewards", "shuffle_songs", "shuffle_ocarinas", "shuffle_skulltulas",
+                 "adult_trade_sequence", "gerudo_card", "skulltula_reward_100"]),
+    ("Breakables", ["shuffle_pots", "shuffle_crates", "shuffle_grass", "shuffle_rocks", "unchecked_tint"]),
     ("Shops", ["shuffle_shops", "shop_prices", "shuffle_scrubs", "scrub_prices"]),
     ("Dungeons", ["shuffle_dungeon_entrances", "maps_compasses", "small_keys", "boss_keys", "key_locations", "ganon_boss_key",
                   "ganon_boss_key_count", "skip_tower_collapse"]),
@@ -47,6 +48,26 @@ APP_TEXTS: dict[str, tuple[str, str, dict[str, str]]] = {
     "shuffle_skulltulas": ("Gold Skulltulas", "Off: tokens. Overworld: Gold Skulltulas outside dungeons drop an item "
                            "of the seed. Dungeons: only those in dungeons. All: both.",
                            {"off": "Off", "overworld": "Overworld", "dungeons": "Dungeons", "all": "All"}),
+    # PC-only: the PC-built mod sets the pots' Drop__DropActor
+    "shuffle_pots": ("Pots", "Off: vanilla pots. Overworld: pots outside dungeons drop an item of the seed. Dungeons: "
+                     "pots in dungeons (junk only). All: both. Only items that can lie on the ground go in a pot.",
+                     {"off": "Off", "overworld": "Overworld", "dungeons": "Dungeons", "all": "All"}),
+    # PC-only: a yellow copy of the shuffled pots' actor and model (the native menu's mod is built once)
+    "unchecked_tint": ("Yellow Unchecked Pots", "Pots that still hold an item of the seed are yellow; breaking one "
+                       "removes it. Needs the Pots shuffle. Crates, grass and rocks keep their look.", {}),
+    # PC-only: same mechanism as the pots (the PC-built mod sets Drop__DropActor and makes them respawn)
+    "shuffle_crates": ("Crates", "Off: vanilla wooden crates. Overworld: crates outside dungeons drop an item of the "
+                       "seed. Dungeons: crates in dungeons (junk only). All: both. Only items that can lie on the "
+                       "ground. They come back until the item is taken.",
+                       {"off": "Off", "overworld": "Overworld", "dungeons": "Dungeons", "all": "All"}),
+    "shuffle_grass": ("Grass", "Off: vanilla grass. Overworld: cuttable grass outside dungeons drops an item of the "
+                      "seed. Dungeons: grass in dungeons (junk only). All: both. Only items that can lie on the "
+                      "ground. It comes back until the item is taken.",
+                      {"off": "Off", "overworld": "Overworld", "dungeons": "Dungeons", "all": "All"}),
+    "shuffle_rocks": ("Small Rocks", "Off: vanilla small rocks. Overworld: liftable rocks outside dungeons drop an "
+                      "item of the seed. Dungeons: rocks in dungeons (junk only). All: both. Only items that can "
+                      "lie on the ground. They come back until the item is taken.",
+                      {"off": "Off", "overworld": "Overworld", "dungeons": "Dungeons", "all": "All"}),
     # PC-only: the PC-built mod patches the count in the game files; the native menu has no row (its mod is
     # built once, so the counts would need a runtime hook) and always plays the vanilla counts
     "cucco_count": ("Anju's Cuccos", "Number of cuccos Anju needs in her pen before she gives her reward. "
