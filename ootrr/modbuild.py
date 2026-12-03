@@ -907,6 +907,12 @@ class ModBuilder:
     # [[item, pouch name], ...]]]}
     gift_progressive: dict = {}
 
+    @staticmethod
+    def _silent_gift(old: str, steps: list) -> bool:
+        """A scene only loads the item actors of its own gift: naming another one crashed the game in the get-item
+        display (ocarina at LW Target in Woods; Zora Tunic at Anju as Adult [game]). Such gifts are added silently."""
+        return steps[0][0].startswith("Item_Ocarina_") or old not in {s[0] for s in steps}
+
     def _progressive_gift(self, flow: bytes, entries: list, containers: bool = True) -> tuple[bytes, list[str]]:
         """Before each gift step, questions from the last step down: "does Link own step k?" -> a copy of the gift
         step that gives step k+1 (the last step once owned); none -> step 1. The copies go on where the gift
@@ -926,11 +932,11 @@ class ModBuilder:
                 raise KeyError(f"gift event {event}: {param} = {found[1] if found else None!r}, expected {old!r}")
             n = len(steps)
             nodes: list[dict] = []
-            if steps[0][0].startswith("Item_Ocarina_"):
-                # An ocarina named as the gift's actor crashed the game in the get-item display (ShowItem lookup
-                # returned null, read at +0x270; Longshot v3.2.0, LW Target in Woods, 2026-12-01 [game]): the scene
-                # only loads its own item actors (here the two bullet bags), and naming a bag gave the bag as well
-                # [game]. The copies name a rupee, which gives nothing, add the ocarina silently (the pouch action, as Saria's
+            if self._silent_gift(old, steps):
+                # An actor the scene does not load crashed the game in the get-item display (ShowItem lookup
+                # returned null, read at +0x270; Longshot v3.2.0, LW Target in Woods ocarina, 2026-12-01 [game]):
+                # the scene only loads its own item actors, and naming a bag gave the bag as well
+                # [game]. The copies name a rupee, which gives nothing, add the item silently (the pouch action, as Saria's
                 # scene does), then Navi says what Link got in a text box (no get window).
                 if add is None:
                     tpl = self.codec.decompress(self.romfs / "Event" / "EventFlow" / f"{self.POUCH_TEMPLATE}.bfevfl.zs")
@@ -950,7 +956,7 @@ class ModBuilder:
                 flow = ensure_actor_member(flow, "Npc_Navi", "action", "EventTalk")
 
                 def give(item: str, at: int) -> list[dict]:  # silent add, then Navi says what Link got
-                    label = self._navi_label(self._fast_balloons()[f"ocarina:{item}"][0])
+                    label = self._navi_label(self._fast_balloons()[f"gift:{item}"][0])
                     return [{"actor": self.POUCH_ACTION[0], "action": self.POUCH_ACTION[1], "template": add,
                              "set": {"Actor": item}, "next": at + 1},
                             {"actor": "Npc_Navi", "action": "EventTalk", "template": talk,
@@ -1579,10 +1585,10 @@ class ModBuilder:
         gifts = {s: (fast[s],) for s in keys}
         if self._fast_moat_on():
             gifts[self.FAST_MOAT_KEY] = tuple(self.moat_items)
-        for entries in self.gift_progressive.values():  # ocarinas given by a scene gift (_progressive_gift)
-            for _, _, _, steps in entries:
-                if steps[0][0].startswith("Item_Ocarina_"):
-                    gifts.update({f"ocarina:{step[0]}": (step[0],) for step in steps})
+        for entries in self.gift_progressive.values():  # scene gifts given silently (_progressive_gift)
+            for _, _, old, steps in entries:
+                if self._silent_gift(old, steps):
+                    gifts.update({f"gift:{step[0]}": (step[0],) for step in steps})
         for item in sorted({i for i, _ in self.pot_own.values() if i.startswith("TBox_Rupee_")}):
             gifts[f"rupee:{item}"] = (item,)  # Navi names the rupee taken from a shuffled object
         numbers = list(reversed(NUMBERS))

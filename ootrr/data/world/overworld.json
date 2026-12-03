@@ -22,7 +22,7 @@
     },
     "Death Mountain Summit": {
       "locations": {
-        "DMT Great Fairy Reward": {"rule": "can_blast_or_smash and great_fairy", "vanilla": "Item_FairyBless_MP", "gift": true},
+        "DMT Great Fairy Reward": {"rule": "can_blast_or_smash and great_fairy", "vanilla": "Item_DinFire", "gift": true},
         "DMT Biggoron":           {"rule": "is_adult and (not adult_trade_sequence or Trade_Eyedrops)", "vanilla": "Item_Sword_Biggoron", "gift": true, "trade": true, "_note": "Biggoron gives the Biggoron Sword for the Claim Check (Npc_Goron_Biggoron_Adult, event 95). Without adult_trade_sequence the trade quest is out of the logic: the location only holds an item that is never needed (trade: true)"}
       },
       "events": {
@@ -167,7 +167,7 @@
       "locations": {
         "HC Zeldas Letter":      {"rule": "True", "vanilla": "Item_ZeldaLetter"},
         "Song from Impa":        {"kind": "song", "rule": "True", "vanilla": "Item_Melody_ZeldaLullaby"},
-        "HC Great Fairy Reward": {"rule": "has_explosives and great_fairy", "vanilla": "Item_DinFire", "gift": true}
+        "HC Great Fairy Reward": {"rule": "has_explosives and great_fairy", "vanilla": "Item_FairyBless_MP", "gift": true}
       },
       "exits": {
         "Market": "True"

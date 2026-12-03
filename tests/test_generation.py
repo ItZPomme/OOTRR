@@ -348,16 +348,16 @@ class GenerationTests(unittest.TestCase):
                 shown = [10, 20, 30, 40, 50] + ([100] if opts.get("skulltula_reward_100") else [])
                 self.assertEqual(rewards, {str(n): result.placements[names[n]] for n in shown})
 
-    def test_shuffled_dmt_fairy_skips_magic_guide(self):
+    def test_shuffled_hc_fairy_skips_magic_guide(self):
         world = World(settings_mod.build())
         placements = {name: loc.vanilla for name, loc in world.locations.items()}
         guide = "OpenActionGuideSceenForce"
 
-        placements["DMT Great Fairy Reward"] = "Obj_Heart_Container"
+        placements["HC Great Fairy Reward"] = "Obj_Heart_Container"
         patch = build_patch(world, Result(1, 1, placements), "test")
         self.assertIn(guide, patch["event_skips"]["Dm_FairyFountain_Power"])
 
-        placements["DMT Great Fairy Reward"] = world.locations["DMT Great Fairy Reward"].vanilla
+        placements["HC Great Fairy Reward"] = world.locations["HC Great Fairy Reward"].vanilla
         patch = build_patch(world, Result(1, 1, placements), "test")
         self.assertNotIn(guide, patch["event_skips"].get("Dm_FairyFountain_Power", []))
 

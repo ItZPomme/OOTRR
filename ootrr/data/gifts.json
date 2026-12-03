@@ -84,13 +84,13 @@
       ["Dm_TimeTemple_0130", 25, "ActorName", "Item_Arrow_Light"]
     ],
     "HC Great Fairy Reward": [
-      ["Dm_FairyFountain_Din", 308, "ActorName", "Item_DinFire"]
+      ["Dm_FairyFountain_Power", 108, "ActorName", "Item_FairyBless_MP"]
     ],
     "OGC Great Fairy Reward": [
       ["Dm_FairyFountain_Courage", 75, "ActorName", "Item_FairyBless_DefenseDouble"]
     ],
     "DMT Great Fairy Reward": [
-      ["Dm_FairyFountain_Power", 108, "ActorName", "Item_FairyBless_MP"]
+      ["Dm_FairyFountain_Din", 308, "ActorName", "Item_DinFire"]
     ],
     "DMC Great Fairy Reward": [
       ["Dm_FairyFountain_Wisdom", 72, "ActorName", "Item_FairyBless_MPDouble"]

@@ -38,8 +38,8 @@ def build_patch(world: World, result: Result, seed_hash: str, remote_chains: boo
     hints: the player's hints (`ootrr.hints`), computed by the multiworld host; None: a solo seed's own, if the
     setting asks for them."""
     event_skips = world.event_skips()
-    dmt_fairy = world.locations["DMT Great Fairy Reward"]
-    if dmt_fairy.shuffle and result.placements[dmt_fairy.name] != dmt_fairy.vanilla:
+    hc_fairy = world.locations["HC Great Fairy Reward"]
+    if hc_fairy.shuffle and result.placements[hc_fairy.name] != hc_fairy.vanilla:
         guide = "OpenActionGuideSceenForce"
         skips = event_skips.setdefault("Dm_FairyFountain_Power", [])
         if guide not in skips:
@@ -309,11 +309,17 @@ def progressive_gifts(patch: dict[str, Any], gift_edits: dict[str, list]) -> dic
               if chain[0] not in kept or all(_sources(patch, chain))}
     out: dict[str, list] = {}
     for chest in patch["chests"]:
+        if _source(chest) != "gift":
+            continue
         chain = chains.get(chest["item"])
-        if not chain or _source(chest) != "gift":
+        if not chain and chest.get("remote"):
             continue
         for flow, event, param, old in gift_edits.get(chest["location"], []):
-            out.setdefault(flow, []).append([event, param, old, [[s, pouch.get(s, s)] for s in chain]])
+            # any other item: the scene only loads the actors of its own gift (naming another one crashed the game),
+            # so it is a one-step chain that ModBuilder._progressive_gift gives silently
+            steps = chain or ([chest["item"]] if chest["item"] != old else None)
+            if steps:
+                out.setdefault(flow, []).append([event, param, old, [[s, pouch.get(s, s)] for s in steps]])
     return out
 
 

@@ -500,7 +500,7 @@ confirmed.
   actor needed, gives nothing; the script already does it when the wallet is full), the ocarina is added by the pouch
   action (as Saria's scene), then `Npc_Navi.EventTalk` says "You got X!" with a `NaviChat` label of the fast-gift
   balloons. A balloon asked for in this cutscene (`EventNaviRequestBallonMessage`) was never shown **[game]**.
-- The DMT Power flow calls `ActionGuide:OpenActionGuideSceenForce` after the reward, for the magic guide. If that
+- The HC Great Fairy flow (`Dm_FairyFountain_Power`) calls `ActionGuide:OpenActionGuideSceenForce` after the reward, for the magic guide. If that
   reward is shuffled away from `Item_FairyBless_MP`, the mod skips the stale guide call **[files]** (not validated in game).
 - **Great Fairies need Din's Fire in the vanilla game [files]** (reported by players 2026-11-30): after Zelda's Lullaby,
   `TriForcePoint` asks which fairy it is (`EventQueryFairyFountainSelectSpecialAbility`); all but Din's then test
