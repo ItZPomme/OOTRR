@@ -236,6 +236,15 @@ confirmed.
   outside): question, then `EventReserveBancChange` to the entrance (`StartPos` of the map) or to the starting point.
   RomFS only: every platform. Tested: question in a dungeon and outside, cancel, entrance, starting point of both ages,
   during a fight. Navi's own hints may no longer be heard (the question comes first).
+  **Bottom of the Well escape [files]** (2026-12-03): leaving Dead Hand with Navi left
+  `SubEvent_GetStormSong` at `step04` (a minigame), including after returning to Goron City; saving and warp songs
+  were unavailable in the reported game. The well's room 6 logic advances `BeforeBossRoom` to `step04`, then
+  `step04` to `step05` when `BottomOfTheWell_Level_Room_06_Boss_Defeat` is true. Both `BeforeBossRoom` and
+  `step04` are minigame steps. Before a chosen Navi return, the return event now checks for either step and moves the
+  quest back to `step03`, or to `step05` if the boss was already defeated, without changing the boss defeat flag.
+  This also handles a save already outside the well; cancelling does not change it. **Validated in game**
+  (2026-12-03, Longshot: a return from Goron City recovered the affected save). Escaping the well directly with
+  the fix and cancelling the question remain to be tested in game.
   **Boss Rewards [game]** (2026-11-30, Longshot, test mod, reported working by the player): with the seed's rewards (`ModBuilder.boss_rewards`, patch
   `rewards`), each entry first asks "Boss Rewards / Stuck? / Cancel" (`OoTRR_Return_menu`). Boss Rewards chains plain
   `EventTalk` messages (`OoTRR_Return_reward0..2`, 3 lines each: the 8 bosses and Link's Pocket); Stuck? leads to the

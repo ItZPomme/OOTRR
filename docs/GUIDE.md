@@ -326,6 +326,11 @@ Call Navi (D-pad right): she asks **Boss Rewards**, **Stuck?** or Cancel.
 It also works outside, as child or adult and when Navi cannot normally be called. The way back is validated in game on
 Longshot; the PC-built mod holds it for every platform, not tried on an emulator or a console yet.
 
+The return event also resets an unfinished Bottom of the Well boss encounter when a return is chosen. If an older
+save is already unable to save or use warp songs after leaving that encounter with Navi, a return from outside the
+well with the fix can recover it. This recovery was validated in game on Longshot; escaping the well directly with
+the fix and cancelling the question remain to be tested. Preserve the seed when updating a mod mid-playthrough.
+
 ### Desktop app and races
 
 The desktop app (Windows release `OoTRR-App.exe`, Linux AppImage, or `python -m ootrr.tools.longshot_app`) builds the same PC mod

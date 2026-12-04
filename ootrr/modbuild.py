@@ -502,6 +502,7 @@ class ModBuilder:
     RETURN_ROW = "NaviTips_Gauntlet_00"  # plain FlowchartEvent asked for by Link's AI
     RETURN_FILE = "EventFlowMsg/Enemy_Event"
     RETURN_LABELS = {"entrance": 9111, "start": 9112, "cancel": 9113, "rewards": 9114, "stuck": 9115}
+    WELL_QUEST_FLAG = "Step_SubEvent_GetStormSong"
     # {reward location: item} of the seed (patch "rewards"). When set, Navi first asks "Boss Rewards / Stuck?";
     # the in-game menu mod leaves it empty (its seed is drawn in the game): only the way back is asked.
     boss_rewards: dict = {}
@@ -550,7 +551,7 @@ class ModBuilder:
         """The script and the RSDB rows ({table: rows}) of the way back; with `mw_item_actions`, each entry first
         gives a pending multiworld pouch item (_mw_pouch_actions)."""
         from .formats.evfl import (_dic_names, _flowchart_full, ensure_actor_member, event_params, find_action,
-                                   insert_flow, rename_flow)
+                                   find_action_event, find_query, insert_flow, rename_flow)
         from .tools.events import event_line
 
         folder = self.romfs / "Event" / "EventFlow"
@@ -563,7 +564,9 @@ class ModBuilder:
                                     ("GameSystemActor", "query", "EventQueryTalkChoice3"),
                                     ("GameSystemActor", "action", "EventReserveBancChange"),
                                     ("Player_Event", "query", "EventQueryPlayerIsChild"),
-                                    ("Player_Event", "action", "EventTriggerParticipateEvent")):
+                                    ("Player_Event", "action", "EventTriggerParticipateEvent"),
+                                    ("GameDataActor", "query", "EventQueryIsGameDataEnum"),
+                                    ("ChallengeSystemActor", "action", "EventExecuteProgressChallengeStep")):
             flow = ensure_actor_member(flow, actor, kind, member)
         talk_src = self.codec.decompress(folder / "GetPouchContent.bfevfl.zs")
         talk = (talk_src, find_action(talk_src, "SystemTextNPC", "EventTalk"))
@@ -572,6 +575,15 @@ class ModBuilder:
         if "Graveyard_Adult" not in event_line(warp_src, self.DAMPE_WARP)[0]:
             raise KeyError(f"{self.DAMPE_FLOW}: unexpected map change")
         warp = (warp_src, event_params(warp_src, self.DAMPE_WARP))
+        query_src = self.codec.decompress(folder / "Dm_SY_BancChangeArrive.bfevfl.zs")
+        query = find_query(query_src, "GameDataActor", "EventQueryIsGameDataEnum")
+        boss_query = find_query(raw, "GameDataActor", "EventQueryIsGameDataBool")
+        quest_src = self.codec.decompress(folder / "Dm_Kakariko_0050.bfevfl.zs")
+        reset = find_action_event(quest_src, "ChallengeSystemActor", "EventExecuteProgressChallengeStep",
+                                  "ChallengeName", "SubEvent_GetStormSong")
+        if query is None or boss_query is None or reset is None or "'step03'" not in event_line(quest_src, reset)[0]:
+            raise KeyError("missing vanilla template for the well quest reset")
+        quest_reset = (quest_src, event_params(quest_src, reset))
 
         def go(point) -> dict:
             return {"actor": "GameSystemActor", "action": "EventReserveBancChange", "template": warp,
@@ -619,6 +631,7 @@ class ModBuilder:
             raise ValueError(f"{self.RETURN_BASE}: {len(entries)} entry points for {len(graphs)} questions")
         setting, analyzed = {}, {}
         for entry, (maps, nodes) in zip(entries, graphs):
+            self._guard_well_returns(nodes, (query_src, query), (raw, boss_query), quest_reset)
             flow, _ = insert_flow(flow, entry, nodes)
             if mw_item_actions:
                 flow, _ = self._mw_pouch_actions(flow, entry)
@@ -635,6 +648,32 @@ class ModBuilder:
         return ([f"{rel}: way back asked by Navi, {len(graphs)} questions, {len(setting)} maps"
                  + (", multiworld pouch items first" if mw_item_actions else "")],
                 {"EventSetting": setting, "GameAnalyzedEventInfo": analyzed})
+
+    def _guard_well_returns(self, nodes: list[dict], query: tuple, boss_query: tuple, reset: tuple) -> None:
+        warps = [i for i, node in enumerate(nodes) if node.get("action") == "EventReserveBancChange"]
+        guards = {warp: len(nodes) + 5 * i for i, warp in enumerate(warps)}
+        for node in nodes:
+            if isinstance(node.get("next"), int) and node["next"] in guards:
+                node["next"] = guards[node["next"]]
+            if "cases" in node:
+                node["cases"] = {value: guards.get(target, target) for value, target in node["cases"].items()}
+        for warp in warps:
+            start = guards[warp]
+            nodes.extend([
+                {"actor": "GameDataActor", "query": "EventQueryIsGameDataEnum", "template": query,
+                 "set": {"GameDataName": self.WELL_QUEST_FLAG, "Value": "step04"},
+                 "cases": {0: start + 2, 1: start + 1}},
+                {"actor": "GameDataActor", "query": "EventQueryIsGameDataEnum", "template": query,
+                 "set": {"GameDataName": self.WELL_QUEST_FLAG, "Value": "BeforeBossRoom"},
+                 "cases": {0: start + 2, 1: warp}},
+                {"actor": "GameDataActor", "query": "EventQueryIsGameDataBool", "template": boss_query,
+                 "set": {"GameDataName": "BottomOfTheWell_Level_Room_06_Boss_Defeat"},
+                 "cases": {0: start + 4, 1: start + 3}},
+                {"actor": "ChallengeSystemActor", "action": "EventExecuteProgressChallengeStep",
+                 "template": reset, "next": warp},
+                {"actor": "ChallengeSystemActor", "action": "EventExecuteProgressChallengeStep",
+                 "template": reset, "set": {"StepName": "step05"}, "next": warp},
+            ])
 
     def _mw_pouch_actions(self, flow: bytes, entry: str) -> tuple[bytes, list[str]]:
         """Multiworld items given by the game's pouch action (ocarinas, strength; mw_items.POUCH_ACTION_ITEMS), at
