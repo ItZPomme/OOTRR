@@ -1499,7 +1499,9 @@ not change) **[game]**.
   items have `Large`, Heart Piece / Gold Token `Medium`, Heart Container `Heart`): Link still started the get
   animation. A real rupee (`Obj_Rupee_*`) is picked up without any script, so nothing could mark its pot as emptied.
 - The emptied object (a respawning clone) and the original swap on the pot's flag with `IsCheckLazy` on both, so the
-  swap waits for the area to reload (a live swap showed the original grass again under Link).
+  swap waits for the area to reload. **Known issue, left as is**: once the item under a grass tuft is taken, the
+  original grass shows again under Link (still seen with the lazy presence; the drawing `Obj_Plant_Grass_A_04`, linked
+  by `Reference`, is the guess).
 
 ## Leads not followed through
 
