@@ -258,6 +258,7 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
         builder.gift_edits = {f: [tuple(e) for e in v] for f, v in (patch.get("gift_changes") or {}).items()}
         builder.gift_progressive = patch.get("gift_progressive") or {}
         builder.ground_chains = patch.get("ground_chains") or []
+        builder.pot_generic = patch.get("pot_generic") or {}
         builder.pickup_prices = shop_prices
         if shop_levels_plan:
             builder.shop_sold = shop_levels_plan["sold"]

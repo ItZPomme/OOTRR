@@ -180,7 +180,7 @@ class ModBuilder:
         )
         if self.given_flags:
             flows.add(self.WINDMILL_FLOW)
-        if self.ground_chains or self.pot_own:
+        if self.ground_chains or self.pot_own or self.pot_generic:
             flows |= set(self.GROUND_FLOWS)
         if self.shop_sold:
             flows.add(self.SHOP_FLOW)
@@ -272,7 +272,7 @@ class ModBuilder:
             if self.shop_sold and flow == self.SHOP_FLOW:
                 new, shop_report = self._shop_sold_flags(new)
                 report += [f"{flow}: {r}" for r in shop_report]
-            if (self.ground_chains or self.pot_own) and flow in self.GROUND_FLOWS:
+            if (self.ground_chains or self.pot_own or self.pot_generic) and flow in self.GROUND_FLOWS:
                 new, ground_report = self._progressive_ground(new, self.GROUND_FLOWS[flow])
                 report += [f"{flow}: {r}" for r in ground_report]
             if flow == self.DAMPE_FLOW:
@@ -1755,10 +1755,19 @@ class ModBuilder:
             for _, _, old, steps in entries:
                 if self._silent_gift(old, steps):
                     gifts.update({f"gift:{step[0]}": (step[0],) for step in steps})
-        for item in sorted({i for i, _ in self.pot_own.values() if i.startswith("TBox_Rupee_")}):
-            gifts[f"rupee:{item}"] = (item,)  # Navi names the rupee taken from a shuffled object
+        for item in self._pot_steps():
+            gifts[f"pot:{item}"] = (item,)  # Navi names what Link takes from a shuffled object
         numbers = list(reversed(NUMBERS))
         return {key: (numbers[i], items) for i, (key, items) in enumerate(sorted(gifts.items()))}
+
+    def _pot_steps(self) -> list[str]:
+        """Every item Link can get from a shuffled object (a progressive chain: each of its steps)."""
+        steps: set[str] = set(self.pot_generic.values())
+        for item, _ in self.pot_own.values():
+            chain = next((c for c in self.ground_chains if c[-1][0] == item and not c[0][1].startswith("Weapon_")),
+                         [[item, item]])
+            steps.update(step[0] for step in chain)
+        return sorted(steps)
 
     def _fast_navi_node(self, flow: bytes, key: str) -> tuple[bytes, dict]:
         from .formats.evfl import ensure_actor_member, find_action
@@ -2083,9 +2092,10 @@ class ModBuilder:
         names = ", ".join("/".join(s[0] for s in d["steps"]) for d in self.drop_chains)
         return [f"{self.DROP_ACTOR}: progressive drops by table ({names})"]
 
-    def _ground_pre_add(self, flow: bytes, window: int, after: int, templates: dict) -> bytes:
-        """Step 1 of the ground chains (see GROUND_FLOWS)."""
-        from .formats.evfl import ensure_actor_member, insert_flow
+    def _ground_pre_add(self, flow: bytes, window: int, after: int, templates: dict) -> tuple[bytes, int]:
+        """Step 1 of the ground chains (see GROUND_FLOWS). Returns the flow and the step of the pots' own questions
+        (past the waits), where the entry shortcut of the shuffled objects jumps to."""
+        from .formats.evfl import _flowchart_full, ensure_actor_member, insert_flow
 
         pq = ("PouchSystemActor", "EventQueryIsExistInPouch")
         sq, sa = ("GameDataActor", "EventQueryIsGameDataString64"), ("GameDataActor", "EventTriggerSetGameDataString64")
@@ -2146,25 +2156,17 @@ class ModBuilder:
             if len(nodes) == give_at[steps[-1][0]]:
                 for s, (step, _) in enumerate(steps):
                     at = len(nodes)
-                    if step.startswith("TBox_Rupee_"):
-                        # a rupee has no "You got" window: it is added, Navi says what Link got, and the pickup goes
-                        # away (the entry shortcut of _rupee_shortcut skips Link's get animation)
-                        flow, navi = self._fast_navi_node(flow, f"rupee:{step}")
-                        nodes += [{"actor": sa[0], "action": sa[1], "template": templates["set_string"],
-                                   "set": {"GameDataName": self.PICKUP_NAME, "Value": step}, "next": at + 1},
-                                  {"actor": self.POUCH_ACTION[0], "action": self.POUCH_ACTION[1],
-                                   "template": templates["add"], "set": {"Actor": step}, "next": at + 2},
-                                  dict(navi, next=at + 3),
-                                  {"actor": "PouchContentGuestPerformer", "action": "EventTriggerRequestDeath",
-                                   "template": templates["death"], "next": {"event": after}}]
-                        continue
+                    # No get window (Link's get animation was cancelled and froze him for half a second): the item
+                    # is added silently, Navi says what Link got, and the pickup goes away (the entry shortcut of
+                    # _pickup_shortcut skips Link's get animation)
+                    flow, navi = self._fast_navi_node(flow, f"pot:{step}")
                     nodes += [{"actor": sa[0], "action": sa[1], "template": templates["set_string"],
                                "set": {"GameDataName": self.PICKUP_NAME, "Value": step}, "next": at + 1},
-                              {"actor": self.POUCH_ACTION[0], "action": self.SET_FOR_WINDOW,
-                               "template": templates["window"], "set": {"Actor": step}, "next": at + 2},
-                              {"copy_event": window, "next": at + 3},
                               {"actor": self.POUCH_ACTION[0], "action": self.POUCH_ACTION[1],
-                               "template": templates["add"], "set": {"Actor": step}, "next": {"event": after}}]
+                               "template": templates["add"], "set": {"Actor": step}, "next": at + 2},
+                              dict(navi, next=at + 3),
+                              {"actor": "PouchContentGuestPerformer", "action": "EventTriggerRequestDeath",
+                               "template": templates["death"], "next": None}]
         for number, (chain, questions) in enumerate(blocks):
             start = len(nodes)
             fixes = sorted({t[1] for _, yes, no in questions for t in (yes, no)
@@ -2212,16 +2214,20 @@ class ModBuilder:
                     nodes.append({"actor": self.POUCH_ACTION[0], "action": self.POUCH_ACTION[1],
                                   "template": templates["add"], "set": {"Actor": container},
                                   "next": {"event": after}})
+        pots_entry = _flowchart_full(flow)["n_events"] + self.WAIT_FRAMES  # past the waits (the nodes are appended)
         new, _ = insert_flow(flow, None, nodes, before=window)
-        return new
+        return new, pots_entry
 
-    def _rupee_shortcut(self, flow: bytes, templates: dict) -> bytes:
-        """At the start of Dm_SY_Get: a rupee of a shuffled object goes straight to the simple pickup path
-        (PouchAddItem, event 9), so Link does not play the get animation. The pickup's name is read first."""
+    def _pickup_shortcut(self, flow: bytes, templates: dict, window_add: int, pots_entry: int) -> bytes:
+        """At the start of Dm_SY_Get: the item of a shuffled object goes straight to the simple pickup path
+        (PouchAddItem, event 9), so Link does not play the get animation. The pickup's name is read first, after a few
+        frames; a pickup tracked one by one then goes to the pots' questions (past their own waits), the others add their
+        item at once. The event ends right after the pickup is removed (its length is how long Link is held)."""
         from .formats.evfl import ensure_actor_member, insert_flow
 
-        rupees = sorted(p for p, (item, _) in self.pot_own.items() if item.startswith("TBox_Rupee_"))
-        if not rupees:
+        own, generic = sorted(self.pot_own), sorted(self.pot_generic)
+        names = own + generic
+        if not names:
             return flow
         sq = ("GameDataActor", "EventQueryIsGameDataString64")
         flow = ensure_actor_member(flow, sq[0], "query", sq[1])
@@ -2230,10 +2236,21 @@ class ModBuilder:
         nodes += [{"actor": "EventSystemActor", "action": "EventWait", "template": templates["wait"],
                    "next": k + 2} for k in range(waits)]
         first = len(nodes)
-        for i, pickup in enumerate(rupees):
+        tail = first + len(names)  # the pots' generic pickups: add its item (the pickup's own), say it, go away
+        for i, pickup in enumerate(names):
+            if pickup in self.pot_generic:
+                yes = tail + 3 * generic.index(pickup)
+            else:
+                yes = {"event": pots_entry}
             nodes.append({"actor": sq[0], "query": sq[1], "template": templates["string"],
                           "set": {"GameDataName": self.PICKUP_NAME, "Value": pickup},
-                          "cases": {0: {"event": 9}, 1: first + i + 1 if i + 1 < len(rupees) else "old"}})
+                          "cases": {0: yes, 1: first + i + 1 if i + 1 < len(names) else "old"}})
+        for pickup in generic:
+            at = len(nodes)
+            flow, navi = self._fast_navi_node(flow, f"pot:{self.pot_generic[pickup]}")
+            nodes += [{"copy_event": window_add, "next": at + 1}, dict(navi, next=at + 2),
+                      {"actor": "PouchContentGuestPerformer", "action": "EventTriggerRequestDeath",
+                       "template": templates["death"], "next": None}]
         flow, _ = insert_flow(flow, "Dm_SY_Get", nodes)
         return flow
 
@@ -2274,9 +2291,9 @@ class ModBuilder:
         if self.SET_FOR_WINDOW not in line or "'Item_Arrow_Light'" not in line:
             raise KeyError(f"{self.WINDOW_TEMPLATE[0]}: unexpected step {self.WINDOW_TEMPLATE[1]}")
         templates["window"] = (boss, event_params(boss, self.WINDOW_TEMPLATE[1]))
-        flow = self._ground_pre_add(flow, window, before, templates)
+        flow, pots_entry = self._ground_pre_add(flow, window, before, templates)
         if window == 11:
-            flow = self._rupee_shortcut(flow, templates)
+            flow = self._pickup_shortcut(flow, templates, add_own, pots_entry)
         nodes: list[dict] = []
 
         def owned(step: list[str], yes, no) -> dict:
@@ -2391,6 +2408,7 @@ class ModBuilder:
     merchant_variants: list = []
     extra_saved_bools: list = []
     pot_own: dict = {}  # {pickup actor: (item, saved flag)}: pots tracked one by one (patch.pot_own_pickups)
+    pot_generic: dict = {}  # {pickup actor: item}: the other pots' pickups, shared by the pots holding the item
     extra_bool_exps: dict = {}
 
     def _write_merchant_variants(self, out_romfs: Path) -> dict[str, dict[str, dict]]:
@@ -3585,10 +3603,14 @@ class ModBuilder:
                         actor["Gyaml"] = pot_tint.variant_actor(old, tint, respawn)
                         if flag:
                             pot_variants.add((old, False, True))
-                            actor["Presence"] = pot_tint.presence(flag, True)
+                            # lazy as the copy's: a live change of this actor's presence once the item is taken made the grass's
+                            # drawing (Obj_Plant_Grass_A_04, Reference link) show again right under Link (reported in game, the cause is
+                            # a guess)
+                            actor["Presence"] = pot_tint.presence(flag, True, lazy=True)
                             clone_hash = (actor["Hash"] * 0x9E3779B1 + 777) & 0xFFFFFFFFFFFFFFFF
                             clone = {"Hash": clone_hash, "Gyaml": pot_tint.variant_actor(old, False, True),
-                                     "Presence": pot_tint.presence(flag, False), "DropActor": original_drop}
+                                     "Presence": pot_tint.presence(flag, False, lazy=True),
+                                     "DropActor": original_drop}
                             if actor.get("Links"):  # grass: its Reference link to the tuft drawing, from the copy
                                 clone["Links"] = [dict(l, Src=type(l["Src"])(clone_hash)) for l in actor["Links"]]
                             added.append((actor, clone))

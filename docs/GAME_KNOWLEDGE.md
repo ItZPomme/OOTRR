@@ -1487,6 +1487,20 @@ not change) **[game]**.
 - PowerShell 5 adds a UTF-8 BOM with `Set-Content -Encoding utf8`: breaks JSON files.
 - Windows paths too long: build in a temporary folder then copy.
 
+## Pots, crates, grass and rocks (shuffled breakables) **[game]** (2026-12-05, Longshot, seed 14)
+
+- Their drops are custom pickups (copies of `Obj_Heart_Container`) or, for rupees and items with several copies,
+  pickups of their own (`OWN%ITEM`, `patch.pot_own_pickups`). Picking one up runs `Dm_SY_Get`; the PC-built mod jumps
+  over the get window: silent add, Navi balloon "You got X!", `RequestDeath` (`ModBuilder._pickup_shortcut`). Link
+  still stops about 0.05 s (any pickup script holds him; measured with the control pipe, was 0.12-0.14 s with the
+  cancelled get animation).
+- **Tried and dropped**: a pickup made from `Obj_Rupee_Green` (auto-catch attention, `DefaultAutoGet`), its pouch
+  parameters without `GetType` / `PlayGetEventManyTimes`, and RSDB `PouchActorInfo.PouchGetType = Small` (the rupee's;
+  items have `Large`, Heart Piece / Gold Token `Medium`, Heart Container `Heart`): Link still started the get
+  animation. A real rupee (`Obj_Rupee_*`) is picked up without any script, so nothing could mark its pot as emptied.
+- The emptied object (a respawning clone) and the original swap on the pot's flag with `IsCheckLazy` on both, so the
+  swap waits for the area to reload (a live swap showed the original grass again under Link).
+
 ## Leads not followed through
 
 - **In-game** settings menu: done with native code (exlaunch), see `native/README.md`.

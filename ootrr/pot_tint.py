@@ -34,8 +34,10 @@ def variant_actor(actor: str, tint: bool, respawn: bool) -> str:
     return actor + (SUFFIX if tint else "") + (RESPAWN_SUFFIX if respawn else "")
 
 
-def presence(flag: str, negation: bool) -> dict:
-    return {"FlagName": flag, "IsCheckLazy": False, "IsNegation": negation}
+def presence(flag: str, negation: bool, lazy: bool = False) -> dict:
+    """lazy: the flag is only read when the area loads (the empty object that comes back once the item is taken must
+    not appear at once, while Link is still next to the pickup)."""
+    return {"FlagName": flag, "IsCheckLazy": lazy, "IsNegation": negation}
 
 
 # non-pot actors that can be tinted: (model project, model name, albedo texture). Every name changes by one letter

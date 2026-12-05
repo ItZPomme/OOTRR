@@ -432,6 +432,7 @@ def pot_changes(patch: dict[str, Any], pickups: dict[str, str]) -> dict[int, dic
     native = patch.get("ground_native", {})
     changes: dict[int, dict] = {}
     made: dict[str, str] = {v: k for k, v in pickups.items()}
+    generic = patch["pot_generic"] = {}  # {pickup actor: item} of the pots' pickups that are not tracked one by one
     tint = bool((patch.get("settings") or {}).get("unchecked_tint"))
     once = Counter(c["item"] for c in patch["chests"])
     chained = {step for chain in patch.get("ground_chains") or [] for step, _ in chain}
@@ -466,6 +467,8 @@ def pot_changes(patch: dict[str, Any], pickups: dict[str, str]) -> dict[int, dic
             actor = f"{PICKUP_PREFIX}{len(pickups):03d}"
             pickups[actor] = item
             made[item] = actor
+        if not own_flag:  # a pickup shared by every pot holding this item: ModBuilder.pot_generic
+            generic[actor] = item
         for h in loc["hashes"]:
             changes[int(h)] = {"Drop__DropActor": actor}
             respawn = True  # every pot comes back: a rupee pot is farmable without harm, an item pot never loses it
