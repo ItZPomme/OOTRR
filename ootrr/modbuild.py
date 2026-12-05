@@ -1332,17 +1332,24 @@ class ModBuilder:
     FIELD_BGM_TEMPLATE = ("Goto_HyruleCastle", "BgmName", "BGM_HyruleField")
 
     def _field_arrival_bgm(self, flow: bytes) -> tuple[bytes, list[str]]:
-        from .formats.evfl import ensure_actor_member, find_action_event, event_params, insert_flow
+        from .formats.evfl import (ensure_actor_member, entry_event, find_action_event, event_params, insert_flow,
+                                   tail_ends)
 
         src = self.codec.decompress(self.romfs / "Event" / "EventFlow" / f"{self.FIELD_BGM_TEMPLATE[0]}.bfevfl.zs")
         step = find_action_event(src, "SoundSystemActor", "EventTriggerSoundStartSceneBgm", *self.FIELD_BGM_TEMPLATE[1:])
         if step is None:
             raise KeyError(f"{self.FIELD_BGM_TEMPLATE[0]}: field BGM step not found")
         flow = ensure_actor_member(flow, "SoundSystemActor", "action", "EventTriggerSoundStartSceneBgm")
-        flow, _ = insert_flow(flow, self.FIELD_ARRIVE_ENTRY,
-                              [{"actor": "SoundSystemActor", "action": "EventTriggerSoundStartSceneBgm",
-                                "template": (src, event_params(src, step)), "next": "old"}])
-        return flow, [f"{self.FIELD_ARRIVE_ENTRY}: starts {self.FIELD_BGM_TEMPLATE[2]}"]
+        node = {"actor": "SoundSystemActor", "action": "EventTriggerSoundStartSceneBgm",
+                "template": (src, event_params(src, step)), "next": "old"}
+        # Again just before the entry's last step: the owl starts it near the end of its scene, and a start at the
+        # beginning of the arrival alone stayed silent when the owl is never requested (skip_child_zelda, open
+        # forest: multiworld seed 6C2E2ED049) [files; to validate in game]
+        tails = tail_ends(flow, entry_event(flow, self.FIELD_ARRIVE_ENTRY))
+        if tails and len(tails) == 1:
+            flow, _ = insert_flow(flow, None, [dict(node)], before=tails[0])
+        flow, _ = insert_flow(flow, self.FIELD_ARRIVE_ENTRY, [dict(node)])
+        return flow, [f"{self.FIELD_ARRIVE_ENTRY}: starts {self.FIELD_BGM_TEMPLATE[2]} (start and end)"]
 
     DEKU_MEETING_FLOW = "Meet_DekuTree"
     DEKU_MEETING_SCENE = "Dm_Kokiri_0075"

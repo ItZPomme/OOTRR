@@ -1551,7 +1551,10 @@ class World:
             # Navi stops Link at the Lost Woods entrance (NaviStop_01..03, Dm_SY_BancChangeArrive): the talk is
             # skipped once this HaveTalked flag is set; the quest step after it still runs [files]
             flags["HaveTalked_Special.Dm_SY_BancChangeArrive_Get_StoneOfFire_ArriveFromKokiri_Event312"] = True
+            from .mw_navi import NUMBERS as OWN_BALLOONS  # the mod's own balloons (gifts, pickups, multiworld) stay free
             for n in _read_json(DATA_DIR / "navi_balloons.json")["types"]:  # Navi's area balloons stay quiet
+                if n in OWN_BALLOONS:
+                    continue
                 flags[f"HavePlayedNaviBalloonMessage.type{n:03d}"] = True
             flags["HavePlayedEvent.Dm_Kokiri_0070"] = True  # fog over the tree's face until then (map presence only)
             flags["HavePlayedEvent.Dm_Kokiri_0075"] = True
