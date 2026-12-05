@@ -507,8 +507,15 @@ confirmed.
   not be created because the scene only loads its own item actors, here the two bullet bags). Naming a bag instead
   gave the bag as well. Now (`ModBuilder._progressive_gift`, ocarina steps): the copies name `TBox_Rupee_Green` (no
   actor needed, gives nothing; the script already does it when the wallet is full), the ocarina is added by the pouch
-  action (as Saria's scene), then `Npc_Navi.EventTalk` says "You got X!" with a `NaviChat` label of the fast-gift
-  balloons. A balloon asked for in this cutscene (`EventNaviRequestBallonMessage`) was never shown **[game]**.
+  action (as Saria's scene). A balloon asked for in this cutscene (`EventNaviRequestBallonMessage`) was never shown
+  **[game]**, so the scene's own get display is skipped (silent pouch add) and Navi says "You got X!" in a balloon after
+  the scene. The gift sets the saved Int `OoTRR.GiftBalloon` to a code of its item. **Scenes played by another script's
+  `EventTransition`** (`ModBuilder.GIFT_PARENTS`: Lost Woods target, Great Fairies, Goron Ruby, Spirit, Time Temple
+  scenes): the parent script asks for the balloon right after the transition (Int branch, then the Int is cleared)
+  **[game]** (Lost Woods target, 2026-12-04: Navi spoke; the others not tested yet). **Other gifts** (NPC and minigame
+  scripts): the same Int branch is put before each last step of the script (`evfl.tail_ends`, which follows a fork's
+  join), or the balloon comes right after the gift if it is the last step **[files]**. The one script whose end is a
+  join (`LostWood_ScrubForestStageElder_SkullMaskFirst`) keeps the old rupee display and the `Npc_Navi.EventTalk` box.
 - The HC Great Fairy flow (`Dm_FairyFountain_Power`) calls `ActionGuide:OpenActionGuideSceenForce` after the reward, for the magic guide. If that
   reward is shuffled away from `Item_FairyBless_MP`, the mod skips the stale guide call **[files]** (not validated in game).
 - **Great Fairies need Din's Fire in the vanilla game [files]** (reported by players 2026-11-30): after Zelda's Lullaby,

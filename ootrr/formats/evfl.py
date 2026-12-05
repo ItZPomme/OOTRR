@@ -405,6 +405,78 @@ def retarget_subflows(d: bytes, edits: list[tuple[int, str, dict[str, str]]]) ->
     return _redirect_slots(d, groups)[0]
 
 
+def _successors(d: bytes, i: int) -> list[int] | None:
+    """Steps that can follow step `i` (a fork: its branches, then its join); None for a step without a next step
+    (an action or call that ends its branch, a switch case that ends the script) or a kind that is not known."""
+    ev = _flowchart_full(d)["events"]
+    o = ev + i * EVENT_SIZE
+    kind = d[o + 8]
+    if kind in (EV_ACTION, EV_SUBFLOW, EV_JOIN):
+        nxt = struct.unpack_from("<H", d, o + 0x0A)[0]
+        return [] if nxt == NO_EVENT else [nxt]
+    if kind == EV_SWITCH:
+        n = struct.unpack_from("<H", d, o + 0x0A)[0]
+        cases = _q(d, o + 0x18)
+        nxt = [struct.unpack_from("<H", d, cases + 8 * c + 4)[0] for c in range(n)]
+        return None if NO_EVENT in nxt else nxt
+    if kind == EV_FORK:
+        n, join = struct.unpack_from("<HH", d, o + 0x0A)
+        forks = _q(d, o + 0x10)
+        return [struct.unpack_from("<H", d, forks + 2 * c)[0] for c in range(n)] + [join]
+    return None
+
+
+def tail_ends(d: bytes, event: int) -> list[int] | None:
+    """The steps where the script ends after `event`: actions and subflow calls without a next step, reached from the
+    step that follows `event`. A step that only ends a fork branch is not the end of the script: the script goes on
+    after the fork's join, so the end is looked for from there. [] if `event` is the last step; None if the end cannot
+    be told apart safely (a join or a switch case that ends the script)."""
+    fc = _flowchart_full(d)
+    ev = fc["events"]
+    first = struct.unpack_from("<H", d, ev + event * EVENT_SIZE + 0x0A)[0]
+    if first == NO_EVENT:
+        return []
+    forks = {i: _successors(d, i) for i in range(fc["n_events"]) if d[ev + i * EVENT_SIZE + 8] == EV_FORK}
+
+    def branch(fork: int) -> set[int]:  # steps inside the branches of `fork`, before its join
+        *starts, join = forks[fork]
+        seen: set[int] = set()
+        todo = [i for i in starts if i != NO_EVENT]
+        while todo:
+            i = todo.pop()
+            if i in seen or i == join:
+                continue
+            seen.add(i)
+            nxt = _successors(d, i)
+            if nxt:
+                todo += [j for j in nxt if j != NO_EVENT]
+        return seen
+
+    inside = {f: branch(f) for f in forks if forks[f]}
+    ends: list[int] = []
+    seen: set[int] = set()
+    todo = [first]
+    while todo:
+        i = todo.pop()
+        if i == NO_EVENT or i in seen:
+            continue
+        seen.add(i)
+        nxt = _successors(d, i)
+        if nxt is None:
+            return None
+        if nxt:
+            todo += nxt
+            continue
+        enclosing = [f for f, steps in inside.items() if i in steps]
+        if not enclosing:
+            if d[ev + i * EVENT_SIZE + 8] == EV_JOIN:
+                return None
+            ends.append(i)
+        else:  # the end of a branch: the script goes on after the join of the innermost fork
+            todo.append(forks[min(enclosing, key=lambda f: len(inside[f]))][-1])
+    return sorted(ends)
+
+
 def insert_flow(d: bytes, entry: str | None, nodes: list[dict], before: int | None = None) -> tuple[bytes, list[str]]:
     """Insert a small event graph at the start of an entry point or before an event.
 
