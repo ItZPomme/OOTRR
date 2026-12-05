@@ -358,6 +358,21 @@ EXTRA_SKIPPED = ("Dm_HrlField_0080",
 # when Link enters the entrance area while Dm_HrlField_0010 is unseen and the quest is at Step01 [files]. Marking
 # 0005 / 0010 as seen at the start left the field silent (reported in game 2026-11-27). Its three timelines are replaced
 # with their flag instead (timeline_skips), so it runs at once without any cutscene.
+# skip_cutscenes=safe: Kaepora's introductions of the zones and the first-arrival pan of Lake Hylia. Played by logic
+# modules (area triggers) and, for two of them, by a parent script's transition that lets the timeline fade the screen
+# back in. No state of their own (no flag, item or quest action) [files]. Their start entry is replaced with a
+# one-frame wait (ModBuilder._stub_scene), their flag is set by the game when the event ends.
+ZONE_INTRO_SCENES = ("Dm_HrlField_0030", "Dm_HrlField_0040", "Dm_HrlField_0050", "Dm_GerudoValley_0000",
+                     "Dm_ZoraRiver_0000", "Dm_ZoraRiver_0005", "Dm_LakeHrl_0000")
+# First-arrival demos of areas and dungeons: the map actor of the way in starts the scene (InitEventName, while its
+# HavePlayedEvent flag is false) or a logic module requests it; it opens with the loading fade, shows the camera and
+# the place-name card, and Navi's balloon [files]. Their only state is listed in ModBuilder.STUB_EFFECTS.
+ARRIVAL_SCENES = ("Goto_FireTemple", "Goto_GerudoTrainingGround", "Goto_IceCave", "Goto_KakarikoWells",
+                  "Goto_SacredForest", "Goto_ShadowTemple", "Goto_SpiritTemple", "Goto_WaterTemple", "Goto_ZoraRiver",
+                  "Dm_TimeTemple_0000", "Dm_DodongoCave_0000", "Dm_ForestTemple_0000", "Dm_LonLon_0010",
+                  "Dm_LakeHrl_0003", "Dm_LakeHrl_0005")
+# the parents whose transition to these scenes has FadeInTypeEventEnd 0: replaced like a skippable timeline (flag + fade-in)
+ZONE_INTRO_PARENTS = {"Get_StoneOfWater": ["Dm_ZoraRiver_0000"], "Dm_SY_BancChangeArrive": ["Dm_LakeHrl_0000"]}
 FIELD_OWL_SCENES = ("Goto_HyruleCastle", ("Dm_HrlField_0000", "Dm_HrlField_0005", "Dm_HrlField_0010"))
 # Cycle jour / nuit de la plaine : en quittant la forêt (Goto_HyruleCastle:KokiriForest_ArriveLostWood, étape
 # 182), le jeu pose HyruleField_ChangeENV = vrai ; la plaine enfant prend alors la palette
@@ -483,6 +498,14 @@ LOCATIONS_SHOWN_IN_DEMO = (
     "LonLonRanch", "Market", "SacredForestMeadow", "ShadowTemple", "SpiritTemple", "TimeTemple",
     "WaterTemple", "ZoraDomain", "ZoraFountain", "ZoraRiver",
 )
+# Locations that show their name (and map) the first time Link enters them: the 33 above plus 3 without the
+# demo field. skip_cutscenes=safe marks all of them as visited from the start (IsVisitLocation.<name>), so no
+# name card is shown on a first visit, dungeons and temples included.
+DEKU_MOUTH_FLAG = "KokiriForest_Meet_DekuTree_OpenDekuTreeMouth"  # read by the tree's AI (OpendMouth_Child)
+# Navi's balloons of the Lost Woods (area triggers in the logic modules LostWood_Child_Prefab_b943: scrub stage,
+# type248, and LostWood_Adult_Prefab_b5e7: Skull Kid area, type141) play while their HavePlayedNaviBalloonMessage
+# flag is false [files]; set from the start with skip_cutscenes=safe so Navi stays quiet there.
+LOCATIONS_NEVER_ANNOUNCED = LOCATIONS_SHOWN_IN_DEMO + ("HountedWasteland", "InsideGanonCastle", "LostWood")
 # skip_cutscenes=safe : drapeaux « déjà fait » pour des interruptions sans objet
 SKIP_FLAGS = (
     # forêt Kokiri déjà découverte : pas de carte « Forêt Kokiri » à la sortie de la maison (sa scène
@@ -1525,6 +1548,16 @@ class World:
                 flags[name] = True
             for name in list(_read_json(path)["skippable"]) + list(EXTRA_SKIPPED):
                 flags[f"HavePlayedEvent.{name}"] = True
+            # Navi stops Link at the Lost Woods entrance (NaviStop_01..03, Dm_SY_BancChangeArrive): the talk is
+            # skipped once this HaveTalked flag is set; the quest step after it still runs [files]
+            flags["HaveTalked_Special.Dm_SY_BancChangeArrive_Get_StoneOfFire_ArriveFromKokiri_Event312"] = True
+            for n in _read_json(DATA_DIR / "navi_balloons.json")["types"]:  # Navi's area balloons stay quiet
+                flags[f"HavePlayedNaviBalloonMessage.type{n:03d}"] = True
+            flags["HavePlayedEvent.Dm_Kokiri_0070"] = True  # fog over the tree's face until then (map presence only)
+            flags["HavePlayedEvent.Dm_Kokiri_0075"] = True
+            flags[DEKU_MOUTH_FLAG] = True  # the Great Deku Tree's mouth is open from the start (no meeting scene)
+            for name in LOCATIONS_NEVER_ANNOUNCED:  # no place-name card on the first visit
+                flags[f"IsVisitLocation.{name}"] = True
         return flags
 
     def removed_actors(self) -> list[int]:
@@ -1796,6 +1829,12 @@ class World:
         if self.settings.get("skip_cutscenes") == "safe":
             # après l'achat du bouclier Mojo, la vendeuse lance le tutoriel du bouclier d'une autre Kokiri
             skips.setdefault("Npc_Kokiri_001_Shop_Child", []).append("DekuShield_TutorialTalk")
+            # Navi's tutorial on entering the Deku Tree (arrival script, after Dm_Deku_0000): its action guide is set at
+            # the start (NAVI_GUIDE_FLAG); the quest step MeetBoss that follows is kept
+            skips.setdefault("Dm_SY_BancChangeArrive", []).append("Hint_Dungeon_Tutorial_Event")
+            # the Great Deku Tree's meeting: its entry is replaced by ModBuilder._skip_deku_meeting (this skip only
+            # lists the script and switches that on)
+            skips.setdefault("Meet_DekuTree", []).append("Dm_Kokiri_0070")
         # cycle jour / nuit (tous réglages) : voir FIELD_FIRST_PALETTE_STEP
         skips.setdefault(FIELD_FIRST_PALETTE_STEP[0], []).append(FIELD_FIRST_PALETTE_STEP[1])
         # Hyrule Field music after leaving the forest (all settings): see FIELD_BGM_STOP_STEP
@@ -1828,10 +1867,20 @@ class World:
                 if k.startswith("HavePlayedEvent.") and v is True}
         table = {flow: list(scenes) for flow, scenes in data.get("timeline_skips", {}).items()}
         table.setdefault(FIELD_OWL_SCENES[0], []).extend(s for s in FIELD_OWL_SCENES[1] if s not in table[FIELD_OWL_SCENES[0]])
+        for flow, scenes in ZONE_INTRO_PARENTS.items():
+            table.setdefault(flow, []).extend(s for s in scenes if s not in table.get(flow, []))
         skips = {flow: [s for s in scenes if s not in seen] for flow, scenes in table.items()}
         skips = {flow: scenes for flow, scenes in skips.items() if scenes}
         played = {s for scenes in skips.values() for s in scenes}
-        return skips, [s for s in data.get("timeline_fade_in", []) if s in played]
+        fade = set(data.get("timeline_fade_in", [])) | {s for v in ZONE_INTRO_PARENTS.values() for s in v}
+        return skips, sorted(s for s in fade if s in played)
+
+    def scene_stubs(self) -> dict[str, str]:
+        """skip_cutscenes=safe: scenes whose start is replaced (ModBuilder._stub_scene): {scene: kind}, "wait" for
+        ZONE_INTRO_SCENES, "arrival" (a fade-in first) for ARRIVAL_SCENES."""
+        if self.settings.get("skip_cutscenes") != "safe":
+            return {}
+        return {**{s: "wait" for s in ZONE_INTRO_SCENES}, **{s: "arrival" for s in ARRIVAL_SCENES}}
 
     def can_place(self, item: str, loc: Location) -> bool:
         """Contraintes d'emplacement : objets au sol limités, emplacements incertains sans progression."""

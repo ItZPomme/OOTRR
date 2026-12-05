@@ -153,7 +153,12 @@ class WorldTests(unittest.TestCase):
         from ootrr.world import FIELD_OWL_SCENES
         owl = set(FIELD_OWL_SCENES[1])
         self.assertLessEqual(owl, set(skips[FIELD_OWL_SCENES[0]]))
-        others = replaced - owl
+        # and Kaepora's zone introductions played through a parent's transition (world.ZONE_INTRO_PARENTS), which are
+        # logic-played scenes too: their flag is set when the replaced step runs, as after watching
+        from ootrr.world import ZONE_INTRO_PARENTS
+        zones = {s for scenes in ZONE_INTRO_PARENTS.values() for s in scenes}
+        self.assertLessEqual(zones, replaced)
+        others = replaced - owl - zones
         self.assertLessEqual(others, set(data["game_skippable"]) | set(data["timeline_gated"]))
         # the Deku Tree arrival event (Navi's tutorial, which unlocks the D-pad guide) must still run
         self.assertIn("Dm_Deku_0000", replaced)
@@ -166,7 +171,7 @@ class WorldTests(unittest.TestCase):
         self.assertIn("Dm_FireTemple_BossIn", data["logic_played"])
         self.assertFalse({f"HavePlayedEvent.{s}" for s in data["logic_played"]} & (seen - {ADULT_MAP_FLAG, NIGHT_FLAG,
                                                                                     SARIA_HOUSE_STOP_SEEN}))
-        self.assertFalse(replaced & set(data["logic_played"]))
+        self.assertFalse((replaced - zones) & set(data["logic_played"]))
         # every skippable timeline is either replaced, marked as seen at the start, played by a logic module or
         # deliberately kept
         covered = (replaced | set(data["timeline_kept"]) | set(data["logic_played"])

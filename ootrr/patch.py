@@ -87,6 +87,7 @@ def build_patch(world: World, result: Result, seed_hash: str, remote_chains: boo
         "event_skips": event_skips,
         "timeline_skips": world.timeline_skips()[0],
         "timeline_fade_in": world.timeline_skips()[1],
+        "scene_stubs": world.scene_stubs(),
         "rsdb_changes": rsdb,
         "key_events": {event: list(key) for event, key in key_events.items()},
         "pack_changes": world.pack_changes(),

@@ -169,6 +169,8 @@ class ModBuilder:
             | set(event_skips)
             | set(timeline_skips)
             | set(event_entry_gates)
+            | {self.FIELD_ARRIVE_FLOW}
+            | set(self.scene_stubs)
             | ({self.COLLAPSE_FLOW} if self.skip_collapse else set())
             | ({self.SCARECROW_FLOW} if self.free_scarecrow else set())
             | ({self.SKULLKID_FLOW} if self.short_memory_game else set())
@@ -260,6 +262,15 @@ class ModBuilder:
                 report += era_report
                 new, era_report = self._give_master_sword(new)
                 report += era_report
+            if flow in self.scene_stubs:
+                new, stub_report = self._stub_scene(new, flow, self.scene_stubs[flow])
+                report += [f"{flow}: {r}" for r in stub_report]
+            if flow == self.FIELD_ARRIVE_FLOW:
+                new, bgm_report = self._field_arrival_bgm(new)
+                report += [f"{flow}: {r}" for r in bgm_report]
+            if flow == self.DEKU_MEETING_FLOW and "Dm_Kokiri_0070" in event_skips.get(flow, ()):
+                new, deku_report = self._skip_deku_meeting(new)
+                report += [f"{flow}: {r}" for r in deku_report]
             if flow == self.ESCAPE_FLOW and "Dm_Kakariko_0025" in timeline_skips.get(flow, ()):
                 new, escape_report = self._fire_warp(new)
                 report += escape_report
@@ -1258,6 +1269,118 @@ class ModBuilder:
                 flow, _ = insert_flow(flow, None, nodes, before=step)
                 report.append(f"{scene}: step {step} replaced with its flag{' + fade-in' if scene in fade_in else ''}")
         return flow, report
+
+    # The Great Deku Tree's meeting (script Meet_DekuTree, played from Kokiri Forest) plays Dm_Kokiri_0070 (a timeline,
+    # replaced by _skip_timelines) then Dm_Kokiri_0075 (a flowchart: the tree talks, then C04 sets the Bool
+    # DEKU_MOUTH_FLAG, completes the quest Meet_DekuTree and starts Get_StoneOfForest at GoInside) [files]. Its effects
+    # are kept, the scene is not played; the mouth is also open from the new game (World.start_flags).
+    # Hyrule Field music after the forest exit (all settings). The exit (Goto_HyruleCastle:KokiriForest_ArriveLostWood)
+    # stops the BGM and only the owl at the field entrance starts BGM_HyruleField again (Kaepora_00, step 96), which
+    # is not requested when the castle quest is not at Step01 (Zelda skipped, door open) and was lost more than once
+    # [game: no music in the field whatever the settings, 2026-12-05]. The exit's arrival entry is used by that exit
+    # alone (no map names it), so it starts the field BGM itself (the owl then stops and restarts it: harmless).
+    # Scenes whose start entry is replaced with a one-frame wait (World.scene_stubs): Kaepora's introductions of the
+    # zones (field, Gerudo Valley, Zora's River, Lake Hylia). They change nothing but the camera, voices and BGM [files];
+    # a logic module requests them (area trigger) and the game sets their HavePlayedEvent flag when the event ends, as
+    # after watching. Marking them seen at the start is not the same [game, Fire Temple], so they still "play".
+    scene_stubs: dict = {}  # {scene: "wait" | "arrival"}
+    STUB_WAIT_TEMPLATE = ("Dm_SY_BancChangeArrive", 462)  # GameSystemActor.EventWait, Frames 1
+    # state the stubbed scene must still apply: ("setb", GameDataName) / ("progress", ChallengeName), copied from the
+    # scene's own steps (their values are kept). The others have none [files].
+    STUB_EFFECTS = {
+        "Dm_ForestTemple_0000": [("progress", "SageOfForest")],
+        "Dm_LonLon_0010": [("setb", "LonLonRanch_IsVisited_Child")],
+        "Dm_LakeHrl_0003": [("setb", "Npc_Kaepora_LakeHrl_Appeared_FromValley")],
+        "Dm_LakeHrl_0005": [("setb", "Npc_Kaepora_LakeHrl_Appeared_FromValley")],
+    }
+
+    def _stub_scene(self, flow: bytes, scene: str, kind: str) -> tuple[bytes, list[str]]:
+        """EntryPoint0 of `scene` becomes: [a fade-in, for an arrival scene that starts on the loading fade] then the
+        scene's state steps (STUB_EFFECTS) then the end (a one-frame wait when there is nothing else)."""
+        from .formats.evfl import (ensure_actor_member, event_params, find_action, find_action_event, insert_flow)
+
+        folder = self.romfs / "Event" / "EventFlow"
+        own = self.codec.decompress(folder / f"{scene}.bfevfl.zs")
+        nodes = []
+        if kind == "arrival":
+            door = self.codec.decompress(folder / f"{self.TIMELINE_TEMPLATE}.bfevfl.zs")
+            flow = ensure_actor_member(flow, "UISystemActor", "action", "EventEventFadeIn")
+            nodes.append({"actor": "UISystemActor", "action": "EventEventFadeIn",
+                          "template": (door, find_action(door, "UISystemActor", "EventEventFadeIn"))})
+        for what, name in self.STUB_EFFECTS.get(scene, ()):
+            if what == "setb":
+                actor, action, param = "GameDataActor", "EventTriggerSetGameDataBool", "GameDataName"
+            else:
+                actor, action, param = "ChallengeSystemActor", "EventExecuteProgressChallengeStep", "ChallengeName"
+            step = find_action_event(own, actor, action, param, name)
+            if step is None:
+                raise KeyError(f"{scene}: step {action} {name} not found")
+            flow = ensure_actor_member(flow, actor, "action", action)
+            nodes.append({"actor": actor, "action": action, "template": (own, event_params(own, step))})
+        if not nodes:
+            src = self.codec.decompress(folder / f"{self.STUB_WAIT_TEMPLATE[0]}.bfevfl.zs")
+            flow = ensure_actor_member(flow, "GameSystemActor", "action", "EventWait")
+            nodes.append({"actor": "GameSystemActor", "action": "EventWait",
+                          "template": (src, event_params(src, self.STUB_WAIT_TEMPLATE[1]))})
+        for i, node in enumerate(nodes):
+            node["next"] = i + 1 if i + 1 < len(nodes) else None
+        flow, _ = insert_flow(flow, "EntryPoint0", nodes)
+        return flow, [f"EntryPoint0 replaced ({kind}, {len(nodes)} steps)"]
+
+    FIELD_ARRIVE_FLOW = "Dm_SY_BancChangeArrive"
+    FIELD_ARRIVE_ENTRY = "Dm_SY_BancChangeArrive_HyruleField"
+    FIELD_BGM_TEMPLATE = ("Goto_HyruleCastle", "BgmName", "BGM_HyruleField")
+
+    def _field_arrival_bgm(self, flow: bytes) -> tuple[bytes, list[str]]:
+        from .formats.evfl import ensure_actor_member, find_action_event, event_params, insert_flow
+
+        src = self.codec.decompress(self.romfs / "Event" / "EventFlow" / f"{self.FIELD_BGM_TEMPLATE[0]}.bfevfl.zs")
+        step = find_action_event(src, "SoundSystemActor", "EventTriggerSoundStartSceneBgm", *self.FIELD_BGM_TEMPLATE[1:])
+        if step is None:
+            raise KeyError(f"{self.FIELD_BGM_TEMPLATE[0]}: field BGM step not found")
+        flow = ensure_actor_member(flow, "SoundSystemActor", "action", "EventTriggerSoundStartSceneBgm")
+        flow, _ = insert_flow(flow, self.FIELD_ARRIVE_ENTRY,
+                              [{"actor": "SoundSystemActor", "action": "EventTriggerSoundStartSceneBgm",
+                                "template": (src, event_params(src, step)), "next": "old"}])
+        return flow, [f"{self.FIELD_ARRIVE_ENTRY}: starts {self.FIELD_BGM_TEMPLATE[2]}"]
+
+    DEKU_MEETING_FLOW = "Meet_DekuTree"
+    DEKU_MEETING_SCENE = "Dm_Kokiri_0075"
+    DEKU_MOUTH_FLAG = "KokiriForest_Meet_DekuTree_OpenDekuTreeMouth"
+
+    DEKU_MEETING_ENTRY = "KokiriForest_Meet_DekuTree_MeetDekuTree_01"
+
+    def _skip_deku_meeting(self, flow: bytes) -> tuple[bytes, list[str]]:
+        """The meeting's entry now only applies the effects of its scenes (seen flags of Dm_Kokiri_0070 / 0075, the
+        mouth Bool, the quest steps) and ends: no player lock, fade, camera or timeline (the trigger zone in front of
+        the tree still starts it, but nothing shows)."""
+        from .formats.evfl import ensure_actor_member, event_params, find_action_event, insert_flow
+
+        src = self.codec.decompress(self.romfs / "Event" / "EventFlow" / f"{self.DEKU_MEETING_SCENE}.bfevfl.zs")
+        setb = find_action_event(src, "GameDataActor", "EventTriggerSetGameDataBool", "GameDataName", self.DEKU_MOUTH_FLAG)
+        done = find_action_event(src, "ChallengeSystemActor", "EventExecuteProgressChallengeStep", "ChallengeName",
+                                 "Meet_DekuTree")
+        goin = find_action_event(src, "ChallengeSystemActor", "EventExecuteProgressChallengeStep", "ChallengeName",
+                                 "Get_StoneOfForest")
+        if None in (setb, done, goin):
+            raise KeyError(f"{self.DEKU_MEETING_SCENE}: effects to copy not found")
+        tpl = lambda i: (src, event_params(src, i))
+        for actor, action in (("GameDataActor", "EventTriggerSetGameDataBool"),
+                              ("ChallengeSystemActor", "EventExecuteProgressChallengeStep")):
+            flow = ensure_actor_member(flow, actor, "action", action)
+        flag = lambda name, nxt: {"actor": "GameDataActor", "action": "EventTriggerSetGameDataBool",
+                                  "template": tpl(setb), "set": {"GameDataName": name}, "next": nxt}
+        nodes = [
+            flag("HavePlayedEvent.Dm_Kokiri_0070", 1),
+            flag(f"HavePlayedEvent.{self.DEKU_MEETING_SCENE}", 2),
+            flag(self.DEKU_MOUTH_FLAG, 3),
+            {"actor": "ChallengeSystemActor", "action": "EventExecuteProgressChallengeStep", "template": tpl(done),
+             "next": 4},
+            {"actor": "ChallengeSystemActor", "action": "EventExecuteProgressChallengeStep", "template": tpl(goin),
+             "next": None},
+        ]
+        flow, _ = insert_flow(flow, self.DEKU_MEETING_ENTRY, nodes)
+        return flow, [f"{self.DEKU_MEETING_ENTRY}: replaced with the effects of {self.DEKU_MEETING_SCENE}"]
 
     SCRUB_FLOW = "Enemy_Scrub_Business_Common"
     SCRUB_MSG_PREFIX = "OoTRR_Scrub_"

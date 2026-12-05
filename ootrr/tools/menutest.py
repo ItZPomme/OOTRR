@@ -136,6 +136,7 @@ def build(romfs: Path, out: Path, tokens: bool = True, start: str | None = None,
                   start_items=world.start_items() + list(give or []))
     actor_changes = {int(h): c for h, c in world.actor_changes().items()}
     mb.event_bools = world.event_bools()
+    mb.scene_stubs = dict(world.scene_stubs())
     mb.event_strings = world.event_strings()
     mb.schedule_flags = world.schedule_flags()  # Gerudo guards' member mode: the card
     if tokens:

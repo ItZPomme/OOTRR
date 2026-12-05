@@ -272,6 +272,7 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
         builder.event_bools = {f: [tuple(e) for e in v] for f, v in (patch.get("event_bools") or {}).items()}
         builder.event_strings = {f: [tuple(e) for e in v] for f, v in (patch.get("event_strings") or {}).items()}
         builder.schedule_flags = patch.get("schedule_flags") or {}
+        builder.scene_stubs = dict(patch.get("scene_stubs") or {})
         builder.build(changes, mod_dir / "romfs", flags, event_changes=event_changes or None,
                                 event_skips=skips, pickups=pickups or None,
                                 timeline_skips=patch.get("timeline_skips") or None,

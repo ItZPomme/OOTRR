@@ -1404,6 +1404,42 @@ not change) **[game]**.
   (`map_gates`) now keeps such scenes out of `skippable` and replaces only their transition step (`timeline_skips`)
   **[files; to validate in game]**.
 
+- **Place-name card on the first visit** (`UISystemActor.EventTriggerOpenLocationUI`, 36 flows: arrival scenes,
+  `Goto_*` dungeon entrances, `Dm_Kokiri_0045`...) **[files]**. `skip_cutscenes=safe` sets `IsVisitLocation.<name>`
+  for all 36 RSDB `Location` rows from the start (`LOCATIONS_NEVER_ANNOUNCED`; before, only Kokiri Forest was set and
+  the 3 rows without `IsShowLocationUIFirstTimeInDemo` kept the card). **To validate in game**: no name card in any
+  area / dungeon / temple, and the maps still work.
+
+- **Great Deku Tree meeting** (`Meet_DekuTree`, started by the `EventRequestActor` `KokiriForest_Meet_DekuTree_MeetDekuTree_01`):
+  `Dm_Kokiri_0070` (timeline) then `Dm_Kokiri_0075` (flowchart: the tree talks; entry C04 sets
+  `KokiriForest_Meet_DekuTree_OpenDekuTreeMouth`, completes the quest `Meet_DekuTree`, starts `Get_StoneOfForest` at
+  `GoInside`) **[files]**. With `skip_cutscenes=safe` the mouth Bool is true from the start and
+  `ModBuilder._skip_deku_meeting` replaces the transition to `0075` with those effects + a fade-in (a short black
+  blink remains) **[to validate in game]**.
+- **Navi in the Lost Woods**: area triggers of `LostWood_Child_Prefab_b943` (scrub stage) and
+  `LostWood_Adult_Prefab_b5e7` (Skull Kid area) request a Navi balloon until `HavePlayedNaviBalloonMessage.type248` /
+  `.type141` are true; set from the start with `skip_cutscenes=safe` **[files; to validate in game]**.
+
+- **Navi on entering the Deku Tree**: `Dm_SY_BancChangeArrive:InsideTheDekuTree_Arrive` calls
+  `NaviHint:Hint_Dungeon_Tutorial_Event` (Navi's lines + action guide 14) between `Dm_Deku_0000` and the quest step
+  `MeetBoss`. With `skip_cutscenes=safe` that sub-flow call is skipped (`World.event_skips`): the guide is set at
+  the start (`NAVI_GUIDE_FLAG`) and the quest step stays **[files; to validate in game]**.
+
+- **Hyrule Field music, again (2026-12-05)**: silent whatever the settings, although the owl fix (ROADMAP) was in
+  place. The map-less arrival entry `Dm_SY_BancChangeArrive:Dm_SY_BancChangeArrive_HyruleField` (only used by the
+  forest exit's map change, step 21) now starts `BGM_HyruleField` itself (`ModBuilder._field_arrival_bgm`, all
+  settings), whether or not the owl is requested **[files; to validate in game]**.
+
+- **Kaepora's zone introductions (2026-12-05)**: `Dm_HrlField_0030/0040/0050` (field), `Dm_GerudoValley_0000`,
+  `Dm_ZoraRiver_0000/0005` and the Lake Hylia arrival pan `Dm_LakeHrl_0000` are requested by logic modules (area
+  trigger + the owl's actors, some also read `IsVisitLocation.<zone>`) and have no state of their own (no flag, item
+  or quest action) **[files]**. They were in `logic_played`, so they still played. `skip_cutscenes=safe` now replaces
+  their start entry with a one-frame wait (`World.scene_stubs`, `ModBuilder._stub_scene`): the event ends at once and
+  the game sets the flag as after watching (a flag set up front is not the same, see the Fire Temple). The two
+  parents that play them with `FadeInTypeEventEnd` 0 (`Get_StoneOfWater`, `Dm_SY_BancChangeArrive`) get the usual
+  flag + fade-in replacement (`ZONE_INTRO_PARENTS`). Not touched: the Desert Colossus and Death Mountain Trail scenes
+  (not Kaepora) and the first-visit scenes of other zones **[to validate in game]**.
+
 ## In-game menu (title sequence)
 
 - Option rows of type 13 (OcarinaKeyAssign) are used as buttons ("Next Page" / "Start the Game"). A button row does
