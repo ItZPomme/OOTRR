@@ -513,9 +513,15 @@ confirmed.
   `EventTransition`** (`ModBuilder.GIFT_PARENTS`: Lost Woods target, Great Fairies, Goron Ruby, Spirit, Time Temple
   scenes): the parent script asks for the balloon right after the transition (Int branch, then the Int is cleared)
   **[game]** (Lost Woods target, 2026-12-04: Navi spoke; the others not tested yet). **Other gifts** (NPC and minigame
-  scripts): the same Int branch is put before each last step of the script (`evfl.tail_ends`, which follows a fork's
-  join), or the balloon comes right after the gift if it is the last step **[files]**. The one script whose end is a
-  join (`LostWood_ScrubForestStageElder_SkullMaskFirst`) keeps the old rupee display and the `Npc_Navi.EventTalk` box.
+  scripts): neither Navi's balloon (with the camera sent back to Link) nor `Npc_Navi.EventTalk` works there **[game]**
+  (Skull Mask Deku theater, Longshot 2026-12-04: no text, the Int stayed set, the script stopped at the Navi action:
+  Navi is not one of the event's actors). The same Int branch is put before each last step of the script
+  (`evfl.tail_ends`, which follows a fork's join; a join that ends the script makes the end of the branch before it the
+  end), or right after the gift if it is the last step, with a plain `SystemTextNPC.EventTalk` box "You got X!" (text
+  of the item's NaviChat balloon), after an `EventWait` of 3 frames: the Int write goes through the game's queue and
+  a question asked in the same frame read the old value (Int left at 2, no text) **[game]** (Skull Mask Deku theater,
+  2026-12-04; the other NPC and minigame gifts not tested yet). If the end cannot be told (a switch case that ends the script), the old
+  rupee display is kept with the same box (no gift is in that case now).
 - The HC Great Fairy flow (`Dm_FairyFountain_Power`) calls `ActionGuide:OpenActionGuideSceenForce` after the reward, for the magic guide. If that
   reward is shuffled away from `Item_FairyBless_MP`, the mod skips the stale guide call **[files]** (not validated in game).
 - **Great Fairies need Din's Fire in the vanilla game [files]** (reported by players 2026-11-30): after Zelda's Lullaby,

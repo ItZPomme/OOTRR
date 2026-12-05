@@ -997,47 +997,35 @@ class ModBuilder:
                     add = (tpl, find_action(tpl, *self.POUCH_ACTION))
                     flow = ensure_actor_member(flow, self.POUCH_ACTION[0], "action", self.POUCH_ACTION[1])
 
-                # Navi says what Link got in a balloon (as the fast gifts), once the script is over: a balloon asked for
-                # during a cutscene was never shown [game]. The gift only sets an Int (GIFT_BALLOON_INT, a code of
-                # this script's items); each place where the script ends asks for the balloon of the code, then clears
-                # it (phase 2 below). A script whose end cannot be told is left with a text box of Navi.
+                # Navi says what Link got once the script is over. The gift only sets an Int (GIFT_BALLOON_INT, a code
+                # of this script's items) and the script's end reads it (phase 2 below):
+                # - a scene played by another script (GIFT_PARENTS): that script asks for Navi's balloon after the
+                #   scene (a balloon asked for inside a cutscene never showed [game]);
+                # - an NPC's or minigame's script: a text box of Navi before the last step (a balloon never showed
+                #   there either [game, Skull Mask Deku theater]); right after the gift if it is the last step;
+                # - a script whose end cannot be told: the old copy of the gift naming a rupee, then the text box.
                 from .formats.evfl import tail_ends
 
                 ends = [] if hooked else tail_ends(flow, event)
-                mode = "later" if hooked else "balloon" if ends == [] else "talk" if ends is None else "later"
-                talk = None
-                if mode == "talk":  # template: a Navi line of Dm_Goron_0030 that closes its box
-                    from .formats.evfl import EVENT_SIZE, _flowchart_full, _q, find_action_event
-
-                    goron = self.codec.decompress(self.romfs / "Event" / "EventFlow" / "Dm_Goron_0030.bfevfl.zs")
-                    line = find_action_event(goron, "Npc_Navi", "EventTalk", "MessageId",
-                                             "EventFlowMsg/Dm_Goron_0030:Dm_Goron_0030_0025")
-                    if line is None:
-                        raise KeyError("Dm_Goron_0030: Navi's line not found")
-                    talk = (goron, _q(goron, _flowchart_full(goron)["events"] + line * EVENT_SIZE + 0x10))
-                    flow = ensure_actor_member(flow, "Npc_Navi", "action", "EventTalk")
-                elif mode == "later":
+                mode = "later" if hooked else "now" if ends == [] else "talk" if ends is None else "later"
+                if mode == "later":
                     flow, set_int = self._gift_int_nodes(flow)
-                    pending_ends.update(ends if not hooked else ())
+                    pending_ends.update(ends)
 
                 def give(item: str, at: int) -> list[dict]:  # silent add, then Navi says what Link got
                     nonlocal flow
                     first = {"actor": self.POUCH_ACTION[0], "action": self.POUCH_ACTION[1], "template": add,
                              "set": {"Actor": item}, "next": at + 1}
-                    if mode == "talk":
-                        label = self._navi_label(self._fast_balloons()[f"gift:{item}"][0])
-                        return [first, {"actor": "Npc_Navi", "action": "EventTalk", "template": talk,
-                                        "set": {"MessageId": f"EventFlowMsg/NaviChat:{label}"}, "next": "after"}]
-                    if mode == "balloon":
-                        flow, navi = self._fast_navi_node(flow, f"gift:{item}")
-                        return [first, dict(navi, next="after")]
-                    code = codes[item]
-                    return [first, dict(set_int, set={"GameDataName": self.GIFT_BALLOON_INT, "Value": code},
+                    if mode in ("now", "talk"):
+                        flow, say = self._navi_talk_node(flow, item)
+                        return [first, dict(say, next="after")]
+                    return [first, dict(set_int, set={"GameDataName": self.GIFT_BALLOON_INT, "Value": codes[item]},
                                         next="after")]
                 # The scene's own get display (even naming a rupee: Link holds it up with "worth a single rupee") is
                 # skipped: the gift is the silent add and Navi's words. Only the text box fallback keeps the copy.
                 copy = mode == "talk"
-                size = 4 if copy else 3
+                size = 4 if copy else 3  # nodes per step: question, [copy,] add, Navi's
+                pouch_at = 2 if copy else 1
                 for k in range(n):
                     owned = n - 1 - k
                     nodes.append({"actor": "PouchSystemActor", "query": "EventQueryIsExistInPouch", "template": ask,
@@ -1046,11 +1034,11 @@ class ModBuilder:
                     if copy:
                         nodes.append({"copy_event": event, "set": {param: self.GIFT_NO_ITEM_DISPLAY},
                                       "next": size * k + 2})
-                    nodes += give(steps[min(owned + 1, n - 1)][0], size * k + size - 2)
+                    nodes += give(steps[min(owned + 1, n - 1)][0], size * k + pouch_at)
                 if copy:
                     nodes.append({"copy_event": event, "set": {param: self.GIFT_NO_ITEM_DISPLAY},
                                   "next": size * n + 1})
-                nodes += give(steps[0][0], size * n + size - 3)
+                nodes += give(steps[0][0], size * n + pouch_at - 1)
                 flow, _ = insert_flow(flow, f"ProgressiveGift{event}", nodes, before=event)
                 report.append(f"progressive gift, event {event}: {' / '.join(s[0] for s in steps)} (Navi {mode})")
                 continue
@@ -1084,7 +1072,7 @@ class ModBuilder:
             flow, _ = insert_flow(flow, f"ProgressiveGift{event}", nodes, before=event)  # entry: names only
             report.append(f"progressive gift, event {event}: {' / '.join(s[0] for s in steps)}")
         for end in sorted(pending_ends):  # phase 2: where the script ends, say what the gifts gave
-            flow, r = self._gift_balloon_end(flow, end, codes)
+            flow, r = self._gift_balloon_end(flow, end, codes, talk=True)
             report += r
         return flow, report
 
@@ -1126,11 +1114,27 @@ class ModBuilder:
             raise KeyError("Dm_LostWood_0040: no EventTriggerSetGameDataInt to copy")
         return flow, {"actor": "GameDataActor", "action": "EventTriggerSetGameDataInt", "template": (src, template)}
 
+    def _navi_talk_node(self, flow: bytes, item: str) -> tuple[bytes, dict]:
+        """A plain system text box "You got X!" (the text of the item's Navi balloon, from NaviChat). Neither Navi's
+        balloon nor Npc_Navi.EventTalk works in an NPC's script: Navi is not one of the event's actors there, the
+        action did nothing and the script stopped (the Int stayed set; Skull Mask Deku theater, Longshot, 2026-12-04).
+        SystemTextNPC.EventTalk needs no actor (new game questions, gossip stones)."""
+        from .formats.evfl import ensure_actor_member, find_action
+
+        src = self.codec.decompress(self.romfs / "Event" / "EventFlow" / "GetPouchContent.bfevfl.zs")
+        template = find_action(src, "SystemTextNPC", "EventTalk")
+        if template is None:
+            raise KeyError("GetPouchContent: no SystemTextNPC.EventTalk to copy")
+        label = self._navi_label(self._fast_balloons()[f"gift:{item}"][0])
+        return (ensure_actor_member(flow, "SystemTextNPC", "action", "EventTalk"),
+                {"actor": "SystemTextNPC", "action": "EventTalk", "template": (src, template),
+                 "set": {"MessageId": f"EventFlowMsg/NaviChat:{label}"}})
+
     def _gift_balloon_end(self, flow: bytes, end: int, codes: dict[str, int],
-                          after: bool = False) -> tuple[bytes, list[str]]:
+                          after: bool = False, talk: bool = False) -> tuple[bytes, list[str]]:
         """Before the step `end` that closes a script (after it: `after`, the step is copied first): if
         GIFT_BALLOON_INT holds a code, Navi's balloon of its item, and the Int goes back to 0."""
-        from .formats.evfl import ensure_actor_member, find_query, insert_flow
+        from .formats.evfl import ensure_actor_member, find_action, find_query, insert_flow
 
         flow = ensure_actor_member(flow, "GameDataActor", "query", "EventQueryGameDataIntBranch")
         flow, set_int = self._gift_int_nodes(flow)
@@ -1138,14 +1142,29 @@ class ModBuilder:
         branch = find_query(src, "GameDataActor", "EventQueryGameDataIntBranch")
         if branch is None:
             raise KeyError(f"{self.INT_BRANCH_TEMPLATE}: no EventQueryGameDataIntBranch to copy")
-        o = 1 if after else 0  # the copy of `end` comes first
+        o = 1  # the first node comes before the question
         back = "after" if after else "old"
-        nodes: list[dict] = [{"copy_event": end, "next": 1}] if after else []
+        if after:  # the copy of `end` comes first
+            nodes: list[dict] = [{"copy_event": end, "next": 1}]
+        else:
+            # The gift's Int write goes through the game's write queue and a question asked in the same frame read
+            # the old value (Longshot, 2026-12-04: Int left at 2, no text): wait a few frames first.
+            flow = ensure_actor_member(flow, "EventSystemActor", "action", "EventWait")
+            src_wait = self.codec.decompress(self.romfs / "Event" / "EventFlow" / "Dm_LostWood_0040.bfevfl.zs")
+            wait = find_action(src_wait, "EventSystemActor", "EventWait")
+            if wait is None:
+                raise KeyError("Dm_LostWood_0040: no EventWait to copy")
+            nodes = [{"actor": "EventSystemActor", "action": "EventWait", "template": (src_wait, wait),
+                      "set": {"Frames": 3}, "next": 1}]
         nodes.append({"actor": "GameDataActor", "query": "EventQueryGameDataIntBranch",
                       "template": (src, branch), "set": {"GameDataName": self.GIFT_BALLOON_INT},
                       "cases": {0: back, **{code: o + 1 + 2 * (code - 1) for code in codes.values()}}})
+        nodes[-1]["cases"] = {0: back, **{code: o + 1 + 2 * (code - 1) for code in codes.values()}}
         for item, code in sorted(codes.items(), key=lambda p: p[1]):
-            flow, navi = self._fast_navi_node(flow, f"gift:{item}")
+            if talk:
+                flow, navi = self._navi_talk_node(flow, item)
+            else:
+                flow, navi = self._fast_navi_node(flow, f"gift:{item}")
             nodes += [dict(navi, next=o + 2 * code),
                       dict(set_int, set={"GameDataName": self.GIFT_BALLOON_INT, "Value": 0}, next=back)]
         flow, _ = insert_flow(flow, f"GiftBalloon{end}", nodes, before=end)

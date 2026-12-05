@@ -429,8 +429,9 @@ def _successors(d: bytes, i: int) -> list[int] | None:
 def tail_ends(d: bytes, event: int) -> list[int] | None:
     """The steps where the script ends after `event`: actions and subflow calls without a next step, reached from the
     step that follows `event`. A step that only ends a fork branch is not the end of the script: the script goes on
-    after the fork's join, so the end is looked for from there. [] if `event` is the last step; None if the end cannot
-    be told apart safely (a join or a switch case that ends the script)."""
+    after the fork's join, so the end is looked for from there (a join that ends the script makes the end of the branch
+    the end). [] if `event` is the last step; None if the end cannot be told apart safely (a switch case that ends the
+    script, a join reached outside a fork branch that ends it)."""
     fc = _flowchart_full(d)
     ev = fc["events"]
     first = struct.unpack_from("<H", d, ev + event * EVENT_SIZE + 0x0A)[0]
@@ -473,7 +474,11 @@ def tail_ends(d: bytes, event: int) -> list[int] | None:
                 return None
             ends.append(i)
         else:  # the end of a branch: the script goes on after the join of the innermost fork
-            todo.append(forks[min(enclosing, key=lambda f: len(inside[f]))][-1])
+            join = forks[min(enclosing, key=lambda f: len(inside[f]))][-1]
+            if join != NO_EVENT and not _successors(d, join) and d[ev + join * EVENT_SIZE + 8] == EV_JOIN:
+                ends.append(i)  # the join ends the script: the end of this branch is as late as it gets
+            else:
+                todo.append(join)
     return sorted(ends)
 
 
