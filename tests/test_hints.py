@@ -66,6 +66,49 @@ class SoloHintsTest(unittest.TestCase):
         self.assertEqual(len(lines), 1 + len(hints.STONES))
 
 
+class FoolishHintsTest(unittest.TestCase):
+    def setUp(self):
+        self.world = World(settings.build({"hints": "items_foolish"}))
+
+    def test_foolish_areas_hide_nothing_useful(self):
+        from ootrr.multiworld import MultiState
+
+        seen = 0
+        for seed in SEEDS:
+            result = generate(self.world, seed)
+            stones = hints.solo(self.world, result)["stones"]
+            foolish = {h["area"] for h in stones.values() if h.get("foolish")}
+            self.assertLessEqual(len(foolish), hints.FOOLISH_COUNT)
+            self.assertLessEqual(len({repr(h) for h in stones.values()}), hints.HINT_COUNT)
+            self.assertEqual(set(stones), set(hints.STONES))
+            places = dict(result.placements)
+            for key in foolish:
+                names = [n for n in places if n in self.world.locations
+                         and hints.area_of(self.world.locations[n]) == key]
+                for n in names:
+                    self.assertFalse(places[n] == hints.LIGHT_ARROWS or hints.is_major(self.world, places[n]), (key, n))
+                rest = [{n: (0, i) for n, i in places.items() if n not in names}]
+                state = MultiState([self.world], [(0, i) for i in result.starting_items]).sweep(rest)
+                self.assertTrue(state.beaten(), (seed, key))
+                seen += 1
+            for h in stones.values():  # the item hints are still true
+                if not h.get("foolish"):
+                    self.assertTrue(hints.is_major(self.world, h["item"]))
+        self.assertGreater(seen, 0)
+
+    def test_texts(self):
+        h = {"item": None, "area": "water_temple", "player": None, "foolish": True}
+        self.assertEqual(hints.plain_text(h, ""), "They say that plundering the Water Temple is a foolish choice.")
+        self.assertIn("Temple de l'Eau", "".join(t for t, _ in hints.segments(h, "", True)))
+        self.assertEqual("".join(t for t, _ in hints.wrap(hints.segments(h, ""))).replace("\n", " "),
+                         hints.plain_text(h, ""))
+
+    def test_items_mode_has_none(self):
+        world = World(settings.build({"hints": "items"}))
+        stones = hints.solo(world, generate(world, 1))["stones"]
+        self.assertFalse(any(h.get("foolish") for h in stones.values()))
+
+
 class DealTest(unittest.TestCase):
     def test_small_pools(self):
         import random

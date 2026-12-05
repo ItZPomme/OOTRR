@@ -152,11 +152,12 @@ SETTINGS: dict[str, tuple[Any, Any, str]] = {
                    "Song locations give their item at once, straight into the inventory: no song scene, no lesson "
                    "(Saria, Malon, windmill, every Sheik, the moat); Navi says the item"),
     # PC-built mod only (gossip stone texts and script, Defeat_Ganon); added last, see small_keys
-    "hints": ("none", ("none", "items"),
+    "hints": ("none", ("none", "items", "items_foolish"),
               "Hints: none = the game's rumours; items = every gossip stone talks without the Mask of Truth and "
               "says where an important item of yours is (way of the hero first, each hint on three stones), and "
               "Ganondorf says where the Light Arrows are. In a multiworld seed a hint names the world of the "
-              "player who holds the item"),
+              "player who holds the item; items_foolish = the same, and up to 4 of the hints name a foolish area "
+              "of your world, where nothing useful is hidden (needed by nobody, no major item)"),
     # PC-built mod only (common ocarina script Dm_SY_Ocarina); added last, see small_keys
     "free_scarecrow": (False, bool,
                        "Free Scarecrow: taking out the ocarina at a spot where Pierre the scarecrow can be called "

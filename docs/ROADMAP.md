@@ -275,8 +275,8 @@ and play) is validated in game on one PC.
 - `hints` (gossip stones and Ganondorf, `ootrr/hints.py`): PC-built mod only, in the app
   (Logic page since 2026-11-29, race format 8), verified in the files (2026-11-29). Stones without the Mask of Truth and Ganondorf's line after his scene: **validated in game**
   (2026-11-29). **To validate in game**: adult stones, French texts, Ganondorf's line after dying to him, a multiworld hint. Then:
-  other languages than English / French (area names), hint kinds beyond item hints (barren areas, "way of the
-  hero" areas), the native menu.
+  other languages than English / French (area names), hint kinds beyond item and foolish hints ("way of the
+  hero" areas), the native menu. Foolish hints (`hints=items_foolish`, race format 17): verified in the files, **to validate in game**.
 - `free_scarecrow` (Pierre appears when the ocarina is out in a call area, `ModBuilder._free_scarecrow`): PC-built mod
   only, in the app (Comfort page, race format 10), **validated in game** at Lake Hylia (adult, 2026-11-29); the
   other spots not tried. To do: the native menu; the logic does not model the Scarecrow's Song at all.

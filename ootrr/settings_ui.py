@@ -121,7 +121,9 @@ APP_TEXTS: dict[str, tuple[str, str, dict[str, str]]] = {
     # PC-only: the scripts of the song scenes (the native menu's mod is built once and has no row)
     # PC-only: the gossip stone texts and script, Ganondorf's line (the native menu's mod is built once)
     "hints": ("Hints", "Gossip stones talk without the Mask of Truth and tell where your important items are, each "
-              "hint on three stones. Ganondorf tells where the Light Arrows are.", {"none": "Off", "items": "Items"}),
+              "hint on three stones. Ganondorf tells where the Light Arrows are. With foolish areas, some stones "
+              "also name an area of your world where nothing useful is hidden.",
+              {"none": "Off", "items": "Items", "items_foolish": "Items + foolish areas"}),
     "fast_songs": ("Fast Songs", "Song locations give their item at once: no song scene, no lesson to play. Navi says "
                    "what you got.", {}),
     # PC-only: the common ocarina script (the native menu's mod is built once and has no row)

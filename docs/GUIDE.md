@@ -273,6 +273,11 @@ find it again if you miss one. When you meet Ganondorf, he
 tells you where the Light Arrows are. In a multiworld seed you only get hints about your own items, and a hint names
 the player whose world holds the item. Texts in English, and in French in the French game. Validated in game.
 
+With `--set hints=items_foolish` ("Items + foolish areas" in the app), up to 4 of the 13 hints are *foolish* hints instead:
+"They say that plundering Zora's Domain is a foolish choice." That area of your world hides nothing useful: the seed can
+be finished without anything placed in it, and it holds no major item (Hookshot, Light Arrows... even ones the seed does not
+strictly need). Skip it. Bigger areas are named more often. Not yet validated in game.
+
 Also PC-only: `free_scarecrow` ("Free Scarecrow" on the "Comfort" page). On: where Pierre the scarecrow can be
 called (the spots with a scarecrow marker, e.g. in the Fire Temple or at Lake Hylia), just take out the ocarina and he
 appears; no need to learn or play the Scarecrow's Song. Validated in game (Lake Hylia).

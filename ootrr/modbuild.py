@@ -2833,8 +2833,8 @@ class ModBuilder:
         for stone, hint in sorted((self.hints or {}).get("stones", {}).items()):
             if stone not in labels:
                 raise KeyError(f"{self.GOSSIP_FILE}: no message {stone}")
-            pieces = wrap(segments(self._clean_hint(hint), self.MW_TEXT_FORBIDDEN.sub("", label(hint["item"])),
-                                   french))
+            name = "" if hint.get("foolish") else self.MW_TEXT_FORBIDDEN.sub("", label(hint["item"]))
+            pieces = wrap(segments(self._clean_hint(hint), name, french))
             stones[stone] = self._hint_bytes(pieces, self._text_prefix(texts[labels[stone]]))
         ganon = {}
         hint = (self.hints or {}).get("ganon")

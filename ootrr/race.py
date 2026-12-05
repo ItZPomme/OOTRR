@@ -18,14 +18,14 @@ Settings string (here of format 3), e.g. ``R3-3FZC33800HV``, ``R3-3FZC33800V0-72
 Settings the app does not show (`settings_ui.HIDDEN`, `NATIVE_ONLY`) are not in the string: they keep the
 generator's defaults, as in the app. Same string + same OoTRR version = same generated seed (the generator's
 version changes the placement, see the hash symbols). Changing `FIELDS`, a setting's values or an integer range
-means a new format number (`tests/test_race.py` pins format 16, and reading formats 2 to 15). Format 1 (OoTRR before the
+means a new format number (`tests/test_race.py` pins format 17, and reading formats 2 to 16). Format 1 (OoTRR before the
 dungeon key settings) had the same fields without `small_keys` and `boss_keys`, format 2 without `gerudo_card` and
 `gerudo_fortress`, format 3 without `key_locations`, `skip_trials`,
 `ganon_boss_key` and `ganon_boss_key_count`, format 4 (OoTRR 0.7.0 to 0.7.2) without `skip_tower_collapse`, format 5
 (OoTRR 0.8.0 to 0.12.0) without `fast_songs`,
 format 6 (first build of OoTRR 0.12.1) without `shuffle_shops` and `shop_prices`, format 7 (OoTRR 0.12.1) without
 `hints`, format 8 (OoTRR 0.13.0) without `free_scarecrow`, format 9 without `skulltula_reward_100`, format 10 without
-`shuffle_dungeon_entrances`, format 11 without the `shuffle_skulltulas` value `dungeons`, format 12 without `short_memory_game`, format 13 without `shuffle_pots`, format 14 without `unchecked_tint`, format 15 without `shuffle_crates`, `shuffle_grass` and `shuffle_rocks`.
+`shuffle_dungeon_entrances`, format 11 without the `shuffle_skulltulas` value `dungeons`, format 12 without `short_memory_game`, format 13 without `shuffle_pots`, format 14 without `unchecked_tint`, format 15 without `shuffle_crates`, `shuffle_grass` and `shuffle_rocks`, format 16 without the `hints` value `items_foolish`.
 
 Hash symbols: the first 25 bits of the seed hash (`spoiler.seed_hash`, 10 hex digits, which covers the settings,
 the placement and the version) pick 5 of the 32 `SYMBOLS`. The desktop app draws them, the spoiler log names them.
@@ -39,7 +39,7 @@ from typing import Any, NamedTuple
 
 from . import settings as settings_mod
 
-FORMAT = 16
+FORMAT = 17
 PREFIX = "R"
 ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"  # Crockford base 32 (no I, L, O, U)
 _READ_AS = {"I": "1", "L": "1", "O": "0"}
@@ -51,7 +51,8 @@ _READ_AS = {"I": "1", "L": "1", "O": "0"}
 # format 7 added shuffle_shops and shop_prices; format 8 added hints; format 9 added free_scarecrow;
 # format 10 added skulltula_reward_100; format 11 added shuffle_dungeon_entrances; format 12 added no field, only
 # the value "dungeons" of shuffle_skulltulas; format 13 added short_memory_game; format 14 added shuffle_pots;
-# format 15 added unchecked_tint; format 16 added shuffle_crates, shuffle_grass and shuffle_rocks
+# format 15 added unchecked_tint; format 16 added shuffle_crates, shuffle_grass and shuffle_rocks; format 17 added no
+# field, only the value "items_foolish" of hints
 FIELDS: tuple[str, ...] = (
     "accessibility", "adult_trade_sequence", "big_poe_count", "blue_fire_arrows", "bridge", "bridge_count",
     "complete_mask_quest", "cucco_count", "fast_bunny_hood", "free_time_travel", "logic", "logic_lens_required",
@@ -89,9 +90,10 @@ OLD_FIELDS: dict[int, tuple[str, ...]] = {2: FIELDS[:FIELDS.index("gerudo_card")
                                           12: FIELDS[:FIELDS.index("short_memory_game")],
                                           13: FIELDS[:FIELDS.index("shuffle_pots")],
                                           14: FIELDS[:FIELDS.index("unchecked_tint")],
-                                          15: FIELDS[:FIELDS.index("shuffle_crates")]}
+                                          15: FIELDS[:FIELDS.index("shuffle_crates")],
+                                          16: FIELDS}
 # a setting that gained values: field -> (first format with them, number of values in the older formats)
-GROWN_VALUES: dict[str, tuple[int, int]] = {"shuffle_skulltulas": (12, 3)}
+GROWN_VALUES: dict[str, tuple[int, int]] = {"shuffle_skulltulas": (12, 3), "hints": (17, 2)}
 # encoded range of the integer settings (counts of a condition: the widest range `settings.build` accepts)
 INT_FIELDS = {"bridge_count": (0, 20), "ganon_boss_key_count": (0, 20), "cucco_count": (1, 7), "big_poe_count": (1, 5)}
 

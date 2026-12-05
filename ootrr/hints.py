@@ -8,12 +8,19 @@ Setting `hints` (PC-built mod only):
   seed cannot be finished) come first, then the other important items. Ganondorf names the area of the Light
   Arrows when Link meets him.
 
+- `items_foolish`: the same, and up to `FOOLISH_COUNT` of the 13 hints are foolish hints ("They say that plundering
+  the Water Temple is a foolish choice."): an area of the player's world where nothing useful is hidden. An area is
+  foolish when the seed can still be finished by every player without anything placed in it, and it holds no major
+  item (any player's: way of the hero or not), no Light Arrows. Bigger areas are picked more often (a hint about a
+  single-chest area says little).
+
 A player only gets hints about their own items. In a multiworld seed, an item placed in another player's world says
 whose world it is in ("...in Bot's world, in the Fire Temple."). The host computes the hints (`for_player`): the
 other worlds' placements are not in a joiner's data, only the hints are (`SlotData.hints`).
 
-A hint is a small record, without text: `{"item": item actor, "area": AREAS key, "player": name or None}`; the mod
-builder writes it in each language (`segments`, `wrap`) with the game's item names.
+A hint is a small record, without text: `{"item": item actor, "area": AREAS key, "player": name or None}`; a foolish
+hint is `{"item": None, "area": AREAS key, "player": None, "foolish": True}`. The mod builder writes it in each
+language (`segments`, `wrap`) with the game's item names.
 """
 
 from __future__ import annotations
@@ -23,8 +30,9 @@ from typing import Any, Iterable, Mapping
 
 from .search import EVENT_PREFIX
 
-MODES = ("none", "items")
+MODES = ("none", "items", "items_foolish")
 LIGHT_ARROWS = "Item_Arrow_Light"
+FOOLISH_COUNT = 4  # most foolish hints among the 13 (items_foolish)
 
 # gossip stones of the maps (instance names, which are also their message labels in EventFlowMsg/GossipStone.msbt:
 # the stone script's EventTalkWithInstanceNameLabel says the label named after the stone) [files, 2026-11-29]
@@ -182,6 +190,47 @@ def _beaten(worlds, placements, assumed, player: int) -> bool:
     return MultiState(worlds, assumed).sweep(placements).states[player].beaten()
 
 
+def _foolish_areas(worlds, placements, assumed, player: int, rng: random.Random) -> list[dict[str, Any]]:
+    """Foolish hints of `player`'s world: areas that hide nothing useful, at most FOOLISH_COUNT, bigger areas first
+    more often. The player's world only: a hint never names another world's area."""
+    from .multiworld import MultiState
+
+    world = worlds[player]
+    start = set(world.start_location_names())
+    areas: dict[str, list[str]] = {}  # area key -> its locations (every one with an item, shuffled or not)
+    shuffled: dict[str, int] = {}
+    for name in placements[player]:
+        loc = world.locations.get(name)
+        if loc is None or name.startswith(EVENT_PREFIX) or name in start:
+            continue
+        key = area_of(loc)
+        if key not in AREAS or key == "links_pocket":
+            continue
+        areas.setdefault(key, []).append(name)
+        if _hintable(world, name):
+            shuffled[key] = shuffled.get(key, 0) + 1
+    found = []
+    for key, names in sorted(areas.items()):
+        if not shuffled.get(key):
+            continue
+        holds_major = False
+        for name in names:
+            owner, item = placements[player][name]
+            if item == LIGHT_ARROWS or is_major(worlds[owner], item):
+                holds_major = True
+                break
+        if holds_major:
+            continue
+        trimmed = [dict(p) for p in placements]
+        for name in names:
+            del trimmed[player][name]
+        if MultiState(worlds, assumed).sweep(trimmed).beaten():
+            found.append(key)
+    # weighted draw without replacement (weight = shuffled locations of the area)
+    keyed = sorted(found, key=lambda k: rng.random() ** (1 / shuffled[k]), reverse=True)
+    return [{"item": None, "area": k, "player": None, "foolish": True} for k in keyed[:FOOLISH_COUNT]]
+
+
 def for_player(worlds: list, placements: list[Mapping[str, Placed]], player: int, names: list[str] | None,
                seed: int, assumed: Iterable[Placed] = ()) -> dict[str, Any]:
     """Hints of `player` ({"stones": {stone: hint}, "ganon": hint or None}). `worlds` / `placements`: every world
@@ -214,13 +263,17 @@ def for_player(worlds: list, placements: list[Mapping[str, Placed]], player: int
         others.append((k, loc, item))
     rng.shuffle(required)
     rng.shuffle(others)
+    foolish = []
+    if world.settings.get("hints") == "items_foolish" and _beaten(worlds, placements, assumed, player):
+        foolish = _foolish_areas(worlds, placements, assumed, player, rng)
     picked: list[dict[str, Any]] = []
     for k, loc, item in required + others:
         h = hint(k, loc, item)
         if h not in picked:
             picked.append(h)
-        if len(picked) == HINT_COUNT:
+        if len(picked) == HINT_COUNT - len(foolish):
             break
+    picked += foolish  # last: the item hints get the first choice of stones
     return {"stones": deal(picked, rng), "ganon": ganon}
 
 
@@ -236,6 +289,10 @@ def segments(hint: dict[str, Any], item_name: str, french: bool = False, ganon: 
         -> list[tuple[str, bool]]:
     """The hint's sentence as (text, highlighted) pieces."""
     area = area_name(hint["area"], french)
+    if hint.get("foolish"):
+        if french:
+            return [("Il paraît que c'est une folie de fouiller ici : ", False), (area, True), (".", False)]
+        return [("They say that plundering ", False), (area, True), (" is a foolish choice.", False)]
     player = hint.get("player")
     the = "" if "'s " in item_name or item_name.lower().startswith("the ") else "the "
     if ganon:

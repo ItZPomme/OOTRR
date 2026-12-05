@@ -137,5 +137,6 @@ def hint_lines(hints: dict[str, Any] | None) -> list[dict[str, str]]:
         out.append({"where": "Ganondorf", "text": plain_text(hints["ganon"], plain_label(hints["ganon"]["item"]),
                                                              ganon=True)})
     for stone, hint in sorted((hints.get("stones") or {}).items()):
-        out.append({"where": stone, "text": plain_text(hint, plain_label(hint["item"]))})
+        name = "" if hint.get("foolish") else plain_label(hint["item"])
+        out.append({"where": stone, "text": plain_text(hint, name)})
     return out
