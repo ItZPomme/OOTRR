@@ -62,10 +62,18 @@ def remote_event(rank: int) -> str:
     return f"OoTRR_MW_L{rank:04d}"
 
 
+REMOTE_ACTOR_PREFIX = "ZZ_OoTRR_MW_A"
+
+
 def remote_actor(rank: int) -> str:
     """Item dropped by that location's chest: a copy of the placeholder with its own get texts
-    ("You found Pomme's Hookshot!", `ModBuilder._write_mw_actors`)."""
-    return f"OoTRR_MW_A{rank:04d}"
+    ("You found Pomme's Hookshot!", `ModBuilder._write_mw_actors`).
+
+    The name must sort after every vanilla PouchActorInfo row (the last is Weapon_Sword_Master): the table is sorted
+    by name, and rows inserted before Weapon_Range_Bow move its index. With 48 rows ahead of it, the Items tab showed
+    an Ice Arrow as soon as the bow was in the pouch (`IsGet.Item_Arrow_Ice` false; Longshot v3.2.0, 2026-12-05: 24 rows
+    ahead were fine, 36 were not, the same rows named to sort last were fine)."""
+    return f"{REMOTE_ACTOR_PREFIX}{rank:04d}"
 
 
 def can_hold_remote(loc: Location) -> bool:

@@ -188,7 +188,7 @@ The **PC bridge** (`ootrr/tools/mw_longshot.py`): Longshot pipe <-> multiworld s
 - **Found locations** (validated in game, 2026-11-20): another player's item only goes into a plain chest
   (`multiworld.can_hold_remote`: no event of its own kept, not conditional, not a gift; 96 of 161 shuffled
   locations). The chest gives its own copy of `Obj_MiniGame_SmallKey` ("door key", not put in the pouch),
-  `OoTRR_MW_A<rank>` (`multiworld.remote_actor`, `ModBuilder._write_mw_actors`), whose get texts name the owner:
+  `ZZ_OoTRR_MW_A<rank>` (`multiworld.remote_actor`; the `ZZ_` prefix keeps the PouchActorInfo rows after every vanilla one, see GAME_KNOWLEDGE "Rows added to PouchActorInfo", `ModBuilder._write_mw_actors`), whose get texts name the owner:
   "You found Bot's Purple Rupee!" / "It is on its way to Bot's game." (`_mw_texts`, English in every language,
   the item's name as the game writes it; **validated in game**, Longshot, 2026-11-21), and the model of the owner's
   item (`_use_item_model`, rupees included; Link holds Bot's Hookshot: **validated in game**, 2026-11-21; a rupee's

@@ -306,6 +306,15 @@ confirmed.
   (`EventTriggerPlayerRequestCreateDynamicEquipmentNoRelationPouch`) even if the chest contained something else; the
   sword disappears on reload (reported in game, native menu: removing `GetEventName` at the source is not enough).
   Guard added: the scene only plays if `IsGet.Weapon_Sword_Kokiri` **[files]** (to test).
+- **Rows added to PouchActorInfo must sort after the vanilla ones [game]** (Longshot v3.2.0, 2026-12-05). The table is
+  sorted by row name and the game seems to index per-row state by position: the multiworld mod's 48 placeholder rows
+  (`OoTRR_MW_A<rank>`, which sort before `Weapon_Range_Bow`) moved the bow's index from 385 to 433 and the Items tab
+  then showed an **Ice Arrow** (real name and description) under the bow as soon as the bow was in the pouch, with
+  `IsGet.Item_Arrow_Ice` false and `PouchData.Item_Arrow_Ice.StockNum` 0. Bisected on a new game with the bow given by
+  the bridge: no mod, none; mod without RSDB, none; without PouchActorInfo, none; without the 48 MW rows, none; first 24
+  rows, none; first 36, shown; all 48 renamed `ZZZ_...` so they sort last, none; the 4 `Obj_OoTRR_Pickup_*` rows alone, none.
+  Fix: `multiworld.remote_actor` names the rows `ZZ_OoTRR_MW_A<rank>`, checked in game (no Ice Arrow with the rebuilt mod).
+  Any new row of a table the Items tab reads should sort after `Weapon_Sword_Master`.
 - **Ice Arrows lost as child [game]** (2026-11-13): Ice Arrows from a chest (Graveyard shield grave, no bow) as
   child, with nothing else to put on the item buttons: the game equips the bow with Ice Arrows by itself, then the
   arrows are missing from the Items tab, child and adult, although `IsGet.Item_Arrow_Ice` is set in the save. Same
