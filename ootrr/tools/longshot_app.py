@@ -4,7 +4,8 @@ own Options menu.
     python -m ootrr.tools.longshot_app
 
 Pick a target, a seed and settings, press "Install Seed": the generator builds the OoTRR mod on the PC and writes it
-- for Longshot, from Longshot's own RomFS, to `<Longshot>/mods/OoTRR/romfs` (loaded at the next start);
+- for Longshot, from the game Longshot plays, to `<profile>/mods/OoTRR/romfs`, switched on in the profile's
+  `profile.json` (Longshot 4; Longshot 3: `<version>/mods`), loaded at the next start;
 - for Eden (or a fork), from the extracted update RomFS, to `<emulator data>/load/<TitleID>/OoTRR` (`--install`).
 Close the game first. Settings come from `ootrr.settings_ui` (same texts as the native in-game menu); the
 settings only the native module can apply (shops) are not offered.
@@ -44,8 +45,8 @@ from .. import __version__, race, updates
 from .. import settings as settings_mod
 from .. import settings_ui
 from . import seed_icons
-from .longshot_support import (app_data_dir, find_longshot, game_running, longshot_binary, open_path,
-                               saved_longshot)
+from .longshot_support import (app_data_dir, find_longshot, game_running, longshot_folder, longshot_romfs,
+                               longshot_version, open_path, saved_longshot, valid_romfs)
 from ..modbuild import TITLE_ID, emulator_root
 
 APP_DIR = app_data_dir() / "OoTRR"
@@ -90,10 +91,6 @@ DEFAULT_HINT = "Left-click a row to change it, right-click to go back. Hover a r
 
 def pretty(name, value) -> str:
     return settings_ui.value_label(name, value)
-
-
-def valid_romfs(path: Path) -> bool:
-    return (path / "GameData").is_dir() and (path / "Pack").is_dir()
 
 
 def mix(a, b, t):
@@ -511,9 +508,11 @@ class App:
         bw = 134
         if self.target == "longshot":
             buttons = (("Game Folder", "pick_game", self.pick_game, True,
-                        "Choose the Longshot version folder (the one with the Longshot executable)."),
+                        "Choose the Longshot profile folder (Longshot 4: %LOCALAPPDATA%\\Longshot\\data\\profiles\\default; "
+                        "Longshot 3: the version folder with the Longshot executable)."),
                        ("RomFS", "pick_romfs", self.pick_romfs, True,
-                        "RomFS used to build the mod. Defaults to Longshot's own romfs folder."),
+                        "RomFS used to build the mod. Defaults to the game Longshot plays (its files are read from the "
+                        ".nup the first time, about 200 MB)."),
                        ("Mods Folder", "modsdir", self.open_mods, ok, "Open Longshot's mods folder."))
         else:
             buttons = (("Emulator Folder", "pick_game", self.pick_game, True,
@@ -647,7 +646,7 @@ class App:
             return self.eden_romfs
         if self.romfs_override:
             return self.romfs_override
-        return self.longshot / "romfs" if self.longshot else None
+        return longshot_romfs(self.longshot)
 
     def _game_ok(self) -> bool:
         if self.target == "eden":
@@ -661,13 +660,7 @@ class App:
         return self.longshot / "mods"
 
     def _version(self) -> str:
-        try:
-            for line in (self.longshot / "longshot_version.txt").read_text(encoding="utf-8").splitlines():
-                if line.startswith("version="):
-                    return line.split("=", 1)[1]
-        except OSError:
-            pass
-        return self.longshot.name
+        return longshot_version(self.longshot)
 
     @staticmethod
     def _short(s: str, n: int) -> str:
@@ -792,12 +785,13 @@ class App:
             elif d:
                 self.status = ("No load folder in that folder", RED)
             return
-        d = filedialog.askdirectory(title="Longshot version folder", initialdir=str(self.longshot or Path.home()))
-        if d and longshot_binary(Path(d)):
-            self.longshot, self.romfs_override = Path(d), None
+        d = filedialog.askdirectory(title="Longshot profile folder (Longshot 4: Longshot/data/profiles/default)",
+                                    initialdir=str(self.longshot or Path.home()))
+        if d and longshot_folder(d):
+            self.longshot, self.romfs_override = longshot_folder(d), None
             self._save_cfg()
         elif d:
-            self.status = ("Longshot executable not found in that folder", RED)
+            self.status = ("No Longshot profile (profile.json) or executable there", RED)
 
     def pick_romfs(self):
         from tkinter import filedialog
@@ -822,7 +816,7 @@ class App:
             win.root.lift()
             return
         from .mw_app import MultiworldWindow
-        romfs = self._romfs() if self.target == "longshot" else (self.longshot / "romfs" if self.longshot else None)
+        romfs = self._romfs() if self.target == "longshot" else longshot_romfs(self.longshot)
         self._mw_window = MultiworldWindow(self.root, settings=dict(self.values), longshot=self.longshot, romfs=romfs)
 
     # ---- update ---------------------------------------------------------------------------------------------

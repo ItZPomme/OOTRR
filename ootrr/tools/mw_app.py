@@ -33,7 +33,7 @@ from .. import mw_protocol as P
 from .. import settings as settings_mod
 from ..mw_code import CodeError, RoomCode, decode
 from ..mw_session import Host, SessionError, fetch_slot, join_room, room_players, room_state, save_slot
-from .longshot_support import app_data_dir, longshot_game_binary
+from .longshot_support import app_data_dir, launch_command, longshot_romfs
 
 APP_DIR = app_data_dir() / "OoTRR"
 MW_DIR = APP_DIR / "multiworld"
@@ -76,7 +76,7 @@ class MultiworldWindow:
         self.root.geometry("780x680")
         self.settings = settings_mod.build(dict(settings or settings_mod.defaults()))
         self.longshot = Path(longshot) if longshot else find_longshot()
-        self.romfs = Path(romfs) if romfs else (self.longshot / "romfs" if self.longshot else None)
+        self.romfs = Path(romfs) if romfs else longshot_romfs(self.longshot)
         self.q: queue.Queue = queue.Queue()
         self.host: Host | None = None
         self.host_file: Path | None = None
@@ -469,9 +469,10 @@ class MultiworldWindow:
             patch = mw.slot_patch(data)
             with contextlib.redirect_stdout(QueueText(self.q)):
                 build_mod(patch, self.romfs, "OoTRR", False, self.longshot / "mods")
-            executable = longshot_game_binary(self.longshot)
-            if executable is None:
-                raise SessionError("Longshot game executable not found in its folder")
+            launch = launch_command(self.longshot)
+            if launch is None:
+                raise SessionError("Longshot executable not found")
+            command, cwd = launch
             control_dir = None
             pipe = PIPE
             if sys.platform == "linux":
@@ -486,7 +487,7 @@ class MultiworldWindow:
                 else:
                     env["LD_LIBRARY_PATH"] = original_library_path
             try:
-                process = subprocess.Popen([str(executable)], cwd=str(self.longshot), env=env)
+                process = subprocess.Popen(command, cwd=str(cwd), env=env)
             except Exception:
                 if control_dir is not None:
                     control_dir.cleanup()

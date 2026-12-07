@@ -63,7 +63,10 @@ def default_romfs() -> Path | None:
         from .tools.longshot_app import find_longshot
     except ImportError:
         return None
+    from .longshot_profile import cached_romfs, is_profile
     found = find_longshot()
+    if found is not None and is_profile(found):
+        return cached_romfs(found)  # Longshot 4: its files once copied out of the .nup by a mod build
     return found / "romfs" if found and (found / "romfs").is_dir() else None
 
 

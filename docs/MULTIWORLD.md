@@ -62,7 +62,7 @@ instead of the whole multiworld file (`multiworld.load_slot`).
 python -m ootrr.multiworld --players 2 --names Alice,Bob --seed 1234 -o output/mw.json
 python -m ootrr.multiworld --config players.json --seed 1234 -o output/mw.json
 python -m ootrr.tools.mw_server output/mw.json --port 38300
-python -m ootrr.tools.mw_mod output/mw.json --slot 2 --romfs "<Longshot>/romfs" --mod-out "<Longshot>/mods"
+python -m ootrr.tools.mw_mod output/mw.json --slot 2 --romfs "<profile>" --mod-out "<profile>/mods"   # Longshot 4
 python -m ootrr.tools.mw_longshot output/mw.json --slot 2 --server HOST:38300   # Longshot started with HOS_CONTROL=1, HOS_CONTROL_MEM=rw
 ```
 
@@ -249,8 +249,10 @@ The **PC bridge** (`ootrr/tools/mw_longshot.py`): Longshot pipe <-> multiworld s
     `incoming`. Asked during a loading: said once the bridge has read the chests again (about 15 s).
 - No `GOAL` yet: the end of the game is not watched, so a Longshot player who finishes does not release items.
 - The pipe and its JSON may change with Longshot versions (seen: rc.6 -> v3.0.0 kept them); the bridge warns when
-  `status` is not `"protocol": 1`. Longshot now installs to `Games/Longshot/<channel>/<version>` (`stable/v3.0.0`,
-  `rc/v3.0.0-rc.7`).
+  `status` is not `"protocol": 1`. Longshot 3 installed to `Games/Longshot/<channel>/<version>`; Longshot 4 uses
+  profiles (`%LOCALAPPDATA%\Longshot\data\profiles\default`) and starts the game with
+  `versions/<id>/Longshot.exe play --profile <profile>` (see `ootrr/longshot_profile.py`; HOS_CONTROL through that
+  command not yet checked in game).
 
 #### Tried and removed: received items given by a game scene (2026-11-20)
 

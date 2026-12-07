@@ -51,3 +51,22 @@ Decoded only as far as removing an actor's shapes (`ootrr/formats/bphsc.py`):
   scale (3 floats) + u32 `0xFFFF0000 | index`, u32 shape offset + 12 zero bytes.
 
 A shape is removed by moving its translation far down: same file size, and the search tree is left as it is.
+
+## Longshot 4 install (`ootrr/longshot_profile.py`)
+
+Longshot 4.0 (2026-12) no longer extracts the game: everything is under `%LOCALAPPDATA%\Longshot\data`.
+
+- `profiles/<name>/profile.json`: `"game"` (the .nup), `"version"` (id of `versions/<id>`), `"mods"` (ordered list of
+  `{"id": "local/<folder>", "path": "mods/<folder>", "on": bool}`; a lower entry wins a file). Once
+  `"mods_recorded"` is set, a folder copied into `mods/` later **starts off** until the list switches it on.
+  `trust.json`: hashes of mods with code the player accepted. Saves in `saves/`.
+- `versions/<id>/Longshot.exe`: the builder; `Longshot.exe play --profile <dir>` starts the game
+  (`builds/default/longshot-game.exe`, sandboxed, the .nup handle passed by the builder).
+- `versions/<id>/builds/default/data/longshot_romfs.idx` ("LSRI" v1): where each RomFS file lies in the .nup
+  (files stored raw). Header: magic, u32 version, u64 count, u64 total size, 32-byte .nup hash (= .nup header
+  0x18-0x38), u32 path length, u32, the .nup path padded to 16; 32-byte entries (u64 offset, u64 size, u64 size,
+  u32 name offset, u32 name length); the names, concatenated, right after the entries.
+
+`--romfs <profile>` copies the files the builder reads (about 190 MB of 26 GB: no Tex, Model, Sound, TerrainArc...,
+except the pot tint's) to `%LOCALAPPDATA%\OoTRR\romfs-cache\<hash>` once; checked identical to the extracted
+update RomFS (v4.0.0, 2026-12-06: same 15,768 files, same mod built for a seed).

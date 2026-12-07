@@ -80,6 +80,7 @@ python -m ootrr.tools.make_icon                          # redraws the logo: oot
 | `ootrr/keys.py` | Dungeon keys (`small_keys`, `boss_keys`, data in `data/keys.json`): names, chest changes, key events |
 | `ootrr/plando.py` | Plandomizer files: chosen placements (pool, shuffled rewards / songs), start point, settings; used by `fill` through `World.plando` |
 | `ootrr/multiworld.py` | Multiworld: one world per player, shared fill, multiworld file; `mw_protocol.py` + `tools/mw_server.py` relay the items, `mw_log.py` logs who sent what to whom; `mw_code.py` room codes, `mw_session.py` + `upnp.py` hosting / joining (waiting room: each player's settings), `tools/mw_app.py` the app's window; `mw_navi.py` Navi's balloons ("You received X from Y!") (see `docs/MULTIWORLD.md`) |
+| `ootrr/longshot_profile.py` | Longshot 4 layout: profile, `Longshot.exe play`, mod switched on in `profile.json`, RomFS read from the .nup (`--romfs <profile>`, cached once) |
 | `ootrr/longshot_control.py` | Longshot's control pipe (`HOS_CONTROL`): JSON commands, GameData events, guest memory, GameData Int lookup |
 | `ootrr/hints.py` | Hints (setting `hints`): gossip stone and Ganondorf hints, chosen per player (multiworld: over every world); texts written by `ModBuilder._hint_texts` |
 | `ootrr/patch.py` | Result -> JSON patch (everything the builder must apply) |

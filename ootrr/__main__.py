@@ -133,8 +133,10 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
               test_sets: list[str] | None = None, test_flags: list[str] | None = None,
               test_drops: list[str] | None = None, test_start: str | None = None,
               test_give: list[str] | None = None, test_scrubs: list[str] | None = None) -> None:
+    from .longshot_profile import enable_mod, is_profile, resolve_romfs
     from .modbuild import ModBuilder, TITLE_ID, emulator_root
 
+    romfs = resolve_romfs(romfs)  # a Longshot 4 profile: its game files, read from the .nup once
     changes = chest_changes(patch)
     ground_changes, pickups = pickup_changes(patch)
     # objets ramassables de test ajoutés à la main (hors logique) : HASH=OBJET
@@ -307,6 +309,9 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
                 shutil.rmtree(dest)
             shutil.copytree(mod_dir, dest)
             print(f"Mod copié dans {dest}")
+            if is_profile(keep_dir.parent) and enable_mod(keep_dir.parent, mod_name):
+                # Longshot 4: a mod folder copied in later starts off unless the profile's list switches it on
+                print(f"Mod switched on in {keep_dir.parent / 'profile.json'}")
         if load_dir is not None:
             test_mod = load_dir / "OoTRR-test"
             dest = load_dir / mod_name
@@ -335,7 +340,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--set", action="append", default=[], metavar="NOM=VALEUR", help="surcharge un réglage")
     p.add_argument("--out", default="output", help="dossier du spoiler et du patch (défaut : output)")
     p.add_argument("--no-spoiler", action="store_true", help="ne pas écrire le spoiler log")
-    p.add_argument("--romfs", help="RomFS extraite du jeu (dossier updates\\...\\romfs) : construit le mod")
+    p.add_argument("--romfs", help="game RomFS (extracted updates\\...\\romfs folder, or a Longshot 4 profile folder): "
+                   "builds the mod")
     p.add_argument("--install", action="store_true", help="installe le mod dans Eden (nécessite --romfs)")
     p.add_argument("--mod-name", default="OoTRR", help="nom du dossier du mod (défaut : OoTRR)")
     p.add_argument("--mod-out", help="copie aussi le mod dans ce dossier")

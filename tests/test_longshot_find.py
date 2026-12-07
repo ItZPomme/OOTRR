@@ -8,7 +8,8 @@ import sys
 import unittest
 from pathlib import Path
 
-from ootrr.tools.longshot_support import _version_key, find_longshot, game_running, longshot_game_binary, saved_longshot
+from ootrr.tools.longshot_support import (_version_key, find_longshot, game_running, longshot_binary,
+                                         longshot_game_binary, saved_longshot)
 
 
 def _install(base: Path, *parts: str) -> Path:
@@ -82,7 +83,7 @@ class FindLongshotTest(unittest.TestCase):
         self.assertEqual(saved_longshot(str(kept)), kept)
         gone = self.base / "v3.0.0-rc.3"
         found = saved_longshot(str(gone))
-        self.assertTrue(found is None or (found / ("longshot.exe" if os.name == "nt" else "longshot")).is_file())
+        self.assertTrue(found is None or longshot_binary(found) is not None)  # (Longshot 4: its default profile)
 
 
 if __name__ == "__main__":

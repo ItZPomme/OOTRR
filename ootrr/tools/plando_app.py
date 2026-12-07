@@ -29,7 +29,7 @@ from .. import settings_ui, starting
 from ..modbuild import emulator_root
 from ..world import DataError, World
 from .longshot_app import CONFIG, QueueWriter, TARGETS, game_running, saved_longshot, valid_romfs
-from .longshot_support import longshot_binary
+from .longshot_support import longshot_folder, longshot_romfs
 
 APP_DIR = CONFIG.parent
 OUT = APP_DIR / "plando"
@@ -124,7 +124,7 @@ class PlandoApp:
         if text:
             return Path(text)
         if self.target_var.get() == "longshot" and self.game_var.get().strip():
-            return Path(self.game_var.get().strip()) / "romfs"
+            return longshot_romfs(Path(self.game_var.get().strip()))
         return None
 
     # ------------------------------------------------------------------ layout
@@ -601,15 +601,16 @@ class PlandoApp:
     def pick_game(self):
         eden = self.target_var.get() == "eden"
         name = filedialog.askdirectory(parent=self.root, title="Emulator data folder (the one with load/)" if eden
-                                       else "Longshot version folder (the one with the Longshot executable)")
+                                       else "Longshot profile folder (Longshot 4: Longshot/data/profiles/default; "
+                                            "Longshot 3: the version folder)")
         if not name:
             return
         if eden and not (Path(name) / "load").is_dir():
             messagebox.showerror("Emulator", "No load folder in that folder.")
-        elif not eden and not longshot_binary(Path(name)):
-            messagebox.showerror("Longshot", "Longshot executable not found in that folder.")
+        elif not eden and not longshot_folder(name):
+            messagebox.showerror("Longshot", "No Longshot profile (profile.json) or executable in that folder.")
         else:
-            self.game_var.set(name)
+            self.game_var.set(name if eden else str(longshot_folder(name)))
 
     def pick_romfs(self):
         name = filedialog.askdirectory(parent=self.root, title="RomFS folder (GameData and Pack inside); empty = "

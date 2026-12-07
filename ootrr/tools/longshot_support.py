@@ -8,10 +8,13 @@ import subprocess
 import sys
 from pathlib import Path
 
+from ..longshot_profile import (default_profile, index_of, is_profile, play_command, profile_builder, profile_for,
+                                profile_version_name)
+
 
 LONGSHOT_BINARIES = ("longshot.exe",) if os.name == "nt" else ("longshot",)
 GAME_PROCESSES = {
-    "longshot": {"longshot", "longshot.exe"},
+    "longshot": {"longshot", "longshot.exe", "longshot-game", "longshot-game.exe"},
     "eden": {"eden", "eden.exe", "fritchii", "fritchii.exe", "yuzu", "yuzu.exe", "suyu", "suyu.exe",
              "citron", "citron.exe", "sudachi", "sudachi.exe"},
 }
@@ -30,6 +33,9 @@ def app_data_dir() -> Path:
 
 
 def longshot_binary(folder: Path) -> Path | None:
+    """Longshot's executable: the version's builder for a Longshot 4 profile, else the version folder's own."""
+    if is_profile(folder):
+        return profile_builder(Path(folder))
     for name in LONGSHOT_BINARIES:
         path = folder / name
         if path.is_file() and (os.name == "nt" or os.access(path, os.X_OK)):
@@ -38,10 +44,46 @@ def longshot_binary(folder: Path) -> Path | None:
 
 
 def longshot_game_binary(folder: Path) -> Path | None:
+    if is_profile(folder):
+        return profile_builder(Path(folder))
     if sys.platform == "linux":
         path = folder / "bin" / "longshot"
         return path if path.is_file() and os.access(path, os.X_OK) else None
     return longshot_binary(folder)
+
+
+def launch_command(folder: Path) -> tuple[list[str], Path] | None:
+    """(command, working folder) that starts the game: `Longshot.exe play --profile DIR` for a Longshot 4 profile."""
+    if is_profile(folder):
+        command = play_command(Path(folder))
+        return (command, Path(command[0]).parent) if command else None
+    executable = longshot_game_binary(folder)
+    return ([str(executable)], Path(folder)) if executable else None
+
+
+def longshot_romfs(folder: Path | None) -> Path | None:
+    """What to pass as `--romfs`: the profile itself for Longshot 4 (read from its .nup), else `<version>/romfs`."""
+    if folder is None:
+        return None
+    return Path(folder) if is_profile(folder) else Path(folder) / "romfs"
+
+
+def longshot_version(folder: Path) -> str:
+    if is_profile(folder):
+        return profile_version_name(Path(folder)) or Path(folder).name
+    try:
+        for line in (Path(folder) / "longshot_version.txt").read_text(encoding="utf-8").splitlines():
+            if line.startswith("version="):
+                return line.split("=", 1)[1]
+    except OSError:
+        pass
+    return Path(folder).name
+
+
+def valid_romfs(path: Path) -> bool:
+    """An extracted RomFS, or a Longshot 4 profile whose game files are read from its .nup."""
+    path = Path(path)
+    return ((path / "GameData").is_dir() and (path / "Pack").is_dir()) or index_of(path) is not None
 
 
 def _version_key(name: str) -> tuple:
@@ -52,7 +94,12 @@ def _version_key(name: str) -> tuple:
 
 
 def find_longshot(bases: tuple[Path, ...] | None = None) -> Path | None:
-    """Find the newest Longshot version, preferring stable then the old layout then release candidates."""
+    """Longshot 4's default profile; else (Longshot 3) the newest version folder, preferring stable, then the old
+    layout, then release candidates."""
+    if bases is None:
+        profile = default_profile()
+        if profile is not None and profile_builder(profile) is not None:
+            return profile
     for base in bases if bases is not None else longshot_bases():
         if not base.is_dir():
             continue
@@ -72,11 +119,20 @@ def find_longshot(bases: tuple[Path, ...] | None = None) -> Path | None:
     return None
 
 
+def longshot_folder(path: Path | str | None) -> Path | None:
+    """The folder to use for a folder picked (or saved): in a Longshot 4 install, its profile (a `versions/<id>`
+    folder has a Longshot.exe too, but no romfs nor mods of its own); else a Longshot 3 version folder."""
+    if not path:
+        return None
+    profile = profile_for(path)
+    if profile is not None:
+        return profile if profile_builder(profile) is not None else None
+    return Path(path) if longshot_binary(Path(path)) else None
+
+
 def saved_longshot(path: str | None) -> Path | None:
     """Keep the saved install if it still exists; otherwise find the current install."""
-    if path and longshot_binary(Path(path)):
-        return Path(path)
-    return find_longshot()
+    return longshot_folder(path) or find_longshot()
 
 
 def _process_names(pid_dir: Path) -> set[str]:

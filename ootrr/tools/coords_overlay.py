@@ -27,7 +27,7 @@ from pathlib import Path
 
 from ..longshot_control import ControlError, Longshot
 from .coords import LINE, default_log
-from .longshot_support import find_longshot, game_running, longshot_game_binary
+from .longshot_support import find_longshot, game_running, launch_command
 
 # Pipe names tried in turn when none is given: the overlay's own launch, the Multiworld window's, the docs' default.
 LONGSHOT_PIPES = ("ootrr-overlay", "ootrr-mw", "1")
@@ -196,12 +196,14 @@ class LongshotSource:
 def launch_longshot(folder: Path | None, pipe: str) -> Path:
     """Start Longshot with its control pipe open (reads only: the overlay writes nothing)."""
     folder = folder or find_longshot()
-    executable = longshot_game_binary(folder) if folder else None
-    if executable is None:
-        raise RuntimeError("Longshot not found (pass --longshot FOLDER, the folder of longshot.exe)")
+    launch = launch_command(folder) if folder else None
+    if launch is None:
+        raise RuntimeError("Longshot not found (pass --longshot FOLDER: the Longshot 4 profile folder, or the "
+                           "Longshot 3 folder of longshot.exe)")
+    command, cwd = launch
     env = dict(os.environ, HOS_CONTROL=pipe, HOS_CONTROL_MEM="ro")
-    subprocess.Popen([str(executable)], cwd=str(folder), env=env)
-    return executable
+    subprocess.Popen(command, cwd=str(cwd), env=env)
+    return Path(command[0])
 
 
 class Win32:
