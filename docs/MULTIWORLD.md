@@ -12,7 +12,7 @@ Coop (everyone on the same seed, an item found by one is given to all) comes aft
 |---|---|
 | Shared fill, multiworld file, spoiler (`ootrr/multiworld.py`) | done, unit tests (`tests/test_multiworld.py`) |
 | Protocol (`ootrr/mw_protocol.py`) and server (`ootrr/tools/mw_server.py`) | done, unit tests with fake games |
-| Per-player mod (`ootrr/tools/mw_mod.py`, `multiworld.slot_patch`) | PC-built mod; another player's item only in a plain chest: placeholder (one per chest, the item's model, "You found Bot's Hookshot!") + chest event raising `OoTRR.MW.L<n>`: **validated in game** (Longshot) |
+| Per-player mod (`ootrr/tools/mw_mod.py`, `multiworld.slot_patch`) | PC-built mod. Another player's item in a plain chest: placeholder (one per chest, the item's model, "You found Bot's Hookshot!") + chest event raising `OoTRR.MW.L<n>`: **validated in game** (Longshot). In a gift or on the ground (freestanding, Gold Skulltula, pots / crates / grass / rocks): the gift or the pickup script raises `OoTRR.MW.L<n>` instead of adding an item: **validated in game** (Longshot v4.0.0, 2026-12-07: Anju's cuccos, man on the roof, windmill Piece of Heart, a Kakariko pot) |
 | Eden: native module client (socket, items given in game) | to do, **nothing validated in game** |
 | Longshot: control pipe client (`ootrr/longshot_control.py`) | events, GameData reads, queued writes: **used live** |
 | Longshot: PC bridge (`ootrr/tools/mw_longshot.py`, items: `ootrr/mw_items.py`) | **validated in game** (Longshot v3.0.0, 2026-11-20): found chest -> CHECK, 5 received items given and kept after save + reload; Heart Containers do not work yet (see below) |
@@ -185,9 +185,13 @@ Verified live:
   (0x3744460), decompiled and re-implemented over `mem_read`: values equal to those of the event stream.
 
 The **PC bridge** (`ootrr/tools/mw_longshot.py`): Longshot pipe <-> multiworld server.
-- **Found locations** (validated in game, 2026-11-20): another player's item only goes into a plain chest
-  (`multiworld.can_hold_remote`: no event of its own kept, not conditional, not a gift; 96 of 161 shuffled
-  locations). The chest gives its own copy of `Obj_MiniGame_SmallKey` ("door key", not put in the pouch),
+- **Found locations**: another player's item may go into a plain chest, a gift or a ground location
+  (`multiworld.remote_kind`; never the ocarina scenes, shops or Deku Scrub sales, nor a chest that keeps its own event
+  or is conditional). With default settings: 88 + 9 plain chests, 43 gifts and 24 freestanding items and boss hearts;
+  shuffled Gold Skulltulas and pots add theirs (a 2-player test seed with both: ~395 locations of one world held the
+  other's items). The ground and gift limits on items (`World.can_place`) do not apply to another player's item,
+  which is never given there; only "no progression here" does (`multiworld._accepts`).
+- **Plain chests** (validated in game, 2026-11-20): the chest gives its own copy of `Obj_MiniGame_SmallKey` ("door key", not put in the pouch),
   `ZZ_OoTRR_MW_A<rank>` (`multiworld.remote_actor`; the `ZZ_` prefix keeps the PouchActorInfo rows after every vanilla one, see GAME_KNOWLEDGE "Rows added to PouchActorInfo", `ModBuilder._write_mw_actors`), whose get texts name the owner:
   "You found Bot's Purple Rupee!" / "It is on its way to Bot's game." (`_mw_texts`, English in every language,
   the item's name as the game writes it; **validated in game**, Longshot, 2026-11-21), and the model of the owner's
@@ -196,6 +200,22 @@ The **PC bridge** (`ootrr/tools/mw_longshot.py`): Longshot pipe <-> multiworld s
   a copy of the boss key chest script whose added action is "`OoTRR.MW.L<rank>` + 1" (saved Int,
   `ModBuilder._write_key_flows`). The bridge sees the Int in the `changed` values of the `oot` events -> `CHECK`;
   at connection and after each loading it reads every watched Int again.
+- **Gifts** (**validated in game**, Longshot v4.0.0, 2026-12-07: `Kak Anju as Child`, `Kak Man on Roof`: text box "You found Bot's Red Rupee!", nothing given, CHECK sent): every changed gift of a PC-built mod is
+  already a silent one-step gift (`ModBuilder._progressive_gift`: no get window, a text box or Navi's balloon after
+  the script). A gift holding another player's item names its key `ZZ_OoTRR_MW_A<rank>` as its step
+  (`multiworld._remote_gifts`): the gift writes `OoTRR.MW.L<rank>` = 1 instead of the pouch add, then the usual
+  "You got X!" box says "You found Bob's Hookshot!". The scene's own item display is skipped as for any changed gift.
+  A gift that tells "already given" from its vanilla item (Great Fairies, `IsGet.<item>`) can be repeated: the
+  Int is only set to 1 again.
+- **Ground items** (**validated in game**, Longshot v4.0.0, 2026-12-07: `Kak Windmill Freestanding PoH` with Navi's "You found Bot's Green Rupee!", nothing given; `Kak Pot 11` sent; Gold Skulltula drops not tested yet): a freestanding item, a Gold
+  Skulltula drop or a shuffled pot / crate / grass / rock holding another player's item drops a pickup of its own,
+  `ZZ_OoTRR_MW_P<rank>` (`patch.remote_pickup`: the placeholder's pouch row, the owner's item's look; named to sort
+  after the vanilla PouchActorInfo rows). The pickup script (`Dm_SY_Get`, the pots' path of `_ground_pre_add`) knows
+  it by name, sets its own saved flag `OoTRR_Pot_P<rank>` (a pot then shows as emptied), writes
+  `OoTRR.MW.L<rank>` = 1, Navi says "You found Bob's Hookshot!" and the pickup goes away: nothing is added.
+- **Navi's balloons for these**: one per (owner, item), not per location (`ModBuilder._balloon_key`): with shuffled
+  pots, hundreds of locations may hold the others' items, more than the 271 free balloon numbers (test seed: 43
+  balloons for 346 gift and ground locations).
 - **A copied chest script must be renamed**: with its template's name (`ForestTemple_Gimmick`, the file and
   flowchart names inside the `.bfevfl`) the chest never opened, no error; renamed (`replace_strings`), it opens and
   runs **[game]**. Same code for the small / boss keys of another dungeon (`keys.py`), which had never been tested:

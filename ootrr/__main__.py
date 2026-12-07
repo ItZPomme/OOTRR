@@ -261,6 +261,8 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
         builder.gift_progressive = patch.get("gift_progressive") or {}
         builder.ground_chains = patch.get("ground_chains") or []
         builder.pot_generic = patch.get("pot_generic") or {}
+        builder.mw_remote = patch.get("mw_remote") or {}  # multiworld: other players' items in gifts / on the ground
+        builder.mw_pickups = patch.get("mw_pickups") or {}
         builder.pickup_prices = shop_prices
         if shop_levels_plan:
             builder.shop_sold = shop_levels_plan["sold"]

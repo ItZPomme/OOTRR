@@ -362,6 +362,8 @@ class SlotPatchTest(unittest.TestCase):
             changes = chest_changes(patch)
             for c in remote:
                 self.assertEqual(c["item"], mw.REMOTE_PLACEHOLDER)
+                if c["remote"]["kind"] != "chest":
+                    continue  # RemoteGiftAndGroundTest
                 for h in c["hashes"]:
                     self.assertEqual(changes[int(h)], {"Drop__DropActor": mw.remote_actor(c["index"]),
                                                        "GetEventName": c["remote"]["event"]})
@@ -390,12 +392,115 @@ class SlotPatchTest(unittest.TestCase):
         self.assertTrue(texts["OoTRR_MW_A0002_GetMessage"].startswith(b"You found Evil's "))
         self.assertFalse(any(b"\x0e" in t or b"\n" in t for t in texts.values()))
 
-    def test_remote_items_only_in_plain_chests(self):
+    def test_remote_items_only_where_they_can_be(self):
         from ootrr.world import World
         world = World(settings.build({}))
         for slot in range(2):
             for loc in self.result.sent(slot):
                 self.assertTrue(mw.can_hold_remote(world.locations[loc]), loc)
+
+
+class RemoteGiftAndGroundTest(unittest.TestCase):
+    """Another player's item in a gift or on the ground (freestanding, Gold Skulltula, pot): the location's saved Int
+    is raised by the gift / the pickup script, nothing is added to the pouch."""
+
+    @classmethod
+    def setUpClass(cls):
+        from ootrr.world import World
+        cls.settings = settings.build({"shuffle_skulltulas": "all", "shuffle_pots": "all"})
+        cls.world = World(cls.settings)
+        cls.result = mw.generate([mw.Player("A", cls.settings), mw.Player("B", cls.settings)], 7)
+
+    def test_kinds(self):
+        kinds = {mw.remote_kind(l) for l in self.world.locations.values() if l.shuffle}
+        self.assertTrue({"chest", "gift", "ground"} <= kinds)
+        for loc in self.world.locations.values():
+            if loc.ocarina or loc.shop or loc.scrub or loc.kind != "general":
+                self.assertIsNone(mw.remote_kind(loc), loc.name)
+        sent = [mw.remote_kind(self.world.locations[l]) for s in range(2) for l in self.result.sent(s)]
+        self.assertIn("gift", sent)
+        self.assertIn("ground", sent)
+
+    def test_ground_limits_do_not_apply_to_remote_items(self):
+        """A ground location only gives ground items, but another player's item is never given there."""
+        loc = next(l for l in self.world.locations.values() if l.pickup and l.shuffle and not l.no_progression)
+        worlds = [self.world, self.world]
+        self.assertFalse(mw._accepts(worlds, 0, loc, (0, "Item_Ocarina_Fairy")))
+        self.assertTrue(mw._accepts(worlds, 0, loc, (1, "Item_Ocarina_Fairy")))
+
+    def test_slot_patch(self):
+        from ootrr.patch import pickup_changes, pot_changes, pot_flag, pot_own_pickups, skulltula_changes
+        for slot in range(2):
+            patch = mw.slot_patch(self.result, slot)
+            remote = {c["location"]: c for c in patch["chests"] if c.get("remote")}
+            self.assertEqual(set(remote), set(self.result.sent(slot)))
+            others = patch["mw_remote"]
+            gifts = {c["remote"]["actor"] for c in remote.values() if c["remote"]["kind"] == "gift"}
+            ground = {c["remote"]["actor"]: c for c in remote.values() if c["remote"]["kind"] == "ground"}
+            self.assertEqual(set(others), gifts | set(ground))
+            for c in remote.values():
+                if c["remote"]["kind"] == "chest":
+                    self.assertNotIn(c["remote"]["actor"], others)
+                    continue
+                spec = others[c["remote"]["actor"]]
+                owner, item = self.result.sent(slot)[c["location"]]
+                self.assertEqual(spec, {"owner": "AB"[owner], "item": item, "kind": c["remote"]["kind"],
+                                        "counter": mw.location_counter(c["index"])})
+                self.assertIn(spec["counter"], patch["multiworld"]["locations"])
+            # every gift step of a remote gift gives its key, and nothing else names a key
+            steps = {e[3][0][0] for entries in patch["gift_progressive"].values() for e in entries
+                     if e[3][0][0] in others}
+            self.assertEqual(steps, gifts)
+            for loc, c in remote.items():
+                if c["remote"]["kind"] == "gift":
+                    for flow, event, _, _ in self.world.gift_edits[loc]:
+                        entry, = [e for e in patch["gift_progressive"][flow] if e[0] == event]
+                        self.assertEqual(entry[3], [[c["remote"]["actor"], mw.REMOTE_PLACEHOLDER]])
+            # ground: a pickup of its own each, sorted after the vanilla rows, with its own flag
+            changes, pickups = pickup_changes(patch)
+            changes.update(skulltula_changes(patch, pickups))
+            pots = pot_changes(patch, pickups)
+            changes.update(pots)
+            by_key = {key: actor for actor, key in patch.get("mw_pickups", {}).items()}
+            self.assertEqual(set(by_key), set(ground))
+            own = pot_own_pickups(pickups)
+            for key, c in ground.items():
+                actor = by_key[key]
+                self.assertEqual(actor, mw.remote_pickup_actor(c["index"]))
+                self.assertGreater(actor, "Weapon_Sword_Master")
+                owner, item = self.result.sent(slot)[c["location"]]
+                self.assertEqual(pickups[actor], f"OWN%{mw.REMOTE_PLACEHOLDER}%{item}")
+                self.assertEqual(own[actor], (mw.REMOTE_PLACEHOLDER, pot_flag(actor)))
+                for h in c["hashes"]:
+                    change = changes[int(h)]
+                    self.assertEqual(change.get("Gyaml") or change.get("Drop__DropActor"), actor)
+                    if c.get("pot"):
+                        self.assertEqual(change["__pot"]["flag"], pot_flag(actor))
+            self.assertEqual(len({pot_flag(a) for a in pickups if a in own}), len([a for a in pickups if a in own]))
+
+    def test_texts(self):
+        """Navi / the text box names the owner of an item found in a gift or on the ground."""
+        from ootrr.modbuild import ModBuilder
+        builder = ModBuilder.__new__(ModBuilder)
+        builder.romfs = None
+        builder.fast_songs, builder.gift_progressive, builder.ground_chains = {}, {}, []
+        builder.pot_generic = {}
+        key = mw.remote_actor(3)
+        builder.mw_remote = {key: {"owner": "Bob", "item": "Item_Hookshot", "counter": mw.location_counter(3),
+                                   "kind": "ground"}}
+        builder.mw_pickups = {mw.remote_pickup_actor(3): key}
+        builder.pot_own = {mw.remote_pickup_actor(3): (mw.REMOTE_PLACEHOLDER, "OoTRR_Pot_P0003")}
+        builder._fast_moat_on = lambda: False
+        # two locations, same owner and item: one balloon (pots may hold hundreds of the others' items)
+        key2 = mw.remote_actor(4)
+        builder.mw_remote[key2] = dict(builder.mw_remote[key], counter=mw.location_counter(4))
+        builder.mw_pickups[mw.remote_pickup_actor(4)] = key2
+        builder.pot_own[mw.remote_pickup_actor(4)] = (mw.REMOTE_PLACEHOLDER, "OoTRR_Pot_P0004")
+        self.assertEqual(builder._balloon_key("pot", key), builder._balloon_key("gift", key2))
+        texts = builder._fast_navi_texts()
+        self.assertEqual(len(texts), 1)
+        text, = texts.values()
+        self.assertTrue(text.startswith(b"You found Bob's "), text)
 
 
 class BridgeTest(unittest.TestCase):

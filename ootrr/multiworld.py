@@ -76,11 +76,39 @@ def remote_actor(rank: int) -> str:
     return f"{REMOTE_ACTOR_PREFIX}{rank:04d}"
 
 
+def remote_kind(loc: Location) -> str | None:
+    """How a location gives another player's item (None: it cannot hold one):
+    - "chest": a plain chest whose event can be replaced, as for a key of another dungeon (`World._can_hold_key`),
+      not conditional (their AI picks the item);
+    - "gift": a scene or NPC gift, given silently (`ModBuilder._progressive_gift`): the gift raises the location's
+      saved Int instead of adding an item, then the "You found Bob's X!" text;
+    - "ground": a freestanding item, a Gold Skulltula drop or a shuffled pot / crate / grass / rock: a pickup of its
+      own (`patch.remote_pickup`) whose pickup script raises the saved Int instead of adding an item.
+    Never the ocarina scenes, shops or Deku Scrub sales."""
+    if loc.kind != "general" or loc.ocarina or loc.shop or loc.scrub:
+        return None
+    if loc.gift:
+        return "gift"
+    if loc.is_chest:
+        return "chest" if not loc.conditional and loc.event != "keep" else None
+    if loc.pickup or loc.skulltula or loc.pot:
+        return "ground"
+    return None
+
+
+REMOTE_PICKUP_PREFIX = "ZZ_OoTRR_MW_P"
+
+
+def remote_pickup_actor(rank: int) -> str:
+    """Pickup dropped by the ground location of rank `rank` holding another player's item (`patch.remote_pickup`).
+    Sorts after every vanilla PouchActorInfo row, as `remote_actor`; its pot flag (`patch.pot_flag`) is
+    `OoTRR_Pot_P<rank>`, apart from the pots' numbered ones."""
+    return f"{REMOTE_PICKUP_PREFIX}{rank:04d}"
+
+
 def can_hold_remote(loc: Location) -> bool:
-    """Locations that may hold another player's item: plain chests whose event can be replaced, as for a key of
-    another dungeon (`World._can_hold_key`), not conditional (their AI picks the item)."""
-    return (loc.is_chest and loc.kind == "general" and not loc.gift and not loc.ocarina and not loc.conditional
-            and loc.event != "keep")
+    """Locations that may hold another player's item (`remote_kind`)."""
+    return remote_kind(loc) is not None
 
 
 @dataclass
@@ -162,9 +190,14 @@ def _candidates(worlds: list[World], item: Placed, locations: list[tuple[int, Lo
 
 def _accepts(worlds: list[World], k: int, loc: Location, item: Placed) -> bool:
     """Location `loc` of world `k` may hold `item`: the world's own rules, and another player's item only in a
-    chest that can hold one (`can_hold_remote`). Progressive chain items may use chests, gifts, ground pickups, and
+    location that can hold one (`can_hold_remote`: plain chests, gifts, ground items). Progressive chain items may use chests, gifts, ground pickups, and
     scrub sales, whose PC-built mod paths now all grant the next step."""
-    if not worlds[k].can_place(item[1], loc) or not (item[0] == k or can_hold_remote(loc)):
+    if item[0] != k:
+        # another player's item is never given here (the location only tells the server): the ground and gift
+        # limits of world k do not apply, only "no progression here"
+        if not can_hold_remote(loc) or (loc.no_progression and worlds[item[0]].is_progression(item[1])):
+            return False
+    elif not worlds[k].can_place(item[1], loc):
         return False
     return progressive_location(loc) or not any(item[1] in chain for chain in strict_chains(worlds[k]))
 
@@ -464,20 +497,33 @@ def slot_patch(source: MultiResult | SlotData, slot: int | None = None, world: W
     remote = data.sent()
     events: dict[str, str] = {}
     actors: dict[str, dict[str, str]] = {}
+    others: dict[str, dict[str, str]] = {}  # gifts and ground items: {key: {"owner", "item", "counter", "kind"}}
     watch = remote_watch(data, world=world)
+    found = 0
     for chest in patch["chests"]:
         placed = remote.get(chest["location"])
         if placed is None:
             continue
         rank = chest["index"]
-        chest["remote"] = {"owner": placed[0], "item": placed[1], "event": remote_event(rank),
-                           "actor": remote_actor(rank)}
-        events[remote_event(rank)] = location_counter(rank)
-        actors[remote_actor(rank)] = {"owner": data.names[placed[0]], "item": placed[1]}
-    if len(events) != len(remote):
-        raise ValueError(f"player {data.slot + 1}: {len(remote) - len(events)} remote items outside the chests")
+        kind = remote_kind(world.locations[chest["location"]])
+        if kind is None:
+            raise ValueError(f"player {data.slot + 1}: {chest['location']} cannot hold another player's item")
+        found += 1
+        chest["remote"] = {"owner": placed[0], "item": placed[1], "actor": remote_actor(rank), "kind": kind,
+                           "counter": location_counter(rank)}
+        spec = {"owner": data.names[placed[0]], "item": placed[1]}
+        if kind == "chest":
+            chest["remote"]["event"] = remote_event(rank)
+            events[remote_event(rank)] = location_counter(rank)
+            actors[remote_actor(rank)] = spec
+        else:
+            others[remote_actor(rank)] = dict(spec, counter=location_counter(rank), kind=kind)
+    if found != len(remote):
+        raise ValueError(f"player {data.slot + 1}: {len(remote) - found} remote items outside the shuffled locations")
+    _remote_gifts(patch, world, others)
     patch["mw_events"] = events
     patch["mw_actors"] = actors
+    patch["mw_remote"] = others
     for count, item in list(patch.get("skulltula_rewards", {}).items()):  # another player's item: say whose
         placed = remote.get(SKULLTULA_REWARD_LOCATION.format(count))
         if placed is not None:
@@ -492,6 +538,24 @@ def slot_patch(source: MultiResult | SlotData, slot: int | None = None, world: W
     patch["multiworld"] = {"hash": data.room_hash, "slot": data.slot + 1, "players": data.names,
                            "received_counter": RECEIVED_COUNTER, "locations": watch}
     return patch
+
+
+def _remote_gifts(patch: dict[str, Any], world: World, others: dict[str, dict[str, str]]) -> None:
+    """The gift steps of the locations holding another player's item give that location's key (`remote_actor`)
+    instead of the placeholder: `ModBuilder._progressive_gift` raises the key's saved Int there instead of adding an
+    item. `patch.progressive_gifts` already made each such step a silent one-step gift (its item is not the vanilla
+    one); the pouch question asks for the placeholder, which is always a row of PouchActorInfo."""
+    keys = {c["location"]: c["remote"]["actor"] for c in patch["chests"]
+            if c.get("remote") and c["remote"]["kind"] == "gift"}
+    for loc, key in keys.items():
+        for flow, event, _param, _old in world.gift_edits.get(loc, []):
+            entries = [e for e in patch["gift_progressive"].get(flow, []) if e[0] == event]
+            if not entries:
+                raise ValueError(f"{loc}: no gift step {flow} {event} to give another player's item")
+            for entry in entries:
+                entry[3] = [[key, REMOTE_PLACEHOLDER]]
+        if key not in others:
+            raise ValueError(f"{loc}: no remote item for {key}")
 
 
 def fixed_chains(data: SlotData, world: World | None = None) -> list[str]:

@@ -401,6 +401,11 @@ def skulltula_changes(patch: dict[str, Any], pickups: dict[str, str]) -> dict[in
     for loc in patch["chests"]:
         if not loc.get("skulltula") or loc["item"] == loc["vanilla"]:
             continue
+        if loc.get("remote"):
+            actor = remote_pickup(patch, pickups, loc)
+            for h in loc["hashes"]:
+                changes[int(h)] = {"Drop__DropActor": actor}
+            continue
         item = ground_item(loc, patch)
         if item in native:
             actor = native[item]
@@ -424,8 +429,23 @@ def pot_flag(actor: str) -> str:
 
 
 def pot_own_pickups(pickups: dict[str, str]) -> dict[str, tuple[str, str]]:
-    """{pickup actor: (item, saved flag)} of the pots tracked one by one."""
-    return {a: (s[len(OWN_PICKUP):], pot_flag(a)) for a, s in pickups.items() if s.startswith(OWN_PICKUP)}
+    """{pickup actor: (item, saved flag)} of the pickups tracked one by one (pots, and the multiworld's remote
+    pickups, whose spec is OWN%PLACEHOLDER%MODEL: `remote_pickup`)."""
+    return {a: (s[len(OWN_PICKUP):].split("%", 1)[0], pot_flag(a))
+            for a, s in pickups.items() if s.startswith(OWN_PICKUP)}
+
+
+def remote_pickup(patch: dict[str, Any], pickups: dict[str, str], loc: dict[str, Any]) -> str:
+    """Multiworld: a ground location holding another player's item (`loc["remote"]`, multiworld.slot_patch) drops a
+    pickup of its own: the placeholder's pouch row (nothing goes to the pouch) with the owner's item's look. Its
+    pickup script sets its own saved flag (as a pot's: a pot then shows as emptied), raises the location's saved Int
+    for the bridge and says "You found Bob's X!" (ModBuilder.mw_pickups, `_ground_pre_add`)."""
+    from .multiworld import REMOTE_PLACEHOLDER, remote_pickup_actor
+    # named to sort after every vanilla PouchActorInfo row, as the remote chest items (multiworld.remote_actor)
+    actor = remote_pickup_actor(loc["index"])
+    pickups[actor] = f"{OWN_PICKUP}{REMOTE_PLACEHOLDER}%{loc['remote']['item']}"
+    patch.setdefault("mw_pickups", {})[actor] = loc["remote"]["actor"]
+    return actor
 
 
 def pot_changes(patch: dict[str, Any], pickups: dict[str, str]) -> dict[int, dict]:
@@ -443,6 +463,12 @@ def pot_changes(patch: dict[str, Any], pickups: dict[str, str]) -> dict[int, dic
                      if not chain[0][1].startswith("Weapon_") for step, _ in chain}
     for loc in patch["chests"]:
         if not loc.get("pot"):
+            continue
+        if loc.get("remote"):  # its own pickup and flag, as a pot tracked one by one
+            actor = remote_pickup(patch, pickups, loc)
+            for h in loc["hashes"]:
+                changes[int(h)] = {"Drop__DropActor": actor,
+                                   "__pot": {"tint": tint, "respawn": True, "flag": pot_flag(actor)}}
             continue
         item = ground_item(loc, patch)
         # Only rupees have the rupee physics natively; the other items are custom pickups, which get it
@@ -554,6 +580,11 @@ def pickup_changes(patch: dict[str, Any]) -> tuple[dict[int, dict], dict[str, st
     pickups: dict[str, str] = {}
     for loc in patch["chests"]:
         if not loc.get("pickup") or loc["item"] == loc["vanilla"]:
+            continue
+        if loc.get("remote"):
+            actor = remote_pickup(patch, pickups, loc)
+            for h in loc["hashes"]:
+                changes[int(h)] = {"Gyaml": actor}
             continue
         item = ground_item(loc, patch)
         if item in native:

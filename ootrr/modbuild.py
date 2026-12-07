@@ -1040,6 +1040,11 @@ class ModBuilder:
                     nonlocal flow
                     first = {"actor": self.POUCH_ACTION[0], "action": self.POUCH_ACTION[1], "template": add,
                              "set": {"Actor": item}, "next": at + 1}
+                    if item in self.mw_remote:  # another player's item (multiworld): nothing is added, the
+                        # location's saved Int tells the bridge; the text says whose item it was (_fast_navi_texts)
+                        flow, counter = self._gift_int_nodes(flow)
+                        first = dict(counter, set={"GameDataName": self.mw_remote[item]["counter"], "Value": 1},
+                                     next=at + 1)
                     if mode in ("now", "talk"):
                         flow, say = self._navi_talk_node(flow, item)
                         return [first, dict(say, next="after")]
@@ -1149,7 +1154,7 @@ class ModBuilder:
         template = find_action(src, "SystemTextNPC", "EventTalk")
         if template is None:
             raise KeyError("GetPouchContent: no SystemTextNPC.EventTalk to copy")
-        label = self._navi_label(self._fast_balloons()[f"gift:{item}"][0])
+        label = self._navi_label(self._fast_balloons()[self._balloon_key("gift", item)][0])
         return (ensure_actor_member(flow, "SystemTextNPC", "action", "EventTalk"),
                 {"actor": "SystemTextNPC", "action": "EventTalk", "template": (src, template),
                  "set": {"MessageId": f"EventFlowMsg/NaviChat:{label}"}})
@@ -1188,7 +1193,7 @@ class ModBuilder:
             if talk:
                 flow, navi = self._navi_talk_node(flow, item)
             else:
-                flow, navi = self._fast_navi_node(flow, f"gift:{item}")
+                flow, navi = self._fast_navi_node(flow, self._balloon_key("gift", item))
             nodes += [dict(navi, next=o + 2 * code),
                       dict(set_int, set={"GameDataName": self.GIFT_BALLOON_INT, "Value": 0}, next=back)]
         flow, _ = insert_flow(flow, f"GiftBalloon{end}", nodes, before=end)
@@ -1886,6 +1891,16 @@ class ModBuilder:
     FAST_NAVI_TEMPLATE = ("DisplayShop", "Npc_Navi", "EventNaviRequestBallonMessage")
     FAST_MOAT_KEY = "moat"
 
+    def _balloon_key(self, prefix: str, item: str) -> str:
+        """Key of the fast balloon that says what Link got from a gift ("gift") or a shuffled object ("pot"). Another
+        player's item (multiworld, `mw_remote`): one balloon per owner and item ("You found Bob's Hookshot!"), whatever
+        the location: with shuffled pots, hundreds of locations may hold the others' items, more than the free
+        balloon numbers."""
+        spec = self.mw_remote.get(item)
+        if spec is not None:
+            return f"mw:{spec['owner']}\t{spec['item']}"
+        return f"{prefix}:{item}"
+
     def _fast_balloons(self) -> dict[str, tuple[int, tuple[str, ...]]]:
         """{song or FAST_MOAT_KEY: (balloon number, items named)} for every fast gift of this mod."""
         from .mw_navi import NUMBERS
@@ -1897,16 +1912,20 @@ class ModBuilder:
         for entries in self.gift_progressive.values():  # scene gifts given silently (_progressive_gift)
             for _, _, old, steps in entries:
                 if self._silent_gift(old, steps):
-                    gifts.update({f"gift:{step[0]}": (step[0],) for step in steps})
+                    for step in steps:
+                        gifts.setdefault(self._balloon_key("gift", step[0]), (step[0],))
         for item in self._pot_steps():
-            gifts[f"pot:{item}"] = (item,)  # Navi names what Link takes from a shuffled object
+            gifts.setdefault(self._balloon_key("pot", item), (item,))  # Navi names what Link takes from a shuffled object
         numbers = list(reversed(NUMBERS))
         return {key: (numbers[i], items) for i, (key, items) in enumerate(sorted(gifts.items()))}
 
     def _pot_steps(self) -> list[str]:
         """Every item Link can get from a shuffled object (a progressive chain: each of its steps)."""
         steps: set[str] = set(self.pot_generic.values())
-        for item, _ in self.pot_own.values():
+        for pickup, (item, _) in self.pot_own.items():
+            if pickup in self.mw_pickups:  # another player's item: its own balloon (_fast_navi_texts)
+                steps.add(self.mw_pickups[pickup])
+                continue
             chain = next((c for c in self.ground_chains if c[-1][0] == item and not c[0][1].startswith("Weapon_")),
                          [[item, item]])
             steps.update(step[0] for step in chain)
@@ -1930,6 +1949,15 @@ class ModBuilder:
         label, on, off = labeller(self.romfs), tag(0, 3, b"\x00\x00"), tag(0, 3, b"\xff\xff")
         out = {}
         for number, items in self._fast_balloons().values():
+            if len(items) == 1 and items[0] in self.mw_remote:  # another player's item (multiworld)
+                spec = self.mw_remote[items[0]]
+                owner = self.MW_TEXT_FORBIDDEN.sub("", spec["owner"]).strip() or "another player"
+                name = self.MW_TEXT_FORBIDDEN.sub("", label(spec["item"])) or "an item"
+                plain = f"You found {owner}'s {name}!"
+                body = f"{owner}'s ".encode() + on + name.encode() + off
+                gap = b" " if len(plain) <= LINE else b"\n"
+                out[self._navi_label(number)] = b"You found" + gap + body + b"!"
+                continue
             names = [self.MW_TEXT_FORBIDDEN.sub("", label(i)) or "an item" for i in items]
             plain = "You got " + " and ".join(names) + "!"
             body = b" and ".join(on + n.encode() + off for n in names)
@@ -2270,16 +2298,27 @@ class ModBuilder:
         # pots' own nodes
         pots = []  # (pickup, flag, steps [(item, pouch name)])
         for pickup, (item, flag) in sorted(self.pot_own.items()):
+            if pickup in self.mw_pickups:  # another player's item: one step, its key (remote give block below)
+                key = self.mw_pickups[pickup]
+                pots.append((pickup, flag, [[key, key]]))
+                continue
             chain = next((c for c in self.ground_chains if c[-1][0] == item and not c[0][1].startswith("Weapon_")),
                          [[item, item]])
             pots.append((pickup, flag, chain))
+        remote = any(steps[0][0] in self.mw_remote for _, _, steps in pots)
+        if remote:
+            flow, set_int = self._gift_int_nodes(flow)
+
+        def size(steps: list) -> int:  # nodes of a "give" block
+            return 3 if steps[0][0] in self.mw_remote else 4 * len(steps)
+
         pots_end = len(nodes) + sum(2 + (len(c) if len(c) > 1 else 0) for _, _, c in pots)
         at = pots_end
         give_at: dict[str, int] = {}
         for _, _, steps in pots:
             if steps[-1][0] not in give_at:
                 give_at[steps[-1][0]] = at
-                at += 4 * len(steps)
+                at += size(steps)
         tail = at  # past the pots: the chains' blocks, or the pickup's own add when there are none
         for pickup, flag, steps in pots:
             at, n = len(nodes), len(steps)
@@ -2296,6 +2335,18 @@ class ModBuilder:
                                   "set": {"Actor": steps[i][1]},
                                   "cases": {0: give + 4 * min(i + 1, n - 1), 1: len(nodes) + 1 if i > 0 else give}})
         for _, _, steps in pots:
+            if len(nodes) == give_at[steps[-1][0]] and steps[0][0] in self.mw_remote:
+                # another player's item: nothing is added; the location's saved Int tells the bridge (multiworld),
+                # Navi says whose item it was ("You found Bob's Hookshot!") and the pickup goes away
+                key = steps[0][0]
+                at = len(nodes)
+                flow, navi = self._fast_navi_node(flow, self._balloon_key("pot", key))
+                nodes += [dict(set_int, set={"GameDataName": self.mw_remote[key]["counter"], "Value": 1},
+                               next=at + 1),
+                          dict(navi, next=at + 2),
+                          {"actor": "PouchContentGuestPerformer", "action": "EventTriggerRequestDeath",
+                           "template": templates["death"], "next": None}]
+                continue
             if len(nodes) == give_at[steps[-1][0]]:
                 for s, (step, _) in enumerate(steps):
                     at = len(nodes)
@@ -2551,6 +2602,10 @@ class ModBuilder:
     merchant_variants: list = []
     extra_saved_bools: list = []
     pot_own: dict = {}  # {pickup actor: (item, saved flag)}: pots tracked one by one (patch.pot_own_pickups)
+    # multiworld, another player's item in a gift or on the ground (multiworld.slot_patch "mw_remote"):
+    # {key (multiworld.remote_actor): {"owner", "item", "counter", "kind"}}, and {pickup actor: key}
+    mw_remote: dict = {}
+    mw_pickups: dict = {}
     pot_generic: dict = {}  # {pickup actor: item}: the other pots' pickups, shared by the pots holding the item
     extra_bool_exps: dict = {}
 
@@ -3572,8 +3627,8 @@ class ModBuilder:
             item, _, base = spec.partition("@")
             item, _, model_item = item.partition("%")  # ITEM%MODEL: another item's look (patch.WEAPON_DROPS)
             own = item == "OWN"  # OWN%ITEM: ITEM's look and pouch row, but the pickup is named after itself, so the
-            if own:              # pickup script can tell this pickup (patch.pot_own_pickups)
-                item, model_item = model_item, ""
+            if own:              # pickup script can tell this pickup (patch.pot_own_pickups); OWN%ITEM%MODEL:
+                item, _, model_item = model_item.partition("%")  # MODEL's look (patch.remote_pickup)
             base = base or self.PICKUP_BASE
             pouch_from = item
             if item == "SELF":
@@ -3595,10 +3650,11 @@ class ModBuilder:
             elif self.pickup_models:
                 # a song has no model of its own (its pack shows a rupee): the Fairy Ocarina's; a rupee sold in a
                 # shop is a real rupee: its own model (not the base article's)
-                if not model_item and item.startswith("Item_Melody_"):
+                if (model_item or item).startswith("Item_Melody_"):
                     model_item = self.SONG_MODEL
                 self._use_item_model(sarc, new_param, name, item, pouch_params=not base.startswith("Shop_"),
-                                     rupee=item.startswith("TBox_Rupee_"), model_item=model_item or None)
+                                     rupee=(model_item or item).startswith("TBox_Rupee_"),
+                                     model_item=model_item or None)
             if base == self.PICKUP_BASE:  # hookshottable, as a rupee (PICKUP_LIFTABLE_FILES)
                 if liftable is None:
                     src = Sarc(self.codec.decompress(
@@ -3848,7 +3904,8 @@ class ModBuilder:
                 saved_ints += names
         if mw_events:  # multiworld: one saved Int per remote chest, and the received items counter
             saved_ints += sorted(mw_events.values())
-        if mw_events or mw_item_actions:
+        saved_ints += sorted(spec["counter"] for spec in self.mw_remote.values())  # remote gifts and ground items
+        if mw_events or self.mw_remote or mw_item_actions:
             from .multiworld import RECEIVED_COUNTER
             saved_ints.append(RECEIVED_COUNTER)
         if mw_item_actions:
