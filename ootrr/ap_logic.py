@@ -1,0 +1,228 @@
+"""Archipelago support: what the APWorld needs from the randomizer, without importing Archipelago itself.
+
+The APWorld (`apworld/ootrr_remake/`, built by `python -m ootrr.tools.build_apworld`) carries a copy of the logic
+modules (this one included) and calls them from Archipelago's World hooks. Everything here is plain Python, so the
+tests run without Archipelago.
+
+- **Names and ids** (`data/archipelago.json`): Archipelago names every item and location with a fixed number. Items
+  are named in English (`item_names`: actor -> name; actors that share a name, such as a tunic's logic alias and its
+  pouch actor, give it once, `canonical` says which actor a received item is). Ids are only ever added
+  (`tools.build_apworld --ids`): a released id never changes meaning.
+- **Inventory** (`apply`, `RuleState`): the randomizer's rules ask `state.has(logic name, n)`. Archipelago keeps one
+  inventory per player, a Counter (`CollectionState.prog_items[player]`); the logic counters live in it under
+  prefixed keys, so they never meet an item name: `L:<logic>`, and for items with a level (the highest counts) the
+  count of each actor, `a:<actor>`, to take one away again.
+- **Time travel**: the APWorld always plays with `free_time_travel` (the Master Sword sends Link back to childhood at
+  any time, the randomizer's default), so both ages use the whole inventory. Without it, the child may only use
+  what he found as child until the Forest Temple (`search.State`); in Archipelago an item from another world arrives
+  at any time, so it would count for the adult only. Tried (2026-12-07, Archipelago 0.6.8): counting an item not
+  placed yet for the child as well made Archipelago's fill place it where only the adult goes, and the seed was
+  unbeatable (1 seed in 3 with many shuffled locations); counting it for the adult only is sound, but the fill then
+  ran out of child locations (5 seeds in 6). OoTRR's own multiworld retries a failed fill; Archipelago does not.
+"""
+
+from __future__ import annotations
+
+import json
+from collections import Counter
+from pathlib import Path
+from typing import Any, Mapping
+
+from . import keys as keys_mod
+from . import settings as settings_mod
+from .world import DATA_DIR, World
+
+GAME = "Ocarina of Time Remake"
+TABLE_FILE = "archipelago.json"
+ITEM_ID_BASE = 7_315_000_000  # ids: items from here, locations from LOCATION_ID_BASE (both under 2**53)
+LOCATION_ID_BASE = 7_316_000_000
+
+FULL = "L:"  # logic counter
+RAW = "a:"  # actor count of an item with a level
+
+# settings the APWorld does not offer: Archipelago's own options replace them, or a multiworld does not support them
+# yet (multiworld.build_worlds), or they are internal
+NOT_OPTIONS = {
+    "logic": "glitchless",  # logic = none is not supported in a multiworld
+    "accessibility": None,  # Archipelago's accessibility option (full -> all, minimal -> beatable)
+    "open_kakariko": False,  # settings.GAME_LOCKED
+    "spawn_point": 0,  # internal, drawn by starting.resolve
+    "precompleted_dungeons": "0",  # not supported in a multiworld yet
+    "precompleted_mask": 0,  # internal
+    "hints": "none",  # the hints name other worlds' areas: to do with Archipelago's own hint data
+    "free_time_travel": True,  # see "Time travel" above
+}
+# integer settings without a fixed range: the count of a condition (its upper limit depends on the condition)
+COUNT_RANGE = (0, max(settings_mod.COUNT_LIMITS.values()))
+
+
+# ---- names and ids --------------------------------------------------------------------------------------------------
+
+class Table:
+    """`data/archipelago.json`: English item names, ids of items and locations."""
+
+    def __init__(self, raw: Mapping[str, Any]) -> None:
+        self.item_names: dict[str, str] = dict(raw["item_names"])  # actor -> name
+        self.canonical: dict[str, str] = dict(raw.get("canonical", {}))  # name -> actor, for names given twice
+        self.item_ids: dict[str, int] = {k: int(v) for k, v in raw.get("item_ids", {}).items()}
+        self.location_ids: dict[str, int] = {k: int(v) for k, v in raw.get("location_ids", {}).items()}
+        self.actors: dict[str, str] = {}  # name -> actor
+        for actor, name in self.item_names.items():
+            self.actors.setdefault(name, actor)
+        self.actors.update(self.canonical)
+
+    def name(self, actor: str) -> str:
+        try:
+            return self.item_names[actor]
+        except KeyError:
+            raise KeyError(f"{TABLE_FILE}: no English name for the item {actor!r}") from None
+
+    def actor(self, name: str) -> str:
+        return self.actors[name]
+
+
+def load_table(data_dir: Path | str = DATA_DIR) -> Table:
+    with (Path(data_dir) / TABLE_FILE).open(encoding="utf-8") as fh:
+        return Table(json.load(fh))
+
+
+# settings that reach every location and item name (union, `all_names`)
+NAME_PROBES: tuple[dict[str, Any], ...] = (
+    {},
+    {"shuffle_hearts": "all", "shuffle_scrubs": True, "shuffle_shops": "4", "shuffle_skulltulas": "all",
+     "shuffle_rewards": "shuffled", "shuffle_songs": "shuffle", "shuffle_ocarinas": True, "shuffle_gifts": True,
+     "adult_trade_sequence": True, "small_keys": "any_dungeon", "boss_keys": "any_dungeon",
+     "ganon_boss_key": "boss_keys", "key_locations": "ground", "maps_compasses": "shuffle",
+     "shuffle_pots": "all", "shuffle_crates": "all", "shuffle_grass": "all", "shuffle_rocks": "all"},
+    {"small_keys": "own_dungeon", "boss_keys": "own_dungeon", "key_locations": "chests", "shuffle_songs": "random",
+     "gerudo_fortress": "fast", "ganon_boss_key": "stones", "ganon_boss_key_count": 3,
+     "skip_child_zelda": True},
+    {"small_keys": "removed", "boss_keys": "removed", "maps_compasses": "removed", "shuffle_gifts": False,
+     "gerudo_card": "vanilla", "shuffle_hearts": "none", "start_with_consumables": True},
+    {"starting_age": "adult", "open_door_of_time": True},
+)
+
+
+def all_names(data_dir: Path | str = DATA_DIR) -> tuple[list[str], list[str]]:
+    """(item actors, location names) over `NAME_PROBES`: every item that may be placed and every shuffled location."""
+    actors: dict[str, None] = {}
+    locations: dict[str, None] = {}
+    for probe in NAME_PROBES:
+        world = World(settings_mod.build(probe), data_dir)
+        for item, _ in world.pool():
+            actors[item] = None
+        for loc in world.locations.values():
+            actors[loc.vanilla] = None
+            if loc.shuffle:
+                locations[loc.name] = None
+        for kd in world.key_dungeons.values():
+            actors[keys_mod.item_name(keys_mod.SMALL, kd.game)] = None
+            if kd.boss_key:
+                actors[keys_mod.item_name(keys_mod.BOSS, kd.game)] = None
+    return list(actors), list(locations)
+
+
+def assign_ids(raw: dict[str, Any], data_dir: Path | str = DATA_DIR) -> list[str]:
+    """Gives an id to every item name and shuffled location that has none (never changes a given id). Returns what was
+    added. Raises KeyError for an item without an English name."""
+    table = Table(raw)
+    actors, locations = all_names(data_dir)
+    added = []
+    item_ids = raw.setdefault("item_ids", {})
+    for name in sorted({table.name(a) for a in actors}):
+        if name not in item_ids:
+            item_ids[name] = ITEM_ID_BASE + 1 + max([v - ITEM_ID_BASE for v in item_ids.values()] or [0])
+            added.append(name)
+    location_ids = raw.setdefault("location_ids", {})
+    for name in locations:
+        if name not in location_ids:
+            location_ids[name] = LOCATION_ID_BASE + 1 + max([v - LOCATION_ID_BASE for v in location_ids.values()]
+                                                            or [0])
+            added.append(name)
+    return added
+
+
+# ---- options --------------------------------------------------------------------------------------------------------
+
+def option_specs() -> list[dict[str, Any]]:
+    """The randomizer settings offered as Archipelago options, in `settings.SETTINGS` order:
+    {"name", "kind": "toggle" | "choice" | "range", "default", "choices" | "range", "doc"}."""
+    specs = []
+    for name, (default, allowed, doc) in settings_mod.SETTINGS.items():
+        if name in NOT_OPTIONS:
+            continue
+        spec: dict[str, Any] = {"name": name, "default": default, "doc": doc}
+        if allowed is bool:
+            spec["kind"] = "toggle"
+        elif allowed is int:
+            spec["kind"] = "range"
+            spec["range"] = settings_mod.INT_RANGES.get(name, COUNT_RANGE)
+        else:
+            spec["kind"] = "choice"
+            spec["choices"] = list(allowed)
+        specs.append(spec)
+    return specs
+
+
+def resolve_settings(values: Mapping[str, Any], seed: int, accessibility_full: bool = True) -> dict[str, Any]:
+    """Randomizer settings from the options' values (setting name -> value as `settings.build` takes it), with what
+    the seed draws (starting age, spawn point) as `ootrr.__main__` does. Raises settings.SettingsError."""
+    from .starting import resolve
+
+    overrides = {k: v for k, v in NOT_OPTIONS.items() if v is not None}
+    overrides.update(values)
+    overrides["accessibility"] = "all" if accessibility_full else "beatable"
+    return settings_mod.build(resolve(settings_mod.build(overrides), seed))
+
+
+# ---- inventory ------------------------------------------------------------------------------------------------------
+
+class Levels:
+    """Levelled items of a world: logic name -> [(actor, level)] (`World.collect` keeps the highest level)."""
+
+    def __init__(self, world: World) -> None:
+        self.by_logic: dict[str, list[tuple[str, int]]] = {}
+        for item in world.items.values():
+            if item.logic is not None and item.level is not None:
+                self.by_logic.setdefault(item.logic, []).append((item.name, item.level))
+
+
+def apply(world: World, levels: Levels, counter: Counter, item: str, delta: int) -> None:
+    """Adds (delta = 1) or takes away (delta = -1) one item or event in an Archipelago inventory, as `World.collect`
+    does in `search.State`."""
+    info = world.items.get(item)
+    if info is None:
+        logic, level = item, None  # event
+    elif info.logic is None:
+        return
+    else:
+        logic, level = info.logic, info.level
+    if level is None:
+        _add(counter, FULL + logic, delta)
+        return
+    _add(counter, RAW + item, delta)
+    best = max((lv for actor, lv in levels.by_logic[logic] if counter[RAW + actor] > 0), default=0)
+    if best:
+        counter[FULL + logic] = best
+    else:
+        counter.pop(FULL + logic, None)
+
+
+def _add(counter: Counter, key: str, delta: int) -> None:
+    value = counter[key] + delta
+    if value > 0:
+        counter[key] = value
+    else:
+        counter.pop(key, None)
+
+
+class RuleState:
+    """What a compiled rule (`rules.py`) asks of its state, over an Archipelago inventory Counter."""
+
+    __slots__ = ("counter",)
+
+    def __init__(self, counter: Mapping[str, int]) -> None:
+        self.counter = counter
+
+    def has(self, item: str, n: int = 1) -> bool:
+        return self.counter.get(FULL + item, 0) >= n

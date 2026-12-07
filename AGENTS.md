@@ -61,6 +61,7 @@ python -m ootrr.multiworld --players 2 --names A,B --seed 1 -o output/mw.json   
 python -m ootrr.tools.mw_server output/mw.json          # multiworld item relay server (port 38300)
 python -m ootrr.tools.mw_host output/mw.json            # same + UPnP + room code; tools.mw_join CODE to join
 python -m ootrr.tools.mw_app                            # Multiworld window (the app's "+ Multiworld" button)
+python -m ootrr.tools.build_apworld --install        # Archipelago world (docs/ARCHIPELAGO.md); --ids after new locations
 python -m ootrr.tools.make_icon                          # redraws the logo: ootrr/assets/longshot.png + .ico
 ```
 
@@ -82,6 +83,7 @@ python -m ootrr.tools.make_icon                          # redraws the logo: oot
 | `ootrr/precompleted.py` | Pre-completed dungeons (setting `precompleted_dungeons`, data in `data/precompleted.json`): drawn by the seed (`resolve`, internal `precompleted_mask`), boss reward at the start, junk inside, boss-clear world changes |
 | `ootrr/plando.py` | Plandomizer files: chosen placements (pool, shuffled rewards / songs), start point, settings; used by `fill` through `World.plando` |
 | `ootrr/multiworld.py` | Multiworld: one world per player, shared fill, multiworld file; `mw_protocol.py` + `tools/mw_server.py` relay the items, `mw_log.py` logs who sent what to whom; `mw_code.py` room codes, `mw_session.py` + `upnp.py` hosting / joining (waiting room: each player's settings), `tools/mw_app.py` the app's window; `mw_navi.py` Navi's balloons ("You received X from Y!") (see `docs/MULTIWORLD.md`) |
+| `ootrr/ap_logic.py` | Archipelago: names and ids (`data/archipelago.json`), options from the settings, inventory counters; the APWorld glue is `apworld/ootrr_remake/`, built by `tools/build_apworld.py` (see `docs/ARCHIPELAGO.md`) |
 | `ootrr/longshot_profile.py` | Longshot 4 layout: profile, `Longshot.exe play`, mod switched on in `profile.json`, RomFS read from the .nup (`--romfs <profile>`, cached once) |
 | `ootrr/longshot_control.py` | Longshot's control pipe (`HOS_CONTROL`): JSON commands, GameData events, guest memory, GameData Int lookup |
 | `ootrr/hints.py` | Hints (setting `hints`): gossip stone and Ganondorf hints, chosen per player (multiworld: over every world); texts written by `ModBuilder._hint_texts` |
