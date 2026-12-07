@@ -108,6 +108,7 @@ class Templates:
         "or": ("Obj_RedIce_A_02", "AI/Obj_RedIce_A_01.root.ainb", "QueryLogicalDisjunction"),
         "get_int": ("Dm_Poe_Amy", None, "QueryGetNonStructGameDataInt"),
         "add_int": ("Land_Gerudo_HorsebackArcheryTarget_A_01", None, "OneShotAddNonStructGameDataInt"),
+        "set_int": ("Dm_Sword_Master", "AI/Weapon_Sword_Master.event.root.ainb", "OneShotSetNonStructGameDataInt"),
         "blackboard_s32": ("DungeonRoomArea", None, "QueryBlackboardGetS32NoError"),
         "equal_s32": ("Animal_Cow", None, "QueryMathEqualS32"),
         "less_s32": ("Animal_Cucco", None, "QueryMathLessS32"),
@@ -377,13 +378,24 @@ class Logic(Graph):
         cmd.root_node_index = root.index
 
 
-def ice_arrow_ai(base: bytes, templates: Templates, filename: str, timer: str, value: int, ice_type: int) -> bytes:
+AIM_MEMORY = 60   # frames of aim kept by a red ice slot (it gains 4 per aimed frame and loses 1 per frame)
+ARMED_FRAMES = 10   # red ice only reacts once the timer is below `value - ARMED_FRAMES` (it is held at `value` until then)
+FIRED_FRAMES = 20   # the 2 frames after the release set the timer to `value - FIRED_FRAMES`: the melt window starts at once
+
+
+def ice_arrow_ai(base: bytes, templates: Templates, filename: str, timer: str, value: int, ice_type: int,
+                 debug: dict | None = None) -> bytes:
     """AI for NormalArrow (it has none), built in the root file of another actor (`base`, whose own tree never runs).
 
     Validated in game (Longshot, 2026-11-15): the AI runs while the arrow is nocked and 2 frames after the shot
-    (QueryShootableGetState > 1); the blackboard S32 ShootableArrow_ArrowType is 2 for an Ice Arrow. During those 2
-    frames an Ice Arrow adds `value` to the saved Int `timer`; on the other frames the arrow takes 1 from it while it
-    is > 0 (not validated in game: the tested version only added)."""
+    (QueryShootableGetState > 1); the blackboard S32 ShootableArrow_ArrowType is 2 for an Ice Arrow.
+    The first version only wrote the timer on those 2 frames after the shot and melted the ice about one shot in
+    five: the AI frame after the release is not reliable. It now HOLDS the saved Int `timer` at `value` on every
+    frame where an Ice Arrow is nocked (state 1; Set with QuerySelectS32ByBool, as roizora6) and sets it to
+    `value - FIRED_FRAMES` on the frames after the release (state > 1). Red ice only melts while the timer is below
+    `value - ARMED_FRAMES`: at once after the release, or ARMED_FRAMES frames later if the AI missed those frames
+    (the first try waited 5 frames and the aim camera had often moved: 4 shots out of 5 missed). On the other frames
+    the arrow takes 1 from the timer while it is > 0 (red ice does the same)."""
     g = Logic(base, templates)
     g.s.filename = filename
     old = g.nodes[g.s.commands[0].root_node_index]
@@ -396,31 +408,75 @@ def ice_arrow_ai(base: bytes, templates: Templates, filename: str, timer: str, v
             p.default_value = 1
     never = g.compare("equal_s32", "int", 99, kind)
     state = g.query("shootable_state")
-    shot = g.compare("less_s32", "int", 1, state)               # 1 < state: released
-    ice_shot = g.both("and", g.compare("equal_s32", "int", ice_type, kind), shot)
-    # every other frame of a nocked arrow counts the timer down, so a shot far from any red ice (which also counts
+    ice = g.compare("equal_s32", "int", ice_type, kind)
+    held = g.both("and", ice, g.compare("less_s32", "int", 0, state))        # 0 < state: nocked (1) or released (2)
+    fired = g.both("and", ice, g.compare("less_s32", "int", 1, state))       # 1 < state: released
+    # timer = value while an Ice Arrow is nocked, value - FIRED_FRAMES just after the release, else unchanged
+    after = g.query("select_s32")
+    g.feed(after, "bool", "Bool", fired)
+    g.feed(after, "int", "TrueValue", int(value) - FIRED_FRAMES)
+    g.feed(after, "int", "FalseValue", int(value))
+    keep = g.query("select_s32")
+    g.feed(keep, "bool", "Bool", held)
+    g.feed(keep, "int", "TrueValue", after)
+    g.feed(keep, "int", "FalseValue", g.int_data("get_int", timer))
+    put = g.int_data("set_int", timer)
+    g.feed(put, "int", "Value", keep)
+    # every other frame of an arrow counts the timer down, so a shot far from any red ice (which also counts
     # it down) is forgotten once the bow is drawn again
     left = g.compare("less_s32", "int", 0, g.int_data("get_int", timer))
-    step = g.query("select_s32")
-    g.feed(step, "bool", "Bool", ice_shot)
-    g.feed(step, "int", "TrueValue", int(value))
     drain = g.query("select_s32")
     g.feed(drain, "bool", "Bool", left)
     g.feed(drain, "int", "TrueValue", -1)
     g.feed(drain, "int", "FalseValue", 0)
+    step = g.query("select_s32")
+    g.feed(step, "bool", "Bool", held)
+    g.feed(step, "int", "TrueValue", 0)
     g.feed(step, "int", "FalseValue", drain)
     add = g.int_data("add_int", timer)
     g.feed(add, "int", "Value", step)
-    root = g.group(g.selector(never, old, g.add("dummy")), add)
+    extra = []
+    if debug:   # temporary counters (OOTRR_ICE_DEBUG), read back from progress.sav
+        nocked = g.both("and", ice, g.compare("equal_s32", "int", 1, state))
+        extra = [g.add_by(debug["nocked"], nocked, 1), g.add_by(debug["fired"], fired, 1)]
+    root = g.group(g.selector(never, old, g.add("dummy")), add, put, *extra)
     root.flags = type(old.flags)(int(old.flags))
     old.flags = type(old.flags)(0)
     g.s.commands[0].root_node_index = root.index
     return g.to_binary()
 
 
+def _separating_line(points: list[tuple]) -> tuple[float, float, list[float]]:
+    """Direction (cx, cz) in the ground plane on which the points are the furthest apart, and the cut values between
+    them in order (a point's index = how many cuts are below its coordinate)."""
+    import math
+
+    best = None
+    for step in range(32):
+        angle = math.pi * step / 32
+        cx, cz = math.cos(angle), math.sin(angle)
+        values = sorted(x * cx + z * cz for x, z in points)
+        gap = min((b - a for a, b in zip(values, values[1:])), default=1.0)
+        if best is None or gap > best[0] + 1e-9:
+            best = (gap, cx, cz, values)
+    _, cx, cz, values = best
+    return cx, cz, [(a + b) / 2 for a, b in zip(values, values[1:])]
+
+
 def red_ice_melt(raw: bytes, templates: Templates, timer: str, centre: tuple, radius: float,
-                 dot_min: float = 0.85, max_dist: float = 15.0) -> bytes:
-    """AI/Obj_RedIce_A_01.root.ainb: melts on the Blue Fire message OR (0 < `timer` AND the camera aims at the ice).
+                 dot_min: float = 0.85, max_dist: float = 15.0, armed: int | None = None,
+                 slots: list[str] | None = None, points: list[tuple] | None = None,
+                 debug: dict | None = None) -> bytes:
+    """AI/Obj_RedIce_A_01.root.ainb: melts on the Blue Fire message OR (0 < `timer` < `armed` AND the camera aims at
+    the ice). `armed` (None: no upper limit) is below the value the arrow holds the timer at while it is drawn, so the
+    ice only melts after the release.
+    `slots` / `points` (needs `armed`): measured in game (2026-12-06, counters in progress.sav) the aim test is true
+    while the bow is drawn and never after the release (the camera leaves the ice at once), so each ice remembers it.
+    `points` are the (x, z) of every placed ice of this actor in the game, `slots` one saved Int per point. An ice
+    finds which point it is (nearest on a line chosen to separate them: nested QuerySelectS32ByBool on its position)
+    and only ever writes its own slot, by additions (+4 per aimed frame while the bow is drawn, -1 otherwise, so they
+    commute: a shared Set was overwritten by the other ices of the pack in the same frame, 1 melt out of 3 arrows).
+    It melts when the timer has fallen below `armed` and its own slot is > 0.
 
     Aim: the actor position + `centre` (its Tgt shape centre) is within 15 m of the camera and either at most
     ~30 degrees from its forward axis (DIrZ) or within `radius` of its ray. The ice decrements `timer` every frame
@@ -456,7 +512,40 @@ def red_ice_melt(raw: bytes, templates: Templates, timer: str, centre: tuple, ra
             p.default_value = True
     on_ray = g.both("and", g.compare("less_f32", "float", d2, limit), g.compare("less_f32", "float", 0.0, along))
     aimed = g.both("and", g.both("or", in_cone, on_ray), near)
-    melt = g.both("and", active, aimed)
+    released = g.both("and", active, g.compare("less_s32", "int", g.int_data("get_int", timer), int(armed)))         if armed is not None else active
+    extra = []
+    if slots:
+        seen = g.both("and", aimed, g.compare("less_s32", "int", int(armed), g.int_data("get_int", timer)))
+        cx, cz, cuts = _separating_line(points)
+        own = g.vec("dot", g.query("actor_position"), (cx, 0.0, cz))
+        index = 0
+        for i, cut in enumerate(cuts):
+            step = g.query("select_s32")
+            g.feed(step, "bool", "Bool", g.compare("less_f32", "float", float(cut), own))
+            g.feed(step, "int", "TrueValue", i + 1)
+            g.feed(step, "int", "FalseValue", index)
+            index = step
+
+        def pick(cond, yes, no):
+            sel = g.query("select_s32")
+            g.feed(sel, "bool", "Bool", cond)
+            g.feed(sel, "int", "TrueValue", yes)
+            g.feed(sel, "int", "FalseValue", no)
+            return sel
+
+        mark = 0
+        for j, name in reversed(list(enumerate(slots))):
+            have = g.int_data("get_int", name)
+            mine = g.compare("equal_s32", "int", j, index)
+            grow = g.both("and", g.both("and", seen, mine), g.compare("less_s32", "int", have, AIM_MEMORY))
+            fade = pick(mine, pick(g.compare("less_s32", "int", 0, have), -1, 0), 0)
+            add = g.int_data("add_int", name)
+            g.feed(add, "int", "Value", pick(grow, 4, fade))
+            extra.append(add)
+            mark = pick(mine, have, mark)
+        melt = g.both("and", released, g.compare("less_s32", "int", 0, mark))
+    else:
+        melt = g.both("and", released, aimed)
     for sel_index, (src, out) in ((28, (51, 1)), (45, (48, 0))):   # the selectors waiting for the Blue Fire message
         sel = n[sel_index]
         inp = sel.params.bool_inputs[0]
@@ -465,7 +554,16 @@ def red_ice_melt(raw: bytes, templates: Templates, timer: str, centre: tuple, ra
         either = g.both("or", n[src], melt, a_out=out)
         g._from(inp, either)
         sel.queries = [either.index]
-    g.wrap_root(g.group(g.add_by(timer, active, -1)))
+    # With slots the ices no longer count the timer down: each of the n loaded ices took 1 per frame, so the 40 left by
+    # a shot ran out in 40 / n frames, too short for the original selectors to read the melt condition (2 to 4
+    # arrows per ice in game). The window is now the ice's own memory slot (60 frames), the arrow counts the timer down.
+    adds = ([] if slots else [g.add_by(timer, active, -1)]) + extra
+    if debug:   # temporary counters (OOTRR_ICE_DEBUG), read back from progress.sav
+        adds += [g.add_by(debug["aim"], aimed, 1), g.add_by(debug["melt"], melt, 1), g.add_by(debug["active"], active, 1)]
+        # while the timer is running (after a shot): which part of the aim test holds
+        for key, cond in (("near", near), ("cone", in_cone), ("ray", on_ray)):
+            adds.append(g.add_by(debug[key], g.both("and", active, cond), 1))
+    g.wrap_root(g.group(*adds))
     return g.to_binary()
 
 

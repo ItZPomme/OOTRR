@@ -824,7 +824,7 @@ class ModBuilder:
         base_actor, base_file = arrow["base"]
         base = read_sarc(self.codec.decompress(self.romfs / "Pack" / "Actor" / f"{base_actor}.pack.zs"))
         ai = ainb_graph.ice_arrow_ai(base[base_file], templates, arrow["ai"], edit["timer"], arrow["value"],
-                                     arrow["ice_type"])
+                                     arrow["ice_type"], edit.get("debug"))
         raw = self.codec.decompress(self.romfs / "Pack" / "Actor" / f"{arrow['actor']}.pack.zs")
         sarc = Sarc(raw)
         param = f"Actor/{arrow['actor']}.engine__actor__ActorParam.bgyml"
@@ -836,7 +836,7 @@ class ModBuilder:
         tree["Components"]["AIInfoRef"] = "?" + info
         put(sarc, param, write_byml(tree, version))
         write(arrow["actor"], sarc, raw)
-        report.append(f"{arrow['actor']}: AI {arrow['ai']} ({len(ai)} bytes), Ice Arrow shot -> {edit['timer']}")
+        report.append(f"{arrow['actor']}: AI {arrow['ai']} ({len(ai)} bytes), Ice Arrow drawn -> {edit['timer']} held")
         for actor in edit["red_ice"]:
             raw = self.codec.decompress(self.romfs / "Pack" / "Actor" / f"{actor}.pack.zs")
             sarc = Sarc(raw)
@@ -845,7 +845,10 @@ class ModBuilder:
             box = read_byml(sarc.files[shape])["AutoCalc"]
             centre = tuple(float(box["Center"][k]) for k in "XYZ")
             radius = 2 * max((float(box["Max"][k]) - float(box["Min"][k])) / 2 for k in "XYZ")
-            new_ai = ainb_graph.red_ice_melt(sarc.files[edit["file"]], templates, edit["timer"], centre, radius)
+            new_ai = ainb_graph.red_ice_melt(sarc.files[edit["file"]], templates, edit["timer"], centre, radius,
+                                               armed=arrow["value"] - ainb_graph.ARMED_FRAMES,
+                                               slots=edit["slots"][actor], points=[(p[0], p[2]) for p in edit["points"][actor]],
+                                               debug=edit.get("debug"))
             put(sarc, edit["file"], new_ai)
             write(actor, sarc, raw)
             report.append(f"  {actor}: melts on an Ice Arrow shot (centre {tuple(round(v, 2) for v in centre)}, "
@@ -3829,6 +3832,10 @@ class ModBuilder:
         if missing:
             raise KeyError(f"acteurs introuvables : {sorted(missing)}")
         saved_ints = [e["timer"] for e in (ainb_edits or {}).values() if "timer" in e]
+        for e in (ainb_edits or {}).values():
+            saved_ints += list((e.get("debug") or {}).values())
+            for names in (e.get("slots") or {}).values():
+                saved_ints += names
         if mw_events:  # multiworld: one saved Int per remote chest, and the received items counter
             saved_ints += sorted(mw_events.values())
         if mw_events or mw_item_actions:

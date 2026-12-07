@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from collections import Counter
 from dataclasses import dataclass, field
@@ -694,6 +695,19 @@ PLAYER_WALK_MODULE = "AI/Player.action.walk.module.ainb"
 # ice (7 packs sharing AI/Obj_RedIce_A_01.root.ainb) counts it down and melts while it is > 0 and the camera aims
 # at it. King Zora thaws with his ice (Obj_RedIce_A_02; vanilla scene and Zora Tunic).
 BLUE_FIRE_TIMER = "OoTRR.IceArrowShot"
+# Every placed red ice of the game (Translate in the Banc files, 2026-12-06): each one remembers that it was aimed at
+# while the bow was drawn in its own saved Int (OoTRR.IceAim_<pack>_<n>), see ainb_graph.red_ice_melt.
+RED_ICE_POINTS = {
+    "Obj_RedIce_A_01": [(-6.971, 99.75, 39.194), (-2.047, 99.717, 65.799), (3.38, 113.65, -80.393),
+                        (5.247, 99.715, 25.31), (28.835, 107.163, -52.146)],
+    "Obj_RedIce_A_02": [(65.175, 117.5, 12.759)],
+    "Obj_RedIce_A_04": [(-46.672, 109.094, 24.901), (-5.368, 100.027, -14.198), (24.157, 103.949, -12.687),
+                        (61.052, 99.495, -20.935), (78.956, 102.137, -38.571)],
+    "Obj_RedIce_A_06": [(27.238, 111.771, -77.788), (79.848, 103.022, -1.719)],
+    "Obj_RedIce_A_07": [(24.65, 111.771, -76.208)],
+    "Obj_RedIce_A_08": [(27.45, 111.771, -74.731)],
+    "Obj_RedIce_A_09": [(-28.185, 103.887, -40.771)],
+}
 BLUE_FIRE_ARROW = {"actor": "NormalArrow", "base": ("Obj_BrokenIcePillar_A_01", "AI/Obj_BrokenIcePillar_A_01.root.ainb"),
                    "ai": "OoTRR_IceArrow.root", "value": 60, "ice_type": 2}
 RED_ICE_PACKS = tuple(f"Obj_RedIce_A_0{i}" for i in (1, 2, 4, 6, 7, 8, 9))
@@ -1739,7 +1753,12 @@ class World:
                                 "head_flag": BUNNY_HEAD_FLAG, "head_actor": BUNNY_HOOD, "factor": BUNNY_SPEED}
         if self.settings.get("blue_fire_arrows"):
             out["blue_fire_arrows"] = {"timer": BLUE_FIRE_TIMER, "arrow": dict(BLUE_FIRE_ARROW),
-                                       "red_ice": list(RED_ICE_PACKS), "file": RED_ICE_AI}
+                                       "red_ice": list(RED_ICE_PACKS), "file": RED_ICE_AI,
+                                       "points": {a: list(v) for a, v in RED_ICE_POINTS.items()},
+                                       "slots": {a: [f"OoTRR.IceAim_{a[-2:]}_{j}" for j in range(len(v))]
+                                                 for a, v in RED_ICE_POINTS.items()}}
+            if os.environ.get("OOTRR_ICE_DEBUG"):   # temporary diagnosis counters
+                out["blue_fire_arrows"]["debug"] = {k: f"OoTRR.IceDbg_{k}" for k in ("nocked", "fired", "aim", "melt", "active", "near", "cone", "ray")}
         if self.ganon_key in COUNT_LIMITS:
             game = self._all_key_dungeons[GANON_KEY_DUNGEON].game
             out["ganon_boss_key"] = {"module": GANON_KEY_MODULE, "bool_exp": GANON_KEY_EXP,
