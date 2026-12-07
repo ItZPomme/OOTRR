@@ -62,8 +62,26 @@ jobs:
           path: output/windows/*.exe
           if-no-files-found: error
 
+  apworld:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.event.release.tag_name }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # the Archipelago world only needs the logic (standard library): no dependency to install
+      - name: Build the Archipelago world
+        run: python -m ootrr.tools.build_apworld --out output/apworld/ootrr_remake.apworld
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apworld-assets
+          path: output/apworld/*.apworld
+          if-no-files-found: error
+
   upload:
-    needs: [linux, windows]
+    needs: [linux, windows, apworld]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -75,8 +93,12 @@ jobs:
         with:
           name: windows-assets
           path: release-assets/windows
-      - name: Attach all desktop assets
+      - uses: actions/download-artifact@v4
+        with:
+          name: apworld-assets
+          path: release-assets/apworld
+      - name: Attach all assets
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag || github.event.release.tag_name }}
-        run: gh release upload "$RELEASE_TAG" release-assets/linux/* release-assets/windows/* --clobber
+        run: gh release upload "$RELEASE_TAG" release-assets/linux/* release-assets/windows/* release-assets/apworld/* --clobber
