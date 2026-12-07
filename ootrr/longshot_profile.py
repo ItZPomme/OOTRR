@@ -11,10 +11,11 @@ There is no extracted `romfs` folder any more: the game reads its files straight
 read (everything but the big asset folders) out of the .nup once, into a cache folder per game build.
 
 `longshot_romfs.idx` ("LSRI" version 1, little-endian):
-  0x00 magic "LSRI", u32 version, u64 entry count, u64 total bytes, 32-byte hash of the .nup (same bytes as the
-  .nup header at 0x18), u32 length of the .nup path, u32 (unused here), then the .nup path (UTF-8), padded to 16;
-  entries of 32 bytes: u64 offset in the .nup, u64 size, u64 size again, u32 name offset, u32 name length;
-  then the names, one after another (offsets from the end of the entries).
+  0x00 magic "LSRI", u32 version, u32 entry count, u32, u64 size of the .nup, 32-byte hash of its TOC (same bytes as
+  the .nup header at 0x18), u32 length of the .nup path, u32 length of the names; then the .nup path (UTF-8),
+  padded to 8; entries of 32 bytes: u64 offset in the .nup, u64 file size, u64 stored size, u32 name offset, u16
+  name length, u8 1 when the file is stored as a (plain) zstd frame, u8 0; then the names, one after another
+  (offsets from the end of the entries). Reader: Longshot's host/romfs_index.c.
 
 A mod folder copied into `mods/` after the profile's list was first written starts off (`"mods_recorded"`): it must be
 listed in `profile.json` as `{"id": "local/<folder>", "path": "mods/<folder>", "on": true}`.
@@ -207,21 +208,24 @@ class RomfsIndex:
     def __init__(self, path: Path):
         self.path = Path(path)
         data = self.path.read_bytes()
-        magic, version, count = struct.unpack_from("<4sIQ", data, 0)
+        magic, version, count = struct.unpack_from("<4sII", data, 0)
         if magic != INDEX_MAGIC or version != 1:
             raise ValueError(f"{self.path}: not a Longshot RomFS index (version 1)")
         self.nup_hash = data[0x18:0x38]
-        path_len = struct.unpack_from("<I", data, 0x38)[0]
+        path_len, names_len = struct.unpack_from("<II", data, 0x38)
         self.nup = Path(data[0x40:0x40 + path_len].decode("utf-8"))
-        start = 0x40 + (path_len + 15) // 16 * 16
+        start = (0x40 + path_len + 7) // 8 * 8
         names = start + count * 32
-        self.entries: dict[str, tuple[int, int]] = {}
+        if names + names_len != len(data):
+            raise ValueError(f"{self.path} is damaged: open Longshot to build the game again")
+        # name -> (offset in the .nup, file size, stored size, stored as a zstd frame)
+        self.entries: dict[str, tuple[int, int, int, bool]] = {}
         for i in range(count):
-            offset, size, size2, name_off, name_len = struct.unpack_from("<QQQII", data, start + i * 32)
-            if size != size2:
-                raise ValueError(f"{self.path}: packed entries are not supported")
+            offset, size, stored, name_off, name_len, zstd, pad = struct.unpack_from("<QQQIHBB", data, start + i * 32)
+            if zstd > 1 or pad:
+                raise ValueError(f"{self.path}: unknown entry kind (a newer Longshot?)")
             name = data[names + name_off:names + name_off + name_len].decode("utf-8")
-            self.entries[name] = (offset, size)
+            self.entries[name] = (offset, size, stored if zstd else size, bool(zstd))
 
     @property
     def key(self) -> str:
@@ -236,10 +240,11 @@ class RomfsIndex:
         if head[:3] != b"NUP" or head[0x18:0x38] != self.nup_hash:
             raise ValueError(f"{self.nup} is not the game file Longshot was built from: open Longshot once")
 
-    def files(self, keep: Callable[[str], bool]) -> Iterator[tuple[str, int, int]]:
-        for name, (offset, size) in self.entries.items():
+    def files(self, keep: Callable[[str], bool]) -> Iterator[tuple[str, int, int, int, bool]]:
+        """(name, offset, size, stored size, zstd) of the files kept."""
+        for name, entry in self.entries.items():
             if keep(name):
-                yield name, offset, size
+                yield (name, *entry)
 
 
 def _tint_assets() -> set[str]:
@@ -303,7 +308,7 @@ def extract(index_path: Path, log: Callable[[str], None] = print) -> Path:
     index.check_nup()
     extra = _tint_assets()
     files = sorted(index.files(lambda n: keep_file(n, extra)), key=lambda f: f[1])  # in .nup order: fewer seeks
-    total = sum(size for _, _, size in files)
+    total = sum(f[3] for f in files)
     log(f"Reading the game's files from {index.nup.name} (first time only, {total / 1e6:.0f} MB)...")
     tmp = root / f"{index.key}.part"
     if tmp.exists():
@@ -311,16 +316,24 @@ def extract(index_path: Path, log: Callable[[str], None] = print) -> Path:
     done = 0
     step = max(total // 10, 1)
     shown = step
+    unzstd = None
     with open(index.nup, "rb") as nup:
-        for name, offset, size in files:
+        for name, offset, size, stored, zstd in files:
             out = tmp / name
             out.parent.mkdir(parents=True, exist_ok=True)
             nup.seek(offset)
-            data = nup.read(size)
-            if len(data) != size:
+            data = nup.read(stored)
+            if len(data) != stored:
                 raise OSError(f"{index.nup} is shorter than its index says ({name})")
+            if zstd:  # a file the .nup keeps as a zstd frame (plain zstd, around the game's own .zs bytes)
+                if unzstd is None:
+                    import zstandard
+                    unzstd = zstandard.ZstdDecompressor()
+                data = unzstd.decompress(data, max_output_size=size)
+                if len(data) != size:
+                    raise ValueError(f"{name}: unpacked to {len(data)} bytes, the index says {size}")
             out.write_bytes(data)
-            done += size
+            done += stored
             if done >= shown:
                 log(f"  {done * 100 // total}%")
                 while shown <= done:

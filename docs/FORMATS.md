@@ -63,9 +63,11 @@ Longshot 4.0 (2026-12) no longer extracts the game: everything is under `%LOCALA
 - `versions/<id>/Longshot.exe`: the builder; `Longshot.exe play --profile <dir>` starts the game
   (`builds/default/longshot-game.exe`, sandboxed, the .nup handle passed by the builder).
 - `versions/<id>/builds/default/data/longshot_romfs.idx` ("LSRI" v1): where each RomFS file lies in the .nup
-  (files stored raw). Header: magic, u32 version, u64 count, u64 total size, 32-byte .nup hash (= .nup header
-  0x18-0x38), u32 path length, u32, the .nup path padded to 16; 32-byte entries (u64 offset, u64 size, u64 size,
-  u32 name offset, u32 name length); the names, concatenated, right after the entries.
+  (reader: Longshot's `host/romfs_index.c`). Header: magic, u32 version, u32 count, u32, u64 .nup size, 32-byte
+  hash of the .nup's TOC (= .nup header 0x18-0x38), u32 path length, u32 names length, the .nup path padded to 8;
+  32-byte entries (u64 offset, u64 file size, u64 stored size, u32 name offset, u16 name length, u8 zstd, u8 0);
+  the names, concatenated, right after the entries. A file with zstd = 1 is stored in the .nup as a plain zstd
+  frame of its bytes (seen in another player's .nup, 2026-12-06; none in ours).
 
 `--romfs <profile>` copies the files the builder reads (about 190 MB of 26 GB: no Tex, Model, Sound, TerrainArc...,
 except the pot tint's) to `%LOCALAPPDATA%\OoTRR\romfs-cache\<hash>` once; checked identical to the extracted

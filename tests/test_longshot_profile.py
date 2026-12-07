@@ -17,20 +17,24 @@ from ootrr.tools.longshot_support import (launch_command, longshot_binary, longs
 NUP_HASH = bytes(range(32))
 
 
-def _write_game(build_data: Path, nup: Path, files: dict[str, bytes]) -> None:
-    """A .nup holding `files` and its longshot_romfs.idx, in the format Longshot 4.0 writes."""
+def _write_game(build_data: Path, nup: Path, files: dict[str, bytes], packed: tuple[str, ...] = ()) -> None:
+    """A .nup holding `files` (those in `packed` as zstd frames) and its longshot_romfs.idx, in the format Longshot 4.0
+    writes (host/romfs_index.c)."""
+    import zstandard
     blob = bytearray(b"NUP\x01" + bytes(0x14) + NUP_HASH)
     blob += bytes(0x80 - len(blob))
     entries, names = [], bytearray()
-    for name, data in files.items():
-        entries.append((len(blob), len(data), len(names), len(name.encode())))
+    for name, data in sorted(files.items()):
+        stored = zstandard.ZstdCompressor().compress(data) if name in packed else data
+        entries.append((len(blob), len(data), len(stored), len(names), len(name.encode()), int(name in packed)))
         names += name.encode()
-        blob += data
+        blob += stored
     nup.write_bytes(bytes(blob))
     path = str(nup).encode()
-    head = struct.pack("<4sIQQ", b"LSRI", 1, len(files), len(blob)) + NUP_HASH + struct.pack("<II", len(path), 0)
-    head += path + bytes((16 - len(path) % 16) % 16)
-    body = b"".join(struct.pack("<QQQII", off, size, size, noff, nlen) for off, size, noff, nlen in entries)
+    head = struct.pack("<4sIIIQ", b"LSRI", 1, len(files), 0, len(blob)) + NUP_HASH
+    head += struct.pack("<II", len(path), len(names)) + path + bytes((8 - len(path) % 8) % 8)
+    body = b"".join(struct.pack("<QQQIHBB", off, size, stored, noff, nlen, zstd, 0)
+                    for off, size, stored, noff, nlen, zstd in entries)
     build_data.mkdir(parents=True, exist_ok=True)
     (build_data / lp.INDEX_NAME).write_bytes(head + body + bytes(names))
 
@@ -52,7 +56,9 @@ class LongshotProfileTest(unittest.TestCase):
                       "Tex/Rock_Pot_A_Alb.bntx.zs": b"pot texture",
                       "Event/Movie/Intro.mp4": b"movie"}
         self.nup = root / "game.nup"
-        _write_game(version / "builds" / "default" / "data", self.nup, self.files)
+        self.files["Pack/Actor/Packed.pack.zs"] = b"packed " * 100
+        _write_game(version / "builds" / "default" / "data", self.nup, self.files,
+                    packed=("Pack/Actor/Packed.pack.zs", "Tex/Big_Alb.bntx.zs"))
         self.profile_json = {"color": "#7F9D53", "game": str(self.nup), "mods": [
             {"id": "local/OoTRR-essai", "on": True, "path": "mods/OoTRR-essai"},
             {"id": "someone/other", "on": True, "hash": "sha256:00"}], "mods_recorded": 1, "version": "abc123"}
@@ -85,6 +91,7 @@ class LongshotProfileTest(unittest.TestCase):
         romfs = lp.resolve_romfs(self.profile, log=lambda _: None)
         self.assertEqual((romfs / "GameData" / "GameDataList.Product.110.byml.zs").read_bytes(), b"gamedata")
         self.assertEqual((romfs / "Pack" / "Actor" / "Npc.pack.zs").read_bytes(), b"pack")
+        self.assertEqual((romfs / "Pack" / "Actor" / "Packed.pack.zs").read_bytes(), b"packed " * 100)  # zstd in the .nup
         self.assertTrue((romfs / "Tex" / "Rock_Pot_A_Alb.bntx.zs").is_file())  # the pot tint reads it
         self.assertFalse((romfs / "Tex" / "Big_Alb.bntx.zs").exists())
         self.assertFalse((romfs / "Event" / "Movie").exists())
