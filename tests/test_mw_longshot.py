@@ -152,10 +152,28 @@ class ItemGiverTest(unittest.TestCase):
         self.assertEqual(g.ints["PouchData.Item_BombBag_Medium.StockNum"], 0)
         self.assertEqual(g.ints["PouchData.Item_Bomb.StockNum"], 40)
 
-    def test_first_bag_is_written(self):
+    def test_first_bag_is_a_pouch_action(self):
+        """A written bag leaves CurrentExpansionActor_Bomb empty (maximum 0): every bag is the game's own add."""
         g = _pouch("Item_BombBag_Small", "Item_BombBag_Medium", "Item_BombBag_Large", "Item_Bomb")
-        self.assertNotIn(ItemGiver(g).adjusted("Item_BombBag_Large"), POUCH_ACTION_CODES)
-        self.assertLessEqual(len(POUCH_ACTION_CODES), 15)  # 16 cases in the dispatcher's Int branch
+        giver = ItemGiver(g)
+        self.assertEqual(giver.pouch_action_code(giver.adjusted("Item_BombBag_Large")),
+                         POUCH_ACTION_CODES["Item_BombBag_Small"])
+        self.assertIsNotNone(giver.pouch_action_code("Item_Wallet_Medium"))
+
+    def test_pouch_requests_fit_the_int_branches(self):
+        from ootrr.mw_items import POUCH_ACTION_REQUESTS, pouch_request
+        for code in POUCH_ACTION_CODES.values():
+            name, value = pouch_request(code)
+            self.assertIn(name, POUCH_ACTION_REQUESTS)
+            self.assertTrue(1 <= value <= 15)  # 16 cases per Int branch, 0 = nothing asked
+
+    def test_bow_with_a_quiver_is_written(self):
+        """The bow's action adds the small quiver: with a bigger one already there, the bow is written instead."""
+        g = _pouch("Weapon_Range_Bow", "Item_Quiver_Small", "Item_Quiver_Medium", "Item_Arrow_Normal")
+        giver = ItemGiver(g)
+        self.assertEqual(giver.pouch_action_code("Item_Range_Bow"), POUCH_ACTION_CODES["Item_Range_Bow"])
+        g.bools["IsGet.Item_Quiver_Medium"] = True
+        self.assertIsNone(giver.pouch_action_code("Item_Range_Bow"))
 
     def test_quiver_upgrade_keeps_bow_drops_small_quiver(self):
         g = _pouch("Weapon_Range_Bow", "Item_Quiver_Small", "Item_Quiver_Medium", "Item_Arrow_Normal")

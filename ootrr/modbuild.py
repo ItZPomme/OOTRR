@@ -698,18 +698,16 @@ class ModBuilder:
             ])
 
     def _mw_pouch_actions(self, flow: bytes, entry: str) -> tuple[bytes, list[str]]:
-        """Multiworld items given by the game's pouch action (ocarinas, strength; mw_items.POUCH_ACTION_ITEMS), at
-        the start of `entry` of the way back's script (asked for when Navi is called, D-pad right): while the saved
-        Int POUCH_ACTION_REQUEST holds an item's code, the event clears it, adds the item as Saria's scene does
+        """Multiworld items given by the game's pouch action (ocarinas, strength, bags; mw_items.POUCH_ACTIONS), at
+        the start of `entry` of the way back's script (asked for when Navi is called, D-pad right): while a saved
+        request Int (mw_items.pouch_request) holds an item's code, the event clears it, adds the item as Saria's scene does
         (Dm_Kokiri_0155: EventTriggerAddOrRemovePouchContent, no get window) and writes the code to POUCH_ACTION_ACK
         for the Longshot bridge; otherwise the usual question. The request first sat in Link's root AI (never
         evaluated after the first frame), then in his walk module, where the event file loaded but the event never
         ran (Longshot, 2026-11-30, as a copy of Dm_MelodyGet_Time and of WarpEvent alike)."""
         from .formats.evfl import ensure_actor_member, find_action, find_query, insert_flow
-        from .mw_items import POUCH_ACTION_ACK, POUCH_ACTION_ITEMS, POUCH_ACTION_MAX, POUCH_ACTION_REQUEST
-
-        if len(POUCH_ACTION_ITEMS) > POUCH_ACTION_MAX:  # EventQueryGameDataIntBranch: 16 cases at most
-            raise ValueError(f"{len(POUCH_ACTION_ITEMS)} multiworld pouch actions, {POUCH_ACTION_MAX} at most")
+        from .mw_items import (POUCH_ACTION_ACK, POUCH_ACTION_GROUP, POUCH_ACTION_ITEMS, POUCH_ACTION_REQUESTS,
+                               POUCH_ACTIONS, pouch_request)
 
         folder = self.romfs / "Event" / "EventFlow"
         for actor, kind, member in (("GameDataActor", "action", "EventTriggerSetGameDataInt"),
@@ -724,26 +722,35 @@ class ModBuilder:
         add_item = find_action(pouch_src, *self.POUCH_ACTION)
         if branch is None or set_int is None or add_item is None:
             raise KeyError("missing vanilla template for the multiworld pouch action")
-        cases: dict[int, object] = {0: "old"}
-        cases.update({code: 1 + (code - 1) * 3 for code in range(1, len(POUCH_ACTION_ITEMS) + 1)})
-        nodes = [{"actor": "GameDataActor", "query": "EventQueryGameDataIntBranch",
-                  "template": (branch_flow, branch), "set": {"GameDataName": POUCH_ACTION_REQUEST},
-                  "cases": cases}]
-        for code, item in enumerate(POUCH_ACTION_ITEMS, 1):
-            start = 1 + (code - 1) * 3
-            nodes.extend([
-                {"actor": "GameDataActor", "action": "EventTriggerSetGameDataInt",
-                 "template": (set_flow, set_int), "set": {"GameDataName": POUCH_ACTION_REQUEST, "Value": 0},
-                 "next": start + 1},
-                {"actor": "PouchSystemActor", "action": self.POUCH_ACTION[1],
-                 "template": (pouch_src, add_item),
-                 "set": {"Actor": item, "Num": 1, "IsEquipDIrect": 0,
-                         "IsSetMessageTargetActorName": 1, "IsGetEvent": 0},
-                 "next": start + 2},
-                {"actor": "GameDataActor", "action": "EventTriggerSetGameDataInt",
-                 "template": (set_flow, set_int), "set": {"GameDataName": POUCH_ACTION_ACK, "Value": code},
-                 "next": None},
-            ])
+        # one Int branch per request Int (16 cases at most, 0 = nothing asked: the next branch, then the usual
+        # question); per item: clear the request, add its actors, write the acknowledgement
+        nodes: list[dict] = []
+        groups = [list(enumerate(POUCH_ACTION_ITEMS, 1))[i:i + POUCH_ACTION_GROUP]
+                  for i in range(0, len(POUCH_ACTION_ITEMS), POUCH_ACTION_GROUP)]
+        branches = []
+        for request, group in zip(POUCH_ACTION_REQUESTS, groups):
+            branch_node = {"actor": "GameDataActor", "query": "EventQueryGameDataIntBranch",
+                           "template": (branch_flow, branch), "set": {"GameDataName": request}, "cases": {}}
+            branches.append(branch_node)
+            nodes.append(branch_node)
+            for code, item in group:
+                name, value = pouch_request(code)
+                branch_node["cases"][value] = len(nodes)
+                steps = [{"actor": "GameDataActor", "action": "EventTriggerSetGameDataInt",
+                          "template": (set_flow, set_int), "set": {"GameDataName": name, "Value": 0}}]
+                steps += [{"actor": "PouchSystemActor", "action": self.POUCH_ACTION[1],
+                           "template": (pouch_src, add_item),
+                           "set": {"Actor": actor, "Num": 1, "IsEquipDIrect": 0,
+                                   "IsSetMessageTargetActorName": 1, "IsGetEvent": 0}}
+                          for actor in POUCH_ACTIONS[item]]
+                steps.append({"actor": "GameDataActor", "action": "EventTriggerSetGameDataInt",
+                              "template": (set_flow, set_int), "set": {"GameDataName": POUCH_ACTION_ACK, "Value": code}})
+                for k, step in enumerate(steps):
+                    step["next"] = len(nodes) + 1 if k + 1 < len(steps) else None
+                    nodes.append(step)
+        for i, branch_node in enumerate(branches):
+            branch_node["cases"][0] = nodes.index(branches[i + 1]) if i + 1 < len(branches) else "old"
+            branch_node["cases"] = dict(sorted(branch_node["cases"].items()))
         return insert_flow(flow, entry, nodes)
 
     def _write_still_floors(self, edit: dict[str, list], out_romfs: Path,
@@ -3845,8 +3852,8 @@ class ModBuilder:
             from .multiworld import RECEIVED_COUNTER
             saved_ints.append(RECEIVED_COUNTER)
         if mw_item_actions:
-            from .mw_items import POUCH_ACTION_ACK, POUCH_ACTION_REQUEST
-            saved_ints += [POUCH_ACTION_REQUEST, POUCH_ACTION_ACK]
+            from .mw_items import POUCH_ACTION_ACK, POUCH_ACTION_REQUESTS
+            saved_ints += [*POUCH_ACTION_REQUESTS, POUCH_ACTION_ACK]
         if mw_navi:
             saved_ints.append(mw_navi["mark"])
         if any(self._silent_gift(old, steps) for entries in self.gift_progressive.values()

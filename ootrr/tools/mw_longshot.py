@@ -33,7 +33,7 @@ from .. import multiworld as mw
 from .. import mw_protocol as P
 from ..formats.gamedata import flag_hash
 from ..longshot_control import ControlError
-from ..mw_items import (POUCH_ACTION_ACK, POUCH_ACTION_CODES, POUCH_ACTION_REQUEST, ItemGiver)
+from ..mw_items import POUCH_ACTION_ACK, ItemGiver, pouch_request
 from ..mw_log import Log, labeller, plain_label
 from ..mw_navi import Announcer, layout
 
@@ -176,7 +176,7 @@ class Bridge:
                 if ack != 0:
                     self.game.set_int(POUCH_ACTION_ACK, 0)
                     return 0
-                self.game.set_int(POUCH_ACTION_REQUEST, action.code)
+                self.game.set_int(*pouch_request(action.code))
                 action.phase = "await"
                 action.started = time.monotonic()
                 return 0
@@ -188,7 +188,7 @@ class Bridge:
                     self._call_navi(action)
                     return 0
                 # the game never ran the action (seen 2026-11-26): without this the queue stays blocked
-                self.game.set_int(POUCH_ACTION_REQUEST, 0)
+                self.game.set_int(pouch_request(action.code)[0], 0)
                 action.writes = self.giver.give(action.item)
                 self.say(f"  no answer from the game's pouch action, written to GameData: "
                          f"{self.label(action.received_item)}")
@@ -203,7 +203,7 @@ class Bridge:
         while count in self.pending:
             finder, item, loc = self.pending[count]
             received = self.giver.adjusted(item)
-            action_code = POUCH_ACTION_CODES.get(received)
+            action_code = self.giver.pouch_action_code(received)
             if action_code is not None:
                 writes = self.giver.give(item, defer_pouch_action=True)
                 self.pouch_action = _PendingPouchAction(count, finder, item, loc, received, action_code, writes)

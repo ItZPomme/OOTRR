@@ -1,8 +1,8 @@
 """Giving a received multiworld item (Longshot bridge, `ootrr.tools.mw_longshot`).
 
 Longshot cannot call game code directly. Most received items are written through the game's GameData write queues
-(`longshot_control.Longshot.set_int` / `set_bool`, saved like the game's own writes); Gauntlets and ocarinas instead
-use a game-side EventFlow dispatcher to call the native pouch-add action:
+(`longshot_control.Longshot.set_int` / `set_bool`, saved like the game's own writes); Gauntlets, ocarinas and bags
+(POUCH_ACTIONS) instead use a game-side EventFlow dispatcher to call the native pouch-add action:
 
 - `IsGet.<pouch name>` = true and `PouchData.<pouch name>.StockNum` (1, or +1 for bottles and tokens). Seen in
   game (Longshot, 2026-11-17): a Hookshot given this way is shown, equipped, fires and is saved.
@@ -96,18 +96,42 @@ JABU_FED_FLAG = "GaveFishToJabJab"
 # PouchActorInfo, x10 in PlayerStatus: 240 in a save with the single magic)
 LIFT_GRADE, MP_MAX, MP = "PlayerStatus.LiftGrade", "PlayerStatus.MPMax", "PlayerStatus.MP"
 LIFT_GRADES = {"Item_Gauntlet_Goron": "Low", "Item_Gauntlet_Silver": "Middle", "Item_Gauntlet_Gold": "High"}
-# Bag upgrades too: written to GameData, a Large Bomb Bag received over a Medium one showed 40 white bombs (not the
-# full-bag green) and the first bomb used emptied the bag (multiworld, 2026-12-07): the old bag stayed in the pouch
-# and kept its maximum. The game's own add replaces the bag. The first bag of a chain (no lower step owned) is still
-# written (validated: Small Bomb Bag + 20 bombs). At most 15 items: the dispatcher's Int branch has 16 cases (0 = none).
-POUCH_ACTION_ITEMS = ("Item_Gauntlet_Goron", "Item_Gauntlet_Silver", "Item_Gauntlet_Gold",
-                      "Item_Ocarina_Fairy", "Item_Ocarina_Time",
-                      "Item_BombBag_Medium", "Item_BombBag_Large", "Item_Quiver_Medium", "Item_Quiver_Large",
-                      "Item_BulletBag_Medium", "Item_BulletBag_Large", "Item_NutBag_Medium", "Item_NutBag_Large",
-                      "Item_StickBag_Medium", "Item_StickBag_Large")
-POUCH_ACTION_MAX = 15
+# Bags too. The bag in use is the String64 GameData CurrentExpansionActor_<MaxNumGameData> (Bomb, Arrow, DekuSeed,
+# DekuNut, DekuStick, Rupee; bare actor name, e.g. "Item_BombBag_Medium" in a save), which sets the maximum: a bag
+# written to IsGet / StockNum only leaves it empty. Seen in a multiworld (2026-12-07): a Large Bomb Bag received
+# without a bag showed 40 white bombs (not the full-bag green) and the first bomb used emptied the bag. Longshot's
+# pipe writes no String64, so every bag (first one included) is the game's own add. The bow and slingshot have no
+# bag of their own: their action adds the small quiver / seed bag too (only when Link has none: a received larger one
+# would be replaced).
+# item -> actors added by the action, in order
+POUCH_ACTIONS: dict[str, tuple[str, ...]] = {
+    "Item_Gauntlet_Goron": ("Item_Gauntlet_Goron",), "Item_Gauntlet_Silver": ("Item_Gauntlet_Silver",),
+    "Item_Gauntlet_Gold": ("Item_Gauntlet_Gold",),
+    "Item_Ocarina_Fairy": ("Item_Ocarina_Fairy",), "Item_Ocarina_Time": ("Item_Ocarina_Time",),
+    "Item_BombBag_Small": ("Item_BombBag_Small",), "Item_BombBag_Medium": ("Item_BombBag_Medium",),
+    "Item_BombBag_Large": ("Item_BombBag_Large",),
+    "Item_Range_Bow": ("Item_Range_Bow", "Item_Quiver_Small"),
+    "Item_Quiver_Medium": ("Item_Quiver_Medium",), "Item_Quiver_Large": ("Item_Quiver_Large",),
+    "Item_Range_SlingShot": ("Item_Range_SlingShot", "Item_BulletBag_Small"),
+    "Item_BulletBag_Medium": ("Item_BulletBag_Medium",), "Item_BulletBag_Large": ("Item_BulletBag_Large",),
+    "Item_NutBag_Medium": ("Item_NutBag_Medium",), "Item_NutBag_Large": ("Item_NutBag_Large",),
+    "Item_StickBag_Medium": ("Item_StickBag_Medium",), "Item_StickBag_Large": ("Item_StickBag_Large",),
+    "Item_Wallet_Medium": ("Item_Wallet_Medium",), "Item_Wallet_Large": ("Item_Wallet_Large",),
+}
+POUCH_ACTION_ITEMS = tuple(POUCH_ACTIONS)
 POUCH_ACTION_CODES = {item: code for code, item in enumerate(POUCH_ACTION_ITEMS, 1)}
-POUCH_ACTION_REQUEST = "OoTRR.MW.PouchActionRequest"
+# EventQueryGameDataIntBranch has 16 cases at most (0 = nothing asked): codes 1-15 go through the first request Int,
+# 16-30 through the second one (value code - 15)
+POUCH_ACTION_GROUP = 15
+POUCH_ACTION_REQUESTS = ("OoTRR.MW.PouchActionRequest", "OoTRR.MW.PouchActionRequest2")
+POUCH_ACTION_REQUEST = POUCH_ACTION_REQUESTS[0]
+assert len(POUCH_ACTION_ITEMS) <= POUCH_ACTION_GROUP * len(POUCH_ACTION_REQUESTS)
+
+
+def pouch_request(code: int) -> tuple[str, int]:
+    """(request Int, value) asking the game for pouch action `code`."""
+    group = (code - 1) // POUCH_ACTION_GROUP
+    return POUCH_ACTION_REQUESTS[group], code - group * POUCH_ACTION_GROUP
 POUCH_ACTION_ACK = "OoTRR.MW.PouchActionAck"
 MAGIC = {"Item_FairyBless_MP": 240, "Item_FairyBless_MPDouble": 480}
 MAGIC.update(dict.fromkeys(("Item_DinFire", "Item_FaroreWind", "Item_NayruLove", "Item_GlassTruth", "Item_Arrow_Fire",
@@ -219,6 +243,14 @@ class ItemGiver:
             self._int(_stock(name), 1)
         return True
 
+    def pouch_action_code(self, real: str) -> int | None:
+        """Code of the game's pouch action that gives `real` (an `adjusted` item), None if it is written instead:
+        a bow or slingshot when Link already has a quiver / seed bag (the action would replace it by the small one)."""
+        if real in WITH and any(self._owns_step(b) for b in WITH[real] + tuple(
+                s for c in self.chains if c[0] == real for s in c[1:])):
+            return None
+        return POUCH_ACTION_CODES.get(real)
+
     def _drop_lower_bags(self, bag: str) -> None:
         """The smaller bags of `bag`'s chain leave the pouch (StockNum 0), as when the game adds a bigger bag; their
         IsGet flags stay (`adjusted` reads them). Only used when the game's pouch action did not run [hypothesis: a
@@ -299,7 +331,7 @@ class ItemGiver:
         real = self.adjusted(item)
         if real != item:
             self.log.append(f"{item} -> {real}")
-        if defer_pouch_action and real in POUCH_ACTION_CODES:
+        if defer_pouch_action and self.pouch_action_code(real) is not None:
             self.log.append(f"{real}: waiting for the game's pouch action")
             return self.log
         name = self.pouch.get(real, real)

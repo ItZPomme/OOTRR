@@ -302,6 +302,11 @@ confirmed.
   holding bombs or bombchus becomes an `Obj_TBox_A_06` "`Item_Bomb` in the pouch? the bombs : a blue rupee"
   (`patch.bomb_chest`); the pouch only counts the biggest bag, so the bag itself cannot be the test, and with a bag
   but no bomb left the chest gives the rupee **[files]**. Ground items and NPC gifts are not covered.
+- **Bag in use [files]**: String64 GameData `CurrentExpansionActor_<MaxNumGameData>` (PouchActorInfo
+  `MaxNumGameData`: `Bomb`, `Arrow`, `DekuSeed`, `DekuNut`, `DekuStick`, `Rupee`) holds the bare actor name of the
+  current bag (`Item_BombBag_Medium`, `Item_Wallet_Small`... in a save; name format `CurrentExpansionActor_%s` in
+  main). It sets the maximum: a bag given by IsGet / StockNum writes alone has maximum 0 (white count, emptied by
+  the first use, multiworld 2026-12-07). The bow and slingshot have no bag of their own (no `MaxNumGameData`).
 - Large Magic Jar (`Tbox_MagicJar_Large`, Shadow Temple chest; PouchActorInfo `MPRecover` 120, `NotPushToPouch`):
   placed elsewhere, it gave the magic meter to a Link without magic (reported 2026-12-07). It joins the pool as a
   green rupee (`world.MAGIC_JAR`, native `kMagicJar`).
