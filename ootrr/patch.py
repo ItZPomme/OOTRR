@@ -63,6 +63,7 @@ def build_patch(world: World, result: Result, seed_hash: str, remote_chains: boo
             "skulltula": loc.skulltula,
             "pot": loc.pot,
             "breakable": loc.breakable,
+            "shop": loc.shop,  # read by __main__._shop_changes (PC-built shops) and progressive chains
             "shop_actor": loc.shop_actor,
             "price": loc.price,
             "ocarina": loc.ocarina,

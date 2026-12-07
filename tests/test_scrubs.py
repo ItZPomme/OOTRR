@@ -48,5 +48,18 @@ class ScrubPriceTest(unittest.TestCase):
             self.assertTrue(0 <= price <= 95 and price % 5 == 0)
 
 
+class ShopPatchTest(unittest.TestCase):
+    def test_shop_items_marked_in_patch(self):
+        # __main__._shop_changes only builds the shops of the chests marked "shop": without the mark, a PC-built mod
+        # (multiworld included) keeps the vanilla articles while the spoiler shows shuffled items there
+        world = World(settings.build({"shuffle_shops": "2"}))
+        patch = build_patch(world, generate(world, 1234), "test")
+        shops = [c for c in patch["chests"] if c.get("shop")]
+        expected = [loc for loc in world.shuffled_locations() if loc.shop]
+        self.assertTrue(expected)
+        self.assertEqual(len(shops), len(expected))
+        self.assertTrue(all(1 <= c["shop"] <= 2 for c in shops))
+
+
 if __name__ == "__main__":
     unittest.main()
