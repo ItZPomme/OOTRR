@@ -66,6 +66,10 @@ BAGS = {
     "Item_NutBag_Medium": ("Item_DekuNut", 30), "Item_NutBag_Large": ("Item_DekuNut", 40),
     "Item_StickBag_Medium": ("Item_DekuStick", 20), "Item_StickBag_Large": ("Item_DekuStick", 30),
 }
+# smaller bags outside the chains, replaced by any step of the chain (WITH gives the bow's and slingshot's; the
+# small stick and nut bags come with the starting consumables)
+SMALL_BAGS = {"Item_Range_Bow": ("Item_Quiver_Small",), "Item_Range_SlingShot": ("Item_BulletBag_Small",),
+              "Item_StickBag_Medium": ("Item_StickBag_Small",), "Item_NutBag_Medium": ("Item_NutBag_Small",)}
 # extra items that come with a step (the bow comes with its small quiver; memory: a bow without one is unusable)
 WITH = {"Item_Range_Bow": ("Item_Quiver_Small",), "Item_Range_SlingShot": ("Item_BulletBag_Small",)}
 # ammunition bundles -> (ammunition, amount)
@@ -92,8 +96,16 @@ JABU_FED_FLAG = "GaveFishToJabJab"
 # PouchActorInfo, x10 in PlayerStatus: 240 in a save with the single magic)
 LIFT_GRADE, MP_MAX, MP = "PlayerStatus.LiftGrade", "PlayerStatus.MPMax", "PlayerStatus.MP"
 LIFT_GRADES = {"Item_Gauntlet_Goron": "Low", "Item_Gauntlet_Silver": "Middle", "Item_Gauntlet_Gold": "High"}
+# Bag upgrades too: written to GameData, a Large Bomb Bag received over a Medium one showed 40 white bombs (not the
+# full-bag green) and the first bomb used emptied the bag (multiworld, 2026-12-07): the old bag stayed in the pouch
+# and kept its maximum. The game's own add replaces the bag. The first bag of a chain (no lower step owned) is still
+# written (validated: Small Bomb Bag + 20 bombs). At most 15 items: the dispatcher's Int branch has 16 cases (0 = none).
 POUCH_ACTION_ITEMS = ("Item_Gauntlet_Goron", "Item_Gauntlet_Silver", "Item_Gauntlet_Gold",
-                      "Item_Ocarina_Fairy", "Item_Ocarina_Time")
+                      "Item_Ocarina_Fairy", "Item_Ocarina_Time",
+                      "Item_BombBag_Medium", "Item_BombBag_Large", "Item_Quiver_Medium", "Item_Quiver_Large",
+                      "Item_BulletBag_Medium", "Item_BulletBag_Large", "Item_NutBag_Medium", "Item_NutBag_Large",
+                      "Item_StickBag_Medium", "Item_StickBag_Large")
+POUCH_ACTION_MAX = 15
 POUCH_ACTION_CODES = {item: code for code, item in enumerate(POUCH_ACTION_ITEMS, 1)}
 POUCH_ACTION_REQUEST = "OoTRR.MW.PouchActionRequest"
 POUCH_ACTION_ACK = "OoTRR.MW.PouchActionAck"
@@ -207,6 +219,19 @@ class ItemGiver:
             self._int(_stock(name), 1)
         return True
 
+    def _drop_lower_bags(self, bag: str) -> None:
+        """The smaller bags of `bag`'s chain leave the pouch (StockNum 0), as when the game adds a bigger bag; their
+        IsGet flags stay (`adjusted` reads them). Only used when the game's pouch action did not run [hypothesis: a
+        lower bag left in the pouch kept its maximum]."""
+        chain = next((c for c in self.chains if bag in c), [bag])
+        lower = [s for s in chain[:chain.index(bag)] if s not in self.kept]
+        if bag not in WITH:  # the bow itself keeps the small quiver it brings
+            lower += SMALL_BAGS.get(chain[0], ())
+        for step in lower:
+            name = self.pouch.get(step, step)
+            if (self.gd.get_int(_stock(name)) or 0) > 0:
+                self._int(_stock(name), 0)
+
     def _bottle(self, item: str) -> None:
         slot = next((s for s in BOTTLE_SLOTS if self.gd.get_bool(f"{s}.IsValid") is False), None)
         if slot is None:
@@ -292,6 +317,7 @@ class ItemGiver:
             if not self._owns_step(extra):
                 self._pouch_item(extra)
         if real in BAGS:
+            self._drop_lower_bags(real)
             ammo, capacity = BAGS[real]
             current = self.gd.get_int(_stock(ammo))
             if current is not None:

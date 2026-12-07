@@ -264,7 +264,7 @@ def build(romfs: Path, out: Path, tokens: bool = True, start: str | None = None,
         tokens_actors = None
     # Porte du Temps (fichiers valables porte ouverte comme fermée) : ocarina des douves visible avec les
     # 3 pierres, dons directs dans la scène des douves ; module des douves modifié plus bas
-    from ..world import (BOOL_EXPS, GERUDO_CARD_EXPS, HAS_ALL_STONES_EXP, OCARINA_OF_TIME_ACTOR, PRELUDE_MODULES,
+    from ..world import (BOOL_EXPS, EPONA_OWNED_EXPS, GERUDO_CARD_EXPS, HAS_ALL_STONES_EXP, OCARINA_OF_TIME_ACTOR, PRELUDE_MODULES,
                          RUNTIME_EVENT_EXPS)
     actor_changes[OCARINA_OF_TIME_ACTOR] = {"Presence": {"FlagName": HAS_ALL_STONES_EXP, "IsCheckLazy": False,
                                                          "IsNegation": False}}
@@ -272,7 +272,7 @@ def build(romfs: Path, out: Path, tokens: bool = True, start: str | None = None,
                        logic_patches=dict(PRELUDE_MODULES),  # Sheik's Prelude with the Forest Medallion
                        logic_graph_edits=world.logic_graph_edits(),
                        event_entry_gates=world.event_entry_gates(),
-                       bool_exps={**BOOL_EXPS, **RUNTIME_EVENT_EXPS, **GERUDO_CARD_EXPS, **menu.MENU_BOOL_EXPS, **menu.bridge_menu_exps(menu.option_enums(read_byml(mb.codec.decompress(
+                       bool_exps={**BOOL_EXPS, **RUNTIME_EVENT_EXPS, **GERUDO_CARD_EXPS, **EPONA_OWNED_EXPS, **menu.MENU_BOOL_EXPS, **menu.bridge_menu_exps(menu.option_enums(read_byml(mb.codec.decompress(
                            next((romfs / "GameData").glob("GameDataList*.byml.zs"))))))},
                        moat_gate=True, ainb_edits={"navi_return": world.navi_return()}, **common)
 

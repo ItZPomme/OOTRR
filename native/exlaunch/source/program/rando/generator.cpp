@@ -406,7 +406,8 @@ struct Fill {
                 pool_item[i] = static_cast<int16_t>(info.vanilla);
                 pool_dungeon[i] = static_cast<int16_t>(info.dungeon);
             } else {
-                pool_item[i] = static_cast<int16_t>(info.dungeon_item ? kJunk : info.vanilla);
+                // the Large Magic Jar joins as junk (world.MAGIC_JAR: it gave the magic meter)
+                pool_item[i] = static_cast<int16_t>(info.dungeon_item || info.vanilla == kMagicJar ? kJunk : info.vanilla);
                 pool_dungeon[i] = -1;
             }
         }

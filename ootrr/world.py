@@ -34,6 +34,9 @@ GAME_DUNGEONS = {
     "Gerudo Proving Grounds": "GerudoTrainingGround",
 }
 JUNK_REPLACEMENT = "TBox_Rupee_Green"
+# Large Magic Jar (Shadow Temple chest): given anywhere, it gave the magic meter to a Link without magic (reported by
+# players 2026-12-07; PouchActorInfo only has MPRecover 120). It joins the pool as junk instead (native kMagicJar).
+MAGIC_JAR = "Tbox_MagicJar_Large"
 # breakables (PC-built mod only): setting -> data file; kind -> setting that shuffles it
 BREAKABLE_FILES = {"shuffle_pots": "pots.json", "shuffle_crates": "crates.json", "shuffle_grass": "grass.json",
                    "shuffle_rocks": "rocks.json"}
@@ -323,6 +326,14 @@ BED_STRINGS = [(e, "GameDataName", "HavePlayedEvent.HyruleCastle_Goto_HyruleCast
 # [files]. The test reads a flag that is true from the start of every game instead.
 GREAT_FAIRY_FLOW = "TriForcePoint"
 GREAT_FAIRY_STRINGS = [(3, "GameDataName", "IsGet.Item_DinFire", "UI_IsFinishChallengeMenuOpenEvent")]
+# Horseback archery: the Gerudo (Minigame_HorsebackArchery:Ready_Npc_Gerudo_008_Talk) only offers the game once
+# Get_Epona_IsCompleted_Exp holds (Ingo's race won), events 135 and 142; otherwise "you need a horse" (Talk_72 / 76).
+# Epona is owned from the start (EPONA_OWNED_FLAGS) and the logic only asks for Epona's Song as adult, so both tests
+# read an expression that is true in every game (reported by players 2026-12-07) [files].
+HBA_FLOW = "Minigame_HorsebackArchery"
+EPONA_OWNED_EXP = "OoTRR_EponaOwned_Exp"
+EPONA_OWNED_EXPS = {EPONA_OWNED_EXP: [("Bool", "UI_IsFinishChallengeMenuOpenEvent")]}  # CHALLENGE_MENU_FLAG
+HBA_STRINGS = [(e, "GameDataName", "Get_Epona_IsCompleted_Exp", EPONA_OWNED_EXP) for e in (135, 142)]
 # The end of Dm_Goron_0030 (C11, event 164) sets Get_StoneOfFire to DodongoCavernOpne: skipped (to event 47, the
 # camera reset after the progress UI) when the quest is already past it, so a late Darunia's Joy cannot rewind it.
 DARUNIA_JOY_STEP_GATES = {
@@ -1462,7 +1473,8 @@ class World:
             key = keys_mod.parse_item(loc.vanilla)
             if loc.dungeon_item and mode == "shuffle":
                 out.append((loc.vanilla, loc.dungeon))
-            elif loc.dungeon_item or (key and self._key_item_mode(key) in ("removed", "condition")):
+            elif (loc.dungeon_item or loc.vanilla == MAGIC_JAR
+                  or (key and self._key_item_mode(key) in ("removed", "condition"))):
                 out.append((JUNK_REPLACEMENT, None))  # removed keys: the counters start full (start_flags)
             else:
                 out.append((loc.vanilla, None))
@@ -1697,7 +1709,8 @@ class World:
     def event_strings(self) -> dict[str, list[tuple[int, str, str, str]]]:
         """Text parameters of precise script events: {flow: [(event, parameter, vanilla text, new text)]}."""
         return {DARUNIA_JOY_FLOW: list(DARUNIA_JOY_STRINGS), BED_FLOW: list(BED_STRINGS),
-                GERUDO_CAPTURE_FLOW: list(GERUDO_CAPTURE_STRINGS), GREAT_FAIRY_FLOW: list(GREAT_FAIRY_STRINGS)}
+                GERUDO_CAPTURE_FLOW: list(GERUDO_CAPTURE_STRINGS), GREAT_FAIRY_FLOW: list(GREAT_FAIRY_STRINGS),
+                HBA_FLOW: list(HBA_STRINGS)}
 
     def logic_ints(self) -> dict[str, list[tuple[int, str, int, int]]]:
         """Integer inputs to change in logic modules: {module: [(node, input, vanilla value, new value)]}."""
@@ -1729,7 +1742,7 @@ class World:
 
     def bool_exps(self) -> dict[str, list[tuple]]:
         """Expressions booléennes ajoutées aux données de sauvegarde (non sauvegardées)."""
-        out = {**RUNTIME_EVENT_EXPS, **LAKE_OWL_EXPS, **SARIA_MEADOW_EXPS, **MOAT_OCARINA_EXPS, **GERUDO_CARD_EXPS, **(BOOL_EXPS if self.settings.get("open_door_of_time") else {})}
+        out = {**RUNTIME_EVENT_EXPS, **LAKE_OWL_EXPS, **SARIA_MEADOW_EXPS, **MOAT_OCARINA_EXPS, **GERUDO_CARD_EXPS, **EPONA_OWNED_EXPS, **(BOOL_EXPS if self.settings.get("open_door_of_time") else {})}
         out.update(bridge_exps(self.settings.get("bridge", "vanilla"), self.settings.get("bridge_count", 0)))
         out.update(ganon_key_exps(self.ganon_key, self.settings.get("ganon_boss_key_count", 0)))
         if self.settings.get("fast_bunny_hood"):

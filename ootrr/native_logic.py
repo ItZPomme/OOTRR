@@ -26,7 +26,7 @@ from pathlib import Path
 
 from . import keys as keys_mod
 from .settings import SETTINGS
-from .world import (DATA_DIR, JUNK_REPLACEMENT, LINKS_POCKET, OCARINA_EVENTS, OCARINA_OF_TIME_LOCATION, SONG_OF_TIME_LOCATION,
+from .world import (DATA_DIR, JUNK_REPLACEMENT, MAGIC_JAR, LINKS_POCKET, OCARINA_EVENTS, OCARINA_OF_TIME_LOCATION, SONG_OF_TIME_LOCATION,
                     OPEN_DOOR_START, SARIA_GIFT, SKIP_CHILD_ZELDA, World)
 from .search import RETURN_TO_CHILD
 
@@ -327,6 +327,7 @@ class Exporter:
             "kHeartContainer": self.inv["Heart_Container"],
             "kHeartPiece": self.inv["Heart_Piece"],
             "kJunk": w["aid"][JUNK_REPLACEMENT],
+            "kMagicJar": w["aid"][MAGIC_JAR],
             "kLinksPocket": w["lid"][LINKS_POCKET],
             "kSariaGift": w["lid"][SARIA_GIFT],
             "kOcarinaOfTimeLocation": w["lid"][OCARINA_OF_TIME_LOCATION],

@@ -302,6 +302,12 @@ confirmed.
   holding bombs or bombchus becomes an `Obj_TBox_A_06` "`Item_Bomb` in the pouch? the bombs : a blue rupee"
   (`patch.bomb_chest`); the pouch only counts the biggest bag, so the bag itself cannot be the test, and with a bag
   but no bomb left the chest gives the rupee **[files]**. Ground items and NPC gifts are not covered.
+- Large Magic Jar (`Tbox_MagicJar_Large`, Shadow Temple chest; PouchActorInfo `MPRecover` 120, `NotPushToPouch`):
+  placed elsewhere, it gave the magic meter to a Link without magic (reported 2026-12-07). It joins the pool as a
+  green rupee (`world.MAGIC_JAR`, native `kMagicJar`).
+- Horseback archery (`Minigame_HorsebackArchery:Ready_Npc_Gerudo_008_Talk`, events 135 and 142) asks for
+  `Get_Epona_IsCompleted_Exp` (Ingo's race) before offering the game. Epona is owned from the start, so both read
+  `OoTRR_EponaOwned_Exp` (always true, `world.HBA_STRINGS`) **[files, to validate in game]**.
 - Kokiri Sword chest: `GetEventName = Get_StoneOfForest_GetSword` -> `Dm_Kokiri_0063` puts a sword in Link's hand
   (`EventTriggerPlayerRequestCreateDynamicEquipmentNoRelationPouch`) even if the chest contained something else; the
   sword disappears on reload (reported in game, native menu: removing `GetEventName` at the source is not enough).

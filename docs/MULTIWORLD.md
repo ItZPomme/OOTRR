@@ -224,6 +224,12 @@ The **PC bridge** (`ootrr/tools/mw_longshot.py`): Longshot pipe <-> multiworld s
     Enum `BottleItem`, as `PouchAdd` 0x110d570 does; first use of the Enum write queue); songs (`IsGet.Item_Melody_*`
     only, no counter); Ruto's letter also sets `Get_StoneOfWater_GetRutoLetter` (the quest step itself is not
     advanced: reading the letter should do it). Magic jars still give nothing.
+  - **Bag upgrades** (2026-12-07): a Large Bomb Bag written over a Medium one showed 40 white bombs (not the full-bag
+    green) and the first bomb used emptied the bag **[game]**: the old bag stayed in the pouch with its maximum. An
+    upgrade over an owned bag (bomb bags, quivers, seed / nut / stick bags) now goes through the game's pouch action
+    like the Gauntlets and ocarinas; the first bag of a chain is still written. If the game never runs the action,
+    the fallback write also empties the smaller bags' StockNum **[hypothesis]**. 15 pouch actions at most (the Int
+    branch has 16 cases). **Verified in the files, to validate in game.**
   - **Received items and derived values** (2026-11-25, **to validate in game**): strength, magic and double defense also
     write what the game derives (`PlayerStatus.LiftGrade`, `MPMax` / `MP`, an unnamed Bool); the first magic upgrade
     received is the single magic; rupees stop at the wallet's limit (200 / 500 / 1000).

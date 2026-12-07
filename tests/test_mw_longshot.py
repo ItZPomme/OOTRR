@@ -137,6 +137,36 @@ class ItemGiverTest(unittest.TestCase):
         self.assertEqual(g.ints["PouchData.Item_Bomb.StockNum"], 20)
         self.assertTrue(g.bools["IsGet.Item_Bomb"])  # without it the menu shows no bombs (seen in game)
 
+    def test_bag_upgrade_goes_through_pouch_action(self):
+        """An upgrade over an owned bag is the game's own add (a written Large bag kept the Medium's maximum)."""
+        g = _pouch("Item_BombBag_Small", "Item_BombBag_Medium", "Item_BombBag_Large", "Item_Bomb")
+        g.bools["IsGet.Item_BombBag_Medium"] = True
+        g.ints["PouchData.Item_BombBag_Medium.StockNum"] = 1
+        giver = ItemGiver(g)
+        self.assertEqual(giver.adjusted("Item_BombBag_Small"), "Item_BombBag_Large")
+        self.assertIn("Item_BombBag_Large", POUCH_ACTION_CODES)
+        giver.give("Item_BombBag_Small", defer_pouch_action=True)
+        self.assertFalse(g.bools["IsGet.Item_BombBag_Large"])  # left to the game
+        giver.give("Item_BombBag_Small")  # no answer from the game: written, the medium bag leaves the pouch
+        self.assertTrue(g.bools["IsGet.Item_BombBag_Large"])
+        self.assertEqual(g.ints["PouchData.Item_BombBag_Medium.StockNum"], 0)
+        self.assertEqual(g.ints["PouchData.Item_Bomb.StockNum"], 40)
+
+    def test_first_bag_is_written(self):
+        g = _pouch("Item_BombBag_Small", "Item_BombBag_Medium", "Item_BombBag_Large", "Item_Bomb")
+        self.assertNotIn(ItemGiver(g).adjusted("Item_BombBag_Large"), POUCH_ACTION_CODES)
+        self.assertLessEqual(len(POUCH_ACTION_CODES), 15)  # 16 cases in the dispatcher's Int branch
+
+    def test_quiver_upgrade_keeps_bow_drops_small_quiver(self):
+        g = _pouch("Weapon_Range_Bow", "Item_Quiver_Small", "Item_Quiver_Medium", "Item_Arrow_Normal")
+        g.bools["IsGet.Weapon_Range_Bow"] = g.bools["IsGet.Item_Quiver_Small"] = True
+        g.ints["PouchData.Weapon_Range_Bow.StockNum"] = g.ints["PouchData.Item_Quiver_Small.StockNum"] = 1
+        ItemGiver(g).give("Item_Quiver_Large")
+        self.assertTrue(g.bools["IsGet.Item_Quiver_Medium"])
+        self.assertEqual(g.ints["PouchData.Weapon_Range_Bow.StockNum"], 1)
+        self.assertEqual(g.ints["PouchData.Item_Quiver_Small.StockNum"], 0)
+        self.assertEqual(g.ints["PouchData.Item_Arrow_Normal.StockNum"], 40)
+
     def test_rupees_hearts_bundles(self):
         g = _pouch("Item_Bomb", "Item_Bombchu", "Item_BombBag_Small")
         giver = ItemGiver(g)

@@ -706,7 +706,10 @@ class ModBuilder:
         evaluated after the first frame), then in his walk module, where the event file loaded but the event never
         ran (Longshot, 2026-11-30, as a copy of Dm_MelodyGet_Time and of WarpEvent alike)."""
         from .formats.evfl import ensure_actor_member, find_action, find_query, insert_flow
-        from .mw_items import POUCH_ACTION_ACK, POUCH_ACTION_ITEMS, POUCH_ACTION_REQUEST
+        from .mw_items import POUCH_ACTION_ACK, POUCH_ACTION_ITEMS, POUCH_ACTION_MAX, POUCH_ACTION_REQUEST
+
+        if len(POUCH_ACTION_ITEMS) > POUCH_ACTION_MAX:  # EventQueryGameDataIntBranch: 16 cases at most
+            raise ValueError(f"{len(POUCH_ACTION_ITEMS)} multiworld pouch actions, {POUCH_ACTION_MAX} at most")
 
         folder = self.romfs / "Event" / "EventFlow"
         for actor, kind, member in (("GameDataActor", "action", "EventTriggerSetGameDataInt"),

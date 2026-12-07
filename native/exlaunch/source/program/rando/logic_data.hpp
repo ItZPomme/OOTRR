@@ -6,7 +6,7 @@ namespace ootrr::logic {
 
 enum Op : int32_t { T_TRUE, T_FALSE, T_IS_CHILD, T_IS_ADULT, T_HAS, T_HELPER, T_SET_BOOL, T_SET_IS, T_NOT, T_AND, T_OR, T_CMP, N_CONST, N_COUNT, N_HEARTS, N_SETTING };
 
-constexpr int kSettingCount = 45;
+constexpr int kSettingCount = 51;
 enum SettingKind : int32_t { S_BOOL, S_ENUM, S_INT };
 struct SettingInfo { const char* name; SettingKind kind; int32_t value_count; const char* const* values; int32_t def; };
 inline constexpr const char* kValues_bridge[] = {"open", "vanilla", "stones", "medallions", "dungeons", "hearts"};
@@ -29,7 +29,11 @@ inline constexpr const char* kValues_gerudo_card[] = {"random", "vanilla"};
 inline constexpr const char* kValues_gerudo_fortress[] = {"normal", "fast"};
 inline constexpr const char* kValues_key_locations[] = {"chests", "ground"};
 inline constexpr const char* kValues_ganon_boss_key[] = {"boss_keys", "vanilla", "removed", "random", "stones", "medallions", "dungeons", "hearts"};
-inline constexpr const char* kValues_hints[] = {"none", "items"};
+inline constexpr const char* kValues_hints[] = {"none", "items", "items_foolish"};
+inline constexpr const char* kValues_shuffle_pots[] = {"off", "overworld", "dungeons", "all"};
+inline constexpr const char* kValues_shuffle_crates[] = {"off", "overworld", "dungeons", "all"};
+inline constexpr const char* kValues_shuffle_grass[] = {"off", "overworld", "dungeons", "all"};
+inline constexpr const char* kValues_shuffle_rocks[] = {"off", "overworld", "dungeons", "all"};
 inline constexpr SettingInfo kSettings[kSettingCount] = {
     {"bridge", S_ENUM, 6, kValues_bridge, 1},
     {"bridge_count", S_INT, 0, nullptr, 6},
@@ -72,12 +76,18 @@ inline constexpr SettingInfo kSettings[kSettingCount] = {
     {"ganon_boss_key_count", S_INT, 0, nullptr, 6},
     {"skip_tower_collapse", S_BOOL, 2, nullptr, 0},
     {"fast_songs", S_BOOL, 2, nullptr, 0},
-    {"hints", S_ENUM, 2, kValues_hints, 0},
+    {"hints", S_ENUM, 3, kValues_hints, 0},
     {"free_scarecrow", S_BOOL, 2, nullptr, 0},
     {"skulltula_reward_100", S_BOOL, 2, nullptr, 0},
     {"shuffle_dungeon_entrances", S_BOOL, 2, nullptr, 0},
+    {"short_memory_game", S_BOOL, 2, nullptr, 0},
+    {"shuffle_pots", S_ENUM, 4, kValues_shuffle_pots, 0},
+    {"unchecked_tint", S_BOOL, 2, nullptr, 0},
+    {"shuffle_crates", S_ENUM, 4, kValues_shuffle_crates, 0},
+    {"shuffle_grass", S_ENUM, 4, kValues_shuffle_grass, 0},
+    {"shuffle_rocks", S_ENUM, 4, kValues_shuffle_rocks, 0},
 };
-enum SettingId : int32_t { SET_bridge, SET_bridge_count, SET_open_forest, SET_open_door_of_time, SET_open_kakariko, SET_maps_compasses, SET_shuffle_hearts, SET_shuffle_scrubs, SET_shuffle_shops, SET_shop_prices, SET_scrub_prices, SET_shuffle_skulltulas, SET_skip_cutscenes, SET_shuffle_rewards, SET_free_time_travel, SET_skip_child_zelda, SET_logic, SET_logic_lens_required, SET_accessibility, SET_shuffle_ocarinas, SET_shuffle_gifts, SET_adult_trade_sequence, SET_start_with_consumables, SET_starting_age, SET_shuffle_songs, SET_spawn_point, SET_cucco_count, SET_big_poe_count, SET_complete_mask_quest, SET_fast_bunny_hood, SET_blue_fire_arrows, SET_small_keys, SET_boss_keys, SET_gerudo_card, SET_gerudo_fortress, SET_key_locations, SET_skip_trials, SET_ganon_boss_key, SET_ganon_boss_key_count, SET_skip_tower_collapse, SET_fast_songs, SET_hints, SET_free_scarecrow, SET_skulltula_reward_100, SET_shuffle_dungeon_entrances };
+enum SettingId : int32_t { SET_bridge, SET_bridge_count, SET_open_forest, SET_open_door_of_time, SET_open_kakariko, SET_maps_compasses, SET_shuffle_hearts, SET_shuffle_scrubs, SET_shuffle_shops, SET_shop_prices, SET_scrub_prices, SET_shuffle_skulltulas, SET_skip_cutscenes, SET_shuffle_rewards, SET_free_time_travel, SET_skip_child_zelda, SET_logic, SET_logic_lens_required, SET_accessibility, SET_shuffle_ocarinas, SET_shuffle_gifts, SET_adult_trade_sequence, SET_start_with_consumables, SET_starting_age, SET_shuffle_songs, SET_spawn_point, SET_cucco_count, SET_big_poe_count, SET_complete_mask_quest, SET_fast_bunny_hood, SET_blue_fire_arrows, SET_small_keys, SET_boss_keys, SET_gerudo_card, SET_gerudo_fortress, SET_key_locations, SET_skip_trials, SET_ganon_boss_key, SET_ganon_boss_key_count, SET_skip_tower_collapse, SET_fast_songs, SET_hints, SET_free_scarecrow, SET_skulltula_reward_100, SET_shuffle_dungeon_entrances, SET_short_memory_game, SET_shuffle_pots, SET_unchecked_tint, SET_shuffle_crates, SET_shuffle_grass, SET_shuffle_rocks };
 
 constexpr int32_t kRoot = 32;
 constexpr int32_t kTempleOfTime = 58;
@@ -87,6 +97,7 @@ constexpr int32_t kOcarina = 7;
 constexpr int32_t kHeartContainer = 39;
 constexpr int32_t kHeartPiece = 38;
 constexpr int32_t kJunk = 89;
+constexpr int32_t kMagicJar = 81;
 constexpr int32_t kLinksPocket = 17;
 constexpr int32_t kSariaGift = 74;
 constexpr int32_t kOcarinaOfTimeLocation = 44;
@@ -248,7 +259,7 @@ inline constexpr LocationInfo kLocations[kLocationCount] = {
     {"Spirit Temple Twinrova Heart", 23, 0, 3015, 76, 10, true, 0, 2, false, 0, false, false, false, 0, "", 0, false, false, false},
     {"Twinrova", 23, 2, 3037, 55, 10, false, 0, 0, false, 0, false, false, false, 0, "", 0, false, false, false},
     {"Links Pocket", 33, 2, 3059, 57, -1, false, 0, 0, false, 0, false, false, false, 0, "", 0, false, false, false},
-    {"DMT Great Fairy Reward", 34, 0, 3060, 12, -1, false, 0, 0, false, 0, false, false, false, 0, "", 0, false, true, false},
+    {"DMT Great Fairy Reward", 34, 0, 3060, 26, -1, false, 0, 0, false, 0, false, false, false, 0, "", 0, false, true, false},
     {"DMT Biggoron", 34, 0, 3066, 61, -1, false, 0, 0, false, 0, false, false, false, 0, "", 0, false, true, true},
     {"DMT Freestanding PoH", 35, 0, 3077, 75, -1, true, 0, 1, false, 0, false, false, false, 0, "", 0, false, false, false},
     {"Sheik at Colossus", 36, 1, 3078, 46, -1, false, 0, 0, false, 0, false, false, false, 0, "", 0, false, false, false},
@@ -273,7 +284,7 @@ inline constexpr LocationInfo kLocations[kLocationCount] = {
     {"Song from Royal Familys Tomb", 44, 1, 3213, 40, -1, false, 0, 0, false, 0, false, false, false, 0, "", 0, false, false, false},
     {"HC Zeldas Letter", 47, 0, 3221, 31, -1, false, 0, 0, false, 0, false, false, false, 0, "", 0, false, false, false},
     {"Song from Impa", 47, 1, 3222, 37, -1, false, 0, 0, false, 0, false, false, false, 0, "", 0, false, false, false},
-    {"HC Great Fairy Reward", 47, 0, 3223, 26, -1, false, 0, 0, false, 0, false, false, false, 0, "", 0, false, true, false},
+    {"HC Great Fairy Reward", 47, 0, 3223, 12, -1, false, 0, 0, false, 0, false, false, false, 0, "", 0, false, true, false},
     {"HF Ocarina of Time Item", 48, 0, 3229, 15, -1, false, 0, 0, false, 0, false, false, false, 0, "", 0, true, false, false},
     {"HF Deku Scrub Heart Piece", 48, 0, 3234, 75, -1, true, 0, 0, false, 0, false, true, false, 0, "", 40, false, false, false},
     {"Song from Ocarina of Time", 48, 1, 3239, 41, -1, false, 0, 0, false, 0, false, false, false, 0, "", 0, false, false, false},
