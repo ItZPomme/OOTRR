@@ -230,9 +230,9 @@ module (`nn::socket` from sdk), then coop. The desktop app's Multiworld window (
 and play) is validated in game on one PC.
 
 **Archipelago**: see [`ARCHIPELAGO.md`](ARCHIPELAGO.md). The APWorld generates with Archipelago 0.6.8 (alone and with
-other games; checked by tests and by OoTRR's checkers, time travel always free). **To do**: build the player's mod from
-the `.apootrr` output (other games' items by name and model), the client (the Longshot bridge on Archipelago's
-websocket protocol), then a game played through.
+other games; checked by tests and by OoTRR's checkers, time travel always free), and a player's mod is built from its
+`.apootrr` output (`tools.mw_mod`, verified in the files). **To do**: the client (the Longshot bridge on Archipelago's
+websocket protocol), the Archipelago model for other games' items, then a game played through.
 
 **Archipelago item model**: `tools/make_ap_model.py` builds a 3D model of the Archipelago logo (six rounded pieces,
 the logo's colours, ~17k triangles, 0.5 m tall) into `ootrr/assets/archipelago/` (glTF `.glb`, OBJ + MTL, preview

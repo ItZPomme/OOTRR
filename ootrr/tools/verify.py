@@ -85,7 +85,9 @@ def main(argv=None) -> int:
             if not (mod / "Pack" / "Actor" / f"{name}.pack.zs").exists():
                 print(f"ERREUR archive absente : {name}")
                 errors += 1
-            item = item.partition("@")[0]
+            item = item.partition("@")[0].partition("%")[0]
+            if item in ("OWN", "SELF"):  # a pickup named after itself (patch.pot_own_pickups, remote_pickup; tokens)
+                item = name
             if rows.get(name, {}).get("ActorName") != item:
                 print(f"ERREUR ActorInfo {name} : {rows.get(name, {}).get('ActorName')!r} au lieu de {item!r}")
                 errors += 1

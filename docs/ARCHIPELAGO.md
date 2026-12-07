@@ -6,7 +6,7 @@ pieces, the same as OoTRR's own multiworld (`MULTIWORLD.md`), but with Archipela
 | Piece | State |
 |---|---|
 | **APWorld**: OoTRR's logic in Archipelago's generator (`apworld/ootrr_remake/`, `ootrr/ap_logic.py`, `tools/build_apworld.py`) | done: generates with Archipelago 0.6.8, alone and with other games; **verified by tests and by OoTRR's own checkers**, not played |
-| **Mod from Archipelago's output** (`.apootrr` -> the player's mod): other games' items shown with the Archipelago model, "You found Bob's Grappling Hook!" | to do (the multiworld's `slot_patch` / `mw_remote` path, with names instead of OoTRR items; model: ROADMAP "Archipelago item model") |
+| **Mod from Archipelago's output** (`.apootrr` -> the player's mod, `ootrr/ap_slot.py`, `tools.mw_mod`) | done: built from a real Archipelago output with other games and **verified in the files** (`tools.verify`: 0 errors; texts "You found Hiker's Golden Feather!"); another game's item still has the placeholder key's look (Archipelago model: ROADMAP); not played |
 | **Client**: the Longshot bridge (`tools/mw_longshot.Bridge`) talking to an Archipelago server (websocket: `Connect`, `LocationChecks`, `ReceivedItems`, `Sync`, `StatusUpdate` for the goal) | to do |
 
 ## Building and installing the APWorld
@@ -33,10 +33,30 @@ full -> all, minimal -> beatable), `free_time_travel` (always on, see below), `p
 (not supported in a multiworld yet), and the internal ones. Archipelago's own options (`start_inventory`,
 `local_items`, `exclude_locations`...) work as for any game.
 
-Output: Archipelago's zip holds a `<seed>_P<n>_<name>.apootrr` per OoTRR player (JSON): the resolved settings and
-seed, dungeon entrances, the fixed placements, and every shuffled location: `{"item": actor}` for the player's own
-items, `{"player", "item", "game", "classification"}` for another player's. `fill_slot_data` gives the client the
-version, settings, seed and entrances.
+Output: Archipelago's zip holds a `<seed>_P<n>_<name>.apootrr` per OoTRR player (JSON, `format` 1): the
+players' names by slot, the resolved settings and seed, dungeon entrances, the fixed placements, every shuffled
+location (`{"item": actor}` for the player's own items, `{"slot", "player", "item", "game", "classification"}` for
+another player's, plus `"actor"` when it is an OoTRR item), and `incoming` ([sender slot, actor] of the player's
+items in other worlds, for Navi's balloons). `fill_slot_data` gives the client the version, settings, seed and
+entrances.
+
+## Building a player's mod
+
+```bash
+python -m ootrr.tools.mw_mod AP_<seed>_P1_Pomme.apootrr --romfs ROMFS --mod-out "<Longshot>/mods"
+```
+
+`ootrr/ap_slot.py` reads the file as OoTRR multiworld player data (`multiworld.SlotData`: Archipelago slot n is
+player index n - 1, the seed name is the room hash), so the mod is built exactly as a multiworld player's
+(`multiworld.slot_patch`): other players' items in plain chests, gifts and ground locations, a saved Int per such
+location for the bridge, "You found Bob's X!" texts, Navi's "You received X from Y!" balloons. Another OoTRR
+player's item keeps its model and the game's name for it; another game's item is shown by its Archipelago name
+(characters the mod's formats use, such as `%`, `@` and path separators, are replaced by spaces) with the
+placeholder key's look until the Archipelago model is converted.
+
+Checked on 2026-12-07 with a real output (two OoTRR players, A Short Hike, ChecksFinder): Bob's mod (230 locations
+holding other players' items, 102 of other games) built with the RomFS, `tools.verify` 0 errors, texts read back
+from the mod. Not played.
 
 ## How it works
 

@@ -158,6 +158,60 @@ class BuildTest(unittest.TestCase):
             self.assertEqual(manifest["game"], ap_logic.GAME)
 
 
+class ApSlotTest(unittest.TestCase):
+    """A `.apootrr` file (as the APWorld writes it) becomes multiworld player data, and its mod patch is built."""
+
+    def _raw(self) -> dict:
+        from ootrr import multiworld
+
+        overrides = {"shuffle_skulltulas": "all"}
+        world = World(ap_logic.resolve_settings(overrides, 9))
+        result = fill.generate(world, 9)
+        remote = [name for name in sorted(result.placements)
+                  if world.locations[name].shuffle and multiworld.remote_kind(world.locations[name])]
+        placements = {}
+        for name, actor in result.placements.items():
+            if not world.locations[name].shuffle:
+                continue
+            placements[name] = {"item": actor}
+        placements[remote[0]] = {"slot": 2, "player": "Bob", "item": "Grappling Hook%@/x", "game": "Other",
+                                 "classification": 1}
+        placements[remote[1]] = {"slot": 3, "player": "Carol", "item": "Hookshot", "game": ap_logic.GAME,
+                                 "classification": 1, "actor": "Item_Hookshot"}
+        return {"format": 1, "game": ap_logic.GAME, "ootrr_version": "test", "seed_name": "123", "slot": 1,
+                "player_name": "Alice", "players": {"1": "Alice", "2": "Bob", "3": "Carol"},
+                "settings": world.settings, "seed": 9, "entrances": {},
+                "placements": placements,
+                "fixed": {n: a for n, a in result.placements.items() if not world.locations[n].shuffle},
+                "incoming": [[2, "Item_Hookshot"]]}, remote
+
+    def test_slot_data_and_patch(self):
+        from ootrr import ap_slot, multiworld
+
+        raw, remote = self._raw()
+        slot = ap_slot.from_json(raw)
+        data = slot.data
+        self.assertEqual(data.names, ["Alice", "Bob", "Carol"])
+        self.assertEqual(data.slot, 0)
+        self.assertEqual(data.placements[remote[0]], (1, "Grappling Hook x"))
+        self.assertEqual(data.placements[remote[1]], (2, "Item_Hookshot"))
+        self.assertEqual(list(slot.foreign), [remote[0]])
+        self.assertEqual(data.incoming, [(1, "Item_Hookshot")])
+        patch = multiworld.slot_patch(data)
+        owners = {c["location"]: c["remote"]["owner"] for c in patch["chests"] if c.get("remote")}
+        self.assertEqual(owners, {remote[0]: 1, remote[1]: 2})
+        self.assertEqual(sorted(patch["multiworld"]["locations"].values()), sorted(remote[:2]))
+
+    def test_refuses_other_formats(self):
+        from ootrr import ap_slot
+
+        raw, _ = self._raw()
+        with self.assertRaises(ValueError):
+            ap_slot.from_json(dict(raw, format=2))
+        with self.assertRaises(ValueError):
+            ap_slot.from_json(dict(raw, game="Other"))
+
+
 @unittest.skipUnless(os.environ.get("OOTRR_AP_DIR"), "OOTRR_AP_DIR (an Archipelago install) not set")
 class GenerateTest(unittest.TestCase):
     """Generates with Archipelago itself: one OoTRR player with many shuffled locations, one with the defaults, then

@@ -90,13 +90,15 @@ def _import_core():
 
 
 _core = _import_core()
-from ootrr_core import ap_logic, fill as core_fill, multiworld as core_mw, settings as core_settings  # noqa: E402
+from ootrr_core import ap_logic, fill as core_fill, multiworld as core_mw, mw_navi as core_navi  # noqa: E402
+from ootrr_core import settings as core_settings  # noqa: E402
 from ootrr_core.rules import AGES  # noqa: E402
 from ootrr_core.search import State  # noqa: E402
 from ootrr_core.world import DATA_DIR, World as CoreWorld  # noqa: E402
 
 TABLE = ap_logic.load_table(DATA_DIR)
 GAME = ap_logic.GAME
+OUTPUT_FORMAT = 1  # .apootrr format: ootrr_core/ap_slot.FORMAT must match
 
 
 # ---- options ---------------------------------------------------------------------------------------------------------
@@ -316,32 +318,46 @@ class OoTRRWorld(World):
                 "entrances": dict(self.core.entrances)}
 
     def generate_output(self, output_directory: str) -> None:
-        """`<name>.apootrr`: what the OoTRR app needs to build this player's mod (own items by actor, other
-        players' items by name, game and classification)."""
+        """`<name>.apootrr` (read by `ootrr_core/ap_slot.py`): what the OoTRR app needs to build this player's mod.
+        Own items by actor; another player's item by slot, name, game and classification (plus its actor when it is
+        an OoTRR item); `incoming`: [sender slot, actor] of this player's items in other worlds (Navi's balloons)."""
+        mw, me = self.multiworld, self.player
         placements: dict[str, Any] = {}
-        for loc in self.multiworld.get_locations(self.player):
+        for loc in mw.get_locations(me):
             if loc.address is None or loc.item is None:
                 continue
             item = loc.item
-            if item.player == self.player and isinstance(item, OoTRRItem):
+            if item.player == me and isinstance(item, OoTRRItem):
                 placements[loc.name] = {"item": item.actor}
-            else:
-                placements[loc.name] = {"player": self.multiworld.get_player_name(item.player), "item": item.name,
-                                        "game": item.game, "classification": int(item.classification)}
+                continue
+            entry = {"slot": item.player, "player": mw.get_player_name(item.player), "item": item.name,
+                     "game": item.game, "classification": int(item.classification)}
+            if isinstance(item, OoTRRItem):
+                entry["actor"] = item.actor
+            placements[loc.name] = entry
+        senders: list[dict[str, tuple[int, str]]] = [{} for _ in range(mw.players)]
+        for loc in mw.get_locations():
+            item = loc.item
+            if (loc.player != me and item is not None and item.player == me and item.code is not None
+                    and isinstance(item, OoTRRItem)):
+                senders[loc.player - 1][loc.name] = (me - 1, item.actor)
+        incoming = [[sender + 1, actor] for sender, actor in core_navi.incoming(senders, me - 1)]
         data = {
-            "format": 1,
+            "format": OUTPUT_FORMAT,
             "game": GAME,
             "ootrr_version": _core.__version__,
-            "seed_name": self.multiworld.seed_name,
-            "slot": self.player,
+            "seed_name": mw.seed_name,
+            "slot": me,
             "player_name": self.player_name,
+            "players": {str(p): mw.get_player_name(p) for p in mw.player_ids},
             "settings": self.core_settings,
             "seed": self.core_seed,
             "entrances": dict(self.core.entrances),
             "placements": placements,
             "fixed": {name: actor for name, actor in self.locked.items()
                       if not self.core.locations[name].shuffle},
+            "incoming": incoming,
         }
-        path = os.path.join(output_directory, f"{self.multiworld.get_out_file_name_base(self.player)}.apootrr")
+        path = os.path.join(output_directory, f"{mw.get_out_file_name_base(me)}.apootrr")
         with open(path, "w", encoding="utf-8") as fh:
             json.dump(data, fh, indent=1, ensure_ascii=False)

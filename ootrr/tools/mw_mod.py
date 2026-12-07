@@ -2,6 +2,7 @@
 
     python -m ootrr.tools.mw_mod output/mw.json --slot 2 --romfs ROMFS --mod-out "<Longshot>/mods"
     python -m ootrr.tools.mw_mod output/mw.json --slot 2 --romfs ROMFS --install          # Eden
+    python -m ootrr.tools.mw_mod AP_<seed>_P1_Pomme.apootrr --romfs ROMFS --mod-out "<Longshot>/mods"   # Archipelago
 
 Own items as in a solo seed; a chest holding another player's item gives a placeholder and raises a saved Int
 that the bridge watches (`multiworld.slot_patch`). Close the game first.
@@ -14,12 +15,14 @@ import json
 import sys
 from pathlib import Path
 
+from .. import ap_slot
 from .. import multiworld as mw
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m ootrr.tools.mw_mod", description=__doc__.splitlines()[0])
-    ap.add_argument("file", help="multiworld file (python -m ootrr.multiworld), or a player's data file (joining)")
+    ap.add_argument("file", help="multiworld file (python -m ootrr.multiworld), a player's data file (joining), "
+                                 "or a player's Archipelago file (.apootrr, docs/ARCHIPELAGO.md)")
     ap.add_argument("--slot", type=int, help="player number (from 1); not needed with a player's data file")
     ap.add_argument("--romfs", required=True, help="RomFS used to build the mod (Longshot's own romfs folder works)")
     ap.add_argument("--mod-name", default="OoTRR")
@@ -30,7 +33,10 @@ def main(argv: list[str] | None = None) -> int:
     from ..__main__ import build_mod
 
     try:
-        data = mw.load_slot(args.file, args.slot)
+        if ap_slot.is_ap_file(args.file):
+            data = ap_slot.load(args.file).data
+        else:
+            data = mw.load_slot(args.file, args.slot)
     except (OSError, ValueError, KeyError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
