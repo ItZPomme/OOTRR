@@ -548,6 +548,28 @@ class BridgeTest(unittest.TestCase):
         self.bridge.on_game({"changed": {f"0x{flag_hash(name):08x}": 1}})
         self.assertEqual(self.out, [])  # once
 
+    def test_goal_on_ganon_final_blow(self):
+        from ootrr.tools.mw_longshot import GOAL_FLAG
+        self.bridge.on_server([P.WELCOME, "2", "2", "A", "B"])
+        self.assertNotIn((P.GOAL,), self.out)
+        changed = {"changed": {f"0x{flag_hash(GOAL_FLAG):08x}": True}, "event": True, "loading": False}
+        self.bridge.on_game(changed)
+        self.bridge.on_game(changed)
+        self.assertEqual(self.out.count((P.GOAL,)), 1)
+
+    def test_no_goal_in_the_dream_world_rematch(self):
+        from ootrr.tools.mw_longshot import GOAL_FLAG
+        self.bridge.on_server([P.WELCOME, "2", "2", "A", "B"])
+        self.bridge.on_game({"changed": {f"0x{flag_hash(GOAL_FLAG):08x}": True}, "map": "Banc/DreamWorld/GanonStage",
+                             "event": True})
+        self.assertNotIn((P.GOAL,), self.out)
+
+    def test_goal_read_at_connection(self):
+        from ootrr.tools.mw_longshot import GOAL_FLAG
+        self.game.bools[GOAL_FLAG] = True  # Ganon beaten while the bridge was off
+        self.bridge.on_server([P.WELCOME, "2", "2", "A", "B"])
+        self.assertIn((P.GOAL,), self.out)
+
     def test_scan_after_connect(self):
         name, loc = sorted(self.watch.items())[-1]
         self.game.ints[name] = 1  # found while the bridge was off

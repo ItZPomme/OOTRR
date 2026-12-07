@@ -285,7 +285,8 @@ The **PC bridge** (`ootrr/tools/mw_longshot.py`): Longshot pipe <-> multiworld s
     it, waits for the flag, asks again every 8 s (8 times); at most 20 waiting. Not said: a mod built before (its saved
     Int `OoTRR.MW.Navi.<hash>` is missing: reinstall with *Install and play*) or a host whose version does not give
     `incoming`. Asked during a loading: said once the bridge has read the chests again (about 15 s).
-- No `GOAL` yet: the end of the game is not watched, so a Longshot player who finishes does not release items.
+- `GOAL`: sent on Ganon's final blow (the Bool `FinalBattleField_DefeatGanonStart`, `mw_longshot.GOAL_FLAG`; read in
+  the files, not yet seen in game).
 - The pipe and its JSON may change with Longshot versions (seen: rc.6 -> v3.0.0 kept them); the bridge warns when
   `status` is not `"protocol": 1`. Longshot 3 installed to `Games/Longshot/<channel>/<version>`; Longshot 4 uses
   profiles (`%LOCALAPPDATA%\Longshot\data\profiles\default`) and starts the game with

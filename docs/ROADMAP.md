@@ -224,7 +224,7 @@ add-to-pouch action, run when the bridge calls Navi: a received Fairy Ocarina is
 (Longshot v3.2.0, 2026-11-30); the Goron Bracelet too (2026-11-30); **to do**: after save + reload, the Ocarina of Time, the Silver / Gold Gauntlets
 as adult (lifting). Also test Heart Containers / Pieces received in Longshot
 (max life is rewritten every frame), validate the Bow + small-quiver fix when an upgraded quiver arrives first,
-check other item kinds (bottles, seeds, songs, swords, magic), GOAL detection,
+check other item kinds (bottles, seeds, songs, swords, magic), GOAL detection in game (Ganon's final blow),
 a player on another network (room code + UPnP: validated on one PC only, 2026-11-21), the Eden client in the native
 module (`nn::socket` from sdk), then coop. The desktop app's Multiworld window (host with a room code, join, install
 and play) is validated in game on one PC.
@@ -232,8 +232,8 @@ and play) is validated in game on one PC.
 **Archipelago**: see [`ARCHIPELAGO.md`](ARCHIPELAGO.md). The APWorld generates with Archipelago 0.6.8 (alone and with
 other games; checked by tests and by OoTRR's checkers, time travel always free), and a player's mod is built from its
 `.apootrr` output (`tools.mw_mod`, verified in the files); the Longshot bridge talks to an Archipelago server
-(`ap_client.py`, checked with a real server and fake games). **To do**: a game played through in Longshot, the goal
-(Ganondorf beaten -> `StatusUpdate`), reporting every found location (not only other players' items: `!collect`,
+(`ap_client.py`, checked with a real server and fake games). **To do**: a game played through in Longshot (the goal
+on Ganon's final blow is read in the files only), reporting every found location (not only other players' items: `!collect`,
 trackers), the Archipelago model for other games' items, Archipelago in the app's Multiworld window.
 
 **Archipelago item model**: `tools/make_ap_model.py` builds a 3D model of the Archipelago logo (six rounded pieces,

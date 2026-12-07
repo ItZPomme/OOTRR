@@ -13,7 +13,10 @@
 - Log: every exchange of the multiworld (the server's INFO lines: "Bot -> Pomme: Hookshot (GF Rupee Chest)") and
   each item given in this game, in `<file>_p<slot>.log` (`--log`), with the items' names from the game's texts.
 - Navi says each given item in a balloon (`mw_navi.Announcer`), one at a time.
-- No GOAL yet: the game's end is not watched (no release when a Longshot player finishes).
+- GOAL: Ganon's final blow (the Master Sword, Y) runs `Defeat_Ganon:InsideGanonCastle_Dungeon_BossDie_2`, whose
+  first write is the Bool `FinalBattleField_DefeatGanonStart` (`GOAL_FLAG`), before the cutscenes and the credits:
+  seen among the changed values, or read at connection and after a loading; not in the dream world (its Ganon
+  rematch sets the same Bool).
 - Archipelago: with a player's `.apootrr` file, `--server` is the Archipelago server (`ap_client.ApLink` speaks its
   protocol to the same `Bridge`), e.g. `--server archipelago.gg:38281 --password ...`.
 """
@@ -38,6 +41,9 @@ from ..longshot_control import ControlError
 from ..mw_items import POUCH_ACTION_ACK, ItemGiver, pouch_request
 from ..mw_log import Log, labeller, plain_label
 from ..mw_navi import Announcer, layout
+
+
+GOAL_FLAG = "FinalBattleField_DefeatGanonStart"
 
 
 class BridgeError(RuntimeError):
@@ -92,6 +98,8 @@ class Bridge:
         self.pending: dict[int, tuple[int, str, str]] = {}  # received index -> (from slot, item, location)
         self.pouch_action: _PendingPouchAction | None = None
         self.sent: set[str] = set()
+        self.goal_hash = flag_hash(GOAL_FLAG)
+        self.goal_sent = False
         self.ready = False  # WELCOME received
         # last count written: a queued write is applied at the game's next frame, a read before that is stale
         self.written: int | None = None
@@ -113,6 +121,16 @@ class Bridge:
         for name, loc in self.watch.items():
             if (self.game.get_int(name) or 0) > 0:
                 self._check(loc)
+        if self.game.get_bool(GOAL_FLAG):
+            self._goal()
+
+    def _goal(self) -> None:
+        # the dream world's Ganon rematch (`DreamBossStage:Rematch_Ganon_demo`, maps `Banc/DreamWorld/*`) sets the
+        # same Bool, then clears it
+        if not self.goal_sent and "dreamworld" not in self.map.lower():
+            self.goal_sent = True
+            self.say("Ganon beaten: goal sent")
+            self.send(P.GOAL)
 
     def _check(self, loc: str) -> None:
         if loc not in self.sent:
@@ -139,11 +157,16 @@ class Bridge:
 
     def on_game(self, game: dict[str, Any]) -> None:
         """One `oot` event (its "game" object): found locations, then received items if Link is free."""
+        self.map, self.age = str(game.get("map") or self.map), str(game.get("age") or self.age)
         for h, value in (game.get("changed") or {}).items():
-            loc = self.by_hash.get(int(h, 16))
+            key = int(h, 16)
+            if key == self.goal_hash:
+                if value and self.ready:
+                    self._goal()
+                continue
+            loc = self.by_hash.get(key)
             if loc is not None and isinstance(value, int) and value > 0:
                 self._check(loc)
-        self.map, self.age = str(game.get("map") or ""), str(game.get("age") or "")
         if self.ready and not game.get("event") and not game.get("loading"):
             # write queue busy: the next look at the game tries again (not a reconnection: seen 2026-11-25, the
             # bridge reconnected every 12 s for minutes and the item never came)

@@ -1357,6 +1357,12 @@ Navi's short lines ("You OK?" after a fall: `Near_18`, `Return000`) are balloons
 - Setting `skip_tower_collapse`: the map change after Ganondorf takes the values of that last door, and the flag above
   is set; the escape quest is left untouched. **Validated in game** (2026-11-24, Longshot, test mod OoTRR-essai with
   `skip_cutscenes=safe`: both fights, up to the credits; the retry after dying to Ganon was not reported).
+- Ganon's final blow (Master Sword, Y): `Defeat_Ganon:InsideGanonCastle_Dungeon_BossDie_2` (not in the dream world:
+  `DreamBossStage:Rematch_Ganon_demo`) sets the Bool `FinalBattleField_DefeatGanonStart` first, then loads the staff
+  roll, plays `Dm_FinalBattle_BossOut`, the sages' scenes, `EventTriggerDeathSignal`, quest `Defeat_Ganon` Complete,
+  `Dm_Ending_0000`, `Dm_StaffCredit_0000`, and changes map to `Demo_ShootingLocation_Tapestry_ED`. The multiworld /
+  Archipelago goal (`mw_longshot.GOAL_FLAG`). The only other writer is the dream world's rematch
+  (`DreamBossStage:Rematch_Ganon_demo`, maps `Banc/DreamWorld/*`): true at the blow, false again at the end. **[files]** (2026-12-07)
 - `Banc/BancBasedResource/StartPos.byml` holds a copy of every `StartPos` (position, rotation) per map: a start point
   moved for a test was changed in both.
 
