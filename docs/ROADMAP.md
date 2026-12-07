@@ -229,6 +229,13 @@ a player on another network (room code + UPnP: validated on one PC only, 2026-11
 module (`nn::socket` from sdk), then coop. The desktop app's Multiworld window (host with a room code, join, install
 and play) is validated in game on one PC.
 
+**Archipelago item model**: `tools/make_ap_model.py` builds a 3D model of the Archipelago logo (six rounded pieces,
+the logo's colours, ~17k triangles, 0.5 m tall) into `ootrr/assets/archipelago/` (glTF `.glb`, OBJ + MTL, preview
+PNG): the item shown for another game's item once Archipelago works. **To do**: convert it to the game's format
+(BFRES model + BNTX textures, e.g. with Switch Toolbox from the `.glb` / OBJ, materials copied from an existing item
+such as `Obj_Heart_Piece`), give it a ModelInfo / AnimationParam pair like the items in `ground_models.hpp`, and add
+the RESTBL entries; nothing of this is tested in game yet.
+
 ## Deku Scrub salesmen (scrubsanity)
 - Mechanism validated in game (a Deku Scrub sells any item, message in the game's language).
 - **To do**: inventory of the ~35 Deku Scrubs (`Enemy_Scrub_Business` in the child and adult maps, with their
