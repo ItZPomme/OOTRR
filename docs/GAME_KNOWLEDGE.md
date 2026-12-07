@@ -1454,7 +1454,21 @@ not change) **[game]**.
 - **Hyrule Field music, again (2026-12-05)**: silent whatever the settings, although the owl fix (ROADMAP) was in
   place. The map-less arrival entry `Dm_SY_BancChangeArrive:Dm_SY_BancChangeArrive_HyruleField` (only used by the
   forest exit's map change, step 21) now starts `BGM_HyruleField` itself (`ModBuilder._field_arrival_bgm`, all
-  settings), whether or not the owl is requested **[files; to validate in game]**.
+  settings), whether or not the owl is requested **[files; to validate in game]**. Still silent in game (multiworld,
+  2026-12-07, at all times, even after reloading): see the next entry.
+- **Hyrule Field music: BGM disabled by sequence ranges (2026-12-07) [files]**: `Sound/Bgm/Game/BGMGeneralParam/
+  BGMGeneralParam_Default` (Bootup pack) has `SequenceRangeDisableBgm`: a list of {property hash, Begin GameData hash,
+  End GameData hash}; the property's BGM is off while Begin is set and End is not. Hyrule Field (property 1651218793)
+  is off from `HavePlayedEvent.Dm_Kokiri_0155` (Saria at the bridge) to `HavePlayedEvent.Dm_HrlField_0000` (the owl's
+  first timeline), and from `HavePlayedEvent.Dm_HrlField_0060` (Zelda's escape) to
+  `HavePlayedEvent.HyruleField_DoorOfTime_GetOcarinaOfTime`. Other ranges seen: `Get_StoneOfForest_IsAfter_DefeatBoss_Exp`
+  -> `Dm_HrlField_0000`, `Dm_HrlField_0000` -> `IsVisitLocation.GerudoValley`, `SageOfForest_IsAfter_Ready_Exp` ->
+  `SageOfForest_IsAfter_Step08_Exp`, `Dm_SageRoom_0000` -> `SageOfWater_IsCompleted_Exp`, `SageOfWater_IsAfter_Step03_Exp`
+  -> ?, ... -> `DoorOfTime_IsAfter_Step01_Exp` (properties not named yet). An event's `EventTriggerSoundStartSceneBgm`
+  does not override a range, which is why the earlier fixes (owl, arrival entry) only worked when the owl set
+  `Dm_HrlField_0000`. Fix: that flag is set at the start (`world.FIELD_BGM_RANGE_END`, all settings).
+  **Validated in game** (2026-12-07, Longshot, settings of multiworld C9E9C69625: `closed_deku`, Zelda skipped,
+  Door of Time open, so the owl never comes). Names found by hashing GameData / event / map strings (murmur3).
 
 - **Kaepora's zone introductions (2026-12-05)**: `Dm_HrlField_0030/0040/0050` (field), `Dm_GerudoValley_0000`,
   `Dm_ZoraRiver_0000/0005` and the Lake Hylia arrival pan `Dm_LakeHrl_0000` are requested by logic modules (area

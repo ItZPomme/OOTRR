@@ -114,6 +114,12 @@ Bugs and improvements found during test sessions. Tick when fixed **and** valida
   (`world.FIELD_OWL_SCENES`), so the event runs at once without cutscenes (BGM, quest Step02, Navi balloon, the "Threads of Time"
   tutorial frame). **Validated in game** (2026-11-27, Fritchii, open forest). Still open: settings where the castle quest does not start at Step01 (skipped Zelda / open
   door with a closed forest) never request the owl.
+- [x] Hyrule Field silent at all times (multiworld, 2026-12-07), although the field arrival also started the BGM
+  (2026-12-05). **Cause found in the files**: `BGMGeneralParam_Default.SequenceRangeDisableBgm` turns the field BGM
+  off from `HavePlayedEvent.Dm_Kokiri_0155` until `HavePlayedEvent.Dm_HrlField_0000` (set only by the owl), and no
+  event can start it in between. Fix: `HavePlayedEvent.Dm_HrlField_0000` set at the start (`world.FIELD_BGM_RANGE_END`,
+  all settings). **Validated in game** (2026-12-07, Longshot, `closed_deku` + Zelda skipped + open door). The
+  older workarounds (step 89 skipped, `ModBuilder._field_arrival_bgm`) are probably no longer needed.
 - [x] Key Items tab still unavailable without a child stone (any one): re-reported, see "Menu / settings" below.
 
 #### Reported 2026-11-28 (Longshot, multiworld)

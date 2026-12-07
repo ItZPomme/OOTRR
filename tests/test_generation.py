@@ -13,7 +13,8 @@ from ootrr.patch import BOMB_ITEM_PREFIX, build_patch, chest_changes, pot_change
 from ootrr.rules import RuleCompiler, RuleError  # noqa: E402
 from ootrr.search import State, is_beatable  # noqa: E402
 from ootrr.spoiler import build as build_spoiler  # noqa: E402
-from ootrr.world import ADULT_MAP_FLAG, NIGHT_FLAG, ROLLING_GORON_FLAGS, SARIA_HOUSE_STOP_SEEN, World  # noqa: E402
+from ootrr.world import (ADULT_MAP_FLAG, FIELD_BGM_RANGE_END, NIGHT_FLAG, ROLLING_GORON_FLAGS,  # noqa: E402
+                         SARIA_HOUSE_STOP_SEEN, World)
 from seed_pool import submit_cases  # noqa: E402
 
 N_SEEDS = int(os.environ.get("OOTRR_TEST_SEEDS", "100"))
@@ -165,7 +166,9 @@ class WorldTests(unittest.TestCase):
         self.assertFalse(others & set(data["game_no_skip"]))
         self.assertFalse(others & set(data["timeline_kept"]))
         seen = {k for k, v in world.start_flags().items() if k.startswith("HavePlayedEvent.") and v is True}
-        self.assertFalse({f"HavePlayedEvent.{s}" for s in replaced} & seen)
+        # (except the owl's first scene: seen at the start for the field music, world.FIELD_BGM_RANGE_END)
+        self.assertEqual({f"HavePlayedEvent.{s}" for s in replaced} & seen, {FIELD_BGM_RANGE_END})
+        self.assertIn(FIELD_BGM_RANGE_END, self.world.start_flags())
         # a scene a logic module names is never marked as seen at the start (Dm_FireTemple_BossIn: no floor to
         # Volvagia's arena) nor replaced
         self.assertIn("Dm_FireTemple_BossIn", data["logic_played"])
@@ -247,7 +250,7 @@ class GenerationTests(unittest.TestCase):
             # porte du temps ouverte / scène de Rauru sautée : leurs scènes sont « déjà vues »
             door = {"HavePlayedEvent.Dm_TimeTemple_0010", "HavePlayedEvent.Dm_TimeTemple_0040",
                     "HavePlayedEvent.Dm_Kokiri_0045", "HavePlayedEvent.Dm_Kokiri_0060"}
-            door |= {ADULT_MAP_FLAG, NIGHT_FLAG, *ROLLING_GORON_FLAGS}
+            door |= {ADULT_MAP_FLAG, NIGHT_FLAG, FIELD_BGM_RANGE_END, *ROLLING_GORON_FLAGS}
             self.assertEqual(any(k.startswith("HavePlayedEvent.") and k not in door for k in flags),
                              world.settings["skip_cutscenes"] == "safe")
             self.assertEqual(flags.get("Market_Child_TimeTempleDoor_Opened", False),

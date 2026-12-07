@@ -402,6 +402,14 @@ FIELD_FIRST_PALETTE_STEP = ("Goto_HyruleCastle", "#182")
 # stayed silent (reported in game 2026-11-27). The stop is skipped (all settings: the owl stops and restarts the BGM
 # itself, step 95).
 FIELD_BGM_STOP_STEP = ("Goto_HyruleCastle", "#89")
+# The real cause of the silent field (reported again in a multiworld, 2026-12-07: silent at all times, even after
+# reloading): BGMGeneralParam_Default.SequenceRangeDisableBgm turns the field BGM off from
+# HavePlayedEvent.Dm_Kokiri_0155 (Saria at the bridge) until HavePlayedEvent.Dm_HrlField_0000 (the owl's first
+# timeline) [files]. Its other range (Dm_HrlField_0060, Zelda's escape, until HyruleField_DoorOfTime_GetOcarinaOfTime)
+# is the vanilla silence before the Ocarina of Time. When the owl is never requested, 0000 is never set and no event
+# BGM start can override the range. Set at the start: only Navi balloon conditions and two camera anchors name it, the
+# owl is requested on Dm_HrlField_0010 [files].
+FIELD_BGM_RANGE_END = "HavePlayedEvent.Dm_HrlField_0000"
 # Lake Hylia owl (flight to the field), reported missing in game 2026-11-27. Logic module
 # HyruleField_LakeHylia_Child_Prefab_32f1 creates it while (lake visited OR Npc_Kaepora_LakeHrl_Appeared_FromValley OR
 # HavePlayedEvent.Dm_HrlField_0050) AND Goto_HyruleCastle_IsCompleted_Exp AND NOT HavePlayedEvent.Dm_TimeTemple_0086
@@ -1535,6 +1543,8 @@ class World:
         flags: dict[str, bool] = {}
         # cycle jour / nuit : voir TIME_FLOW_FLAG (toujours, quels que soient les réglages)
         flags[TIME_FLOW_FLAG] = True
+        # Hyrule Field music: see FIELD_BGM_RANGE_END (always, whatever the settings)
+        flags[FIELD_BGM_RANGE_END] = True
         flags[NIGHT_FLAG] = True
         flags[ADULT_MAP_FLAG] = True
         flags[CHILD_BRIDGE_FLAG] = False
@@ -1959,7 +1969,9 @@ class World:
         table.setdefault(FIELD_OWL_SCENES[0], []).extend(s for s in FIELD_OWL_SCENES[1] if s not in table[FIELD_OWL_SCENES[0]])
         for flow, scenes in ZONE_INTRO_PARENTS.items():
             table.setdefault(flow, []).extend(s for s in scenes if s not in table.get(flow, []))
-        skips = {flow: [s for s in scenes if s not in seen] for flow, scenes in table.items()}
+        # the owl's scenes stay replaced even when seen at the start (FIELD_BGM_RANGE_END): its transitions would play them
+        keep = set(FIELD_OWL_SCENES[1])
+        skips = {flow: [s for s in scenes if s not in seen or s in keep] for flow, scenes in table.items()}
         skips = {flow: scenes for flow, scenes in skips.items() if scenes}
         played = {s for scenes in skips.values() for s in scenes}
         fade = set(data.get("timeline_fade_in", [])) | {s for v in ZONE_INTRO_PARENTS.values() for s in v}
