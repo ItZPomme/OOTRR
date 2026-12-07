@@ -3471,23 +3471,38 @@ class ModBuilder:
     TBOX_AI = "AI/Obj_TBox_A_06.root.ainb"
     TBOX_HOLDER = "Component/ActorHolderParam/Obj_TBox_A_06.game__component__ActorHolderParam.bgyml"
 
-    def _write_three_step_chests(self, chests: dict[str, list], out_romfs: Path) -> dict[str, dict[str, dict]]:
-        """Conditional chests of the 3-step chains (patch.progressive_chest_gyaml): a copy of the Obj_TBox_A_06 pack
-        (or its _NoBake one) per chain, with its own AI (ainb_graph.three_step_chest), AIInfo and holder list
-        (+ SubContent2). The new inner files have new names, so the vanilla chests keep theirs. Writes the archives,
-        returns the RSDB rows (copies of the chest's)."""
+    TBOX_A06_FILES = ("AI/AIInfo/Obj_TBox_A_06.engine__actor__AIInfo.bgyml",
+                      "Component/DropParam/Obj_TBox_A_06.game__component__DropParam.bgyml",
+                      "Component/Blackboard/BlackboardParamTable/"
+                      "Drop_TreasureBox_A_06.engine__component__BlackboardParamTable.bgyml")
+
+    def _write_conditional_chests(self, chests: dict[str, tuple[str, object]],
+                                  out_romfs: Path) -> dict[str, dict[str, dict]]:
+        """Conditional chests that are not a vanilla A_06 (patch.progressive_chest_gyaml), {name: (chest's own type,
+        PROGRESSIVE_CHEST marker)}:
+        - 3-step chains: a copy of the Obj_TBox_A_06 pack (or its _NoBake one) per chain, with its own AI
+          (ainb_graph.three_step_chest), AIInfo and holder list (+ SubContent2). The new inner files have new names,
+          so the vanilla chests keep theirs.
+        - big chests (patch.BIG_CHESTS): a copy of the chest's own pack (model, physics, animations, placement) with
+          the A_06 AI, holder list, drop parameters and blackboard table; its ActorParam inherits the big chest's and
+          takes the A_06 AI / holder / drop references. For 3 steps, the chain's AI as above.
+        Writes the archives, returns the RSDB rows (copies of the base chest's)."""
         from . import ainb_graph
         from .formats.sarc import Sarc
+        from .patch import BIG_CHESTS
 
+        a06 = Sarc(self.codec.decompress(self.romfs / "Pack" / "Actor" / "Obj_TBox_A_06.pack.zs")).files
+        a06_param = read_byml(a06["Actor/Obj_TBox_A_06.engine__actor__ActorParam.bgyml"])
         rsdb: dict[str, dict[str, dict]] = {"ActorInfo": {}, "GameActorInfo": {}}
-        for name, steps in sorted(chests.items()):
+        for name, (old, steps) in sorted(chests.items()):
+            big = old in BIG_CHESTS
             nobake = name.endswith("_NoBake")
             stem = name.removesuffix("_NoBake")
-            base = "Obj_TBox_A_06_NoBake" if nobake else "Obj_TBox_A_06"
+            base = old if big else ("Obj_TBox_A_06_NoBake" if nobake else "Obj_TBox_A_06")
             raw = self.codec.decompress(self.romfs / "Pack" / "Actor" / f"{base}.pack.zs")
             margin = self.restbl.get(f"Pack/Actor/{base}.pack") - len(raw)
             sarc = Sarc(raw)
-            version = byml_version(sarc.files[self.TBOX_HOLDER])
+            version = byml_version(a06[self.TBOX_HOLDER])
 
             def put(inner: str, data: bytes) -> None:
                 try:
@@ -3498,21 +3513,37 @@ class ModBuilder:
                 sarc.align.setdefault(inner, 8)
                 sarc.files[inner] = data
 
-            ai = f"AI/{stem}.root.ainb"
-            info = f"AI/AIInfo/{stem}.engine__actor__AIInfo.bgyml"
-            holder = f"Component/ActorHolderParam/{stem}.game__component__ActorHolderParam.bgyml"
-            put(ai, ainb_graph.three_step_chest(sarc.files[self.TBOX_AI], f"{stem}.root", steps))
-            put(info, write_byml({"RootAIRef": f"Work/AI/Root/{stem}.root.ain"}, version))
-            holders = read_byml(sarc.files[self.TBOX_HOLDER])
-            holders["ActorHoldSettings"][ainb_graph.TBOX_THIRD_HOLDER] = dict(holders["ActorHoldSettings"]["SubContent"])
-            put(holder, write_byml(holders, version))
-            put(f"Actor/{stem}.engine__actor__ActorParam.bgyml", write_byml(
-                {"$parent": "Work/Actor/Obj_TBox_A_06.engine__actor__ActorParam.gyml",
-                 "Components": {"AIInfoRef": "?" + info, "ActorHolderRef": "?" + holder}}, version))
-            if nobake:  # the _NoBake model on top of the chain's chest
-                param = read_byml(sarc.files[f"Actor/{base}.engine__actor__ActorParam.bgyml"])
-                param["$parent"] = f"Work/Actor/{stem}.engine__actor__ActorParam.gyml"
-                put(f"Actor/{name}.engine__actor__ActorParam.bgyml", write_byml(param, version))
+            if steps is True:  # 2 steps: the A_06 files as they are (same path, same bytes)
+                for inner in (self.TBOX_AI, self.TBOX_HOLDER):
+                    sarc.align.setdefault(inner, 8)
+                    sarc.files[inner] = a06[inner]
+                info, holder = self.TBOX_A06_FILES[0], self.TBOX_HOLDER
+            else:
+                info = f"AI/AIInfo/{stem}.engine__actor__AIInfo.bgyml"
+                holder = f"Component/ActorHolderParam/{stem}.game__component__ActorHolderParam.bgyml"
+                put(f"AI/{stem}.root.ainb", ainb_graph.three_step_chest(a06[self.TBOX_AI], f"{stem}.root", steps))
+                put(info, write_byml({"RootAIRef": f"Work/AI/Root/{stem}.root.ain"}, version))
+                holders = read_byml(a06[self.TBOX_HOLDER])
+                holders["ActorHoldSettings"][ainb_graph.TBOX_THIRD_HOLDER] = dict(
+                    holders["ActorHoldSettings"]["SubContent"])
+                put(holder, write_byml(holders, version))
+            components = {"AIInfoRef": "?" + info, "ActorHolderRef": "?" + holder}
+            if big:
+                for inner in self.TBOX_A06_FILES:
+                    sarc.align.setdefault(inner, 8)
+                    sarc.files.setdefault(inner, a06[inner])
+                components = {**a06_param["Components"], **components}
+                put(f"Actor/{name}.engine__actor__ActorParam.bgyml", write_byml(
+                    {"$parent": f"Work/Actor/{old}.engine__actor__ActorParam.gyml", "Components": components},
+                    version))
+            else:
+                put(f"Actor/{stem}.engine__actor__ActorParam.bgyml", write_byml(
+                    {"$parent": "Work/Actor/Obj_TBox_A_06.engine__actor__ActorParam.gyml", "Components": components},
+                    version))
+                if nobake:  # the _NoBake model on top of the chain's chest
+                    param = read_byml(sarc.files[f"Actor/{base}.engine__actor__ActorParam.bgyml"])
+                    param["$parent"] = f"Work/Actor/{stem}.engine__actor__ActorParam.gyml"
+                    put(f"Actor/{name}.engine__actor__ActorParam.bgyml", write_byml(param, version))
             data = sarc.to_bytes()
             rel = f"Pack/Actor/{name}.pack"
             self.restbl.set(rel, len(data) + margin)
@@ -3774,7 +3805,7 @@ class ModBuilder:
         self.pot_own = pot_own_pickups(pickups or {})
         report = self._write_collision(self.collision_removals, out_romfs)
         applied: set[int] = set()
-        three_step_chests: dict[str, list] = {}  # {chest actor: [[step, pouch name]] x 3}
+        conditional_chests: dict[str, tuple[str, object]] = {}  # {new chest actor: (chest's own type, marker)}
         pot_variants: set[tuple[str, bool, bool]] = set()  # (pot actor, yellow, respawning) copies (pot_tint)
         for path in self.find_files_with(set(changes)):
             raw = self.codec.decompress(path)
@@ -3861,8 +3892,8 @@ class ModBuilder:
                         from .patch import progressive_chest_gyaml
                         old = actor.get("Gyaml", "")
                         actor["Gyaml"] = progressive_chest_gyaml(value, old)
-                        if value is not True:  # 3 steps: the chain's own chest, written below
-                            three_step_chests[actor["Gyaml"]] = value
+                        if not actor["Gyaml"].startswith("Obj_TBox_A_06"):  # 3 steps / big chest: written below
+                            conditional_chests[actor["Gyaml"]] = (old, value)
                         if old != actor["Gyaml"]:
                             report.append(f"{path.parent.name}/{path.name}: {actor['Hash']} Gyaml: {old} -> "
                                           f"{actor['Gyaml']} (progressive item)")
@@ -4020,10 +4051,10 @@ class ModBuilder:
             report.append(f"pot copies: {', '.join(sorted(names))}")
         if tag_copies:  # one write: the Tag table is read from the game's RomFS each time
             report += self._write_actor_tags(tag_copies, out_romfs)
-        if three_step_chests:
-            for table, rows in self._write_three_step_chests(three_step_chests, out_romfs).items():
+        if conditional_chests:
+            for table, rows in self._write_conditional_chests(conditional_chests, out_romfs).items():
                 rsdb_all.setdefault(table, {}).update(rows)
-            report.append(f"3-step progressive chests: {', '.join(sorted(three_step_chests))}")
+            report.append(f"conditional chest copies: {', '.join(sorted(conditional_chests))}")
         if mw_actors:
             for table, rows in self._write_mw_actors(mw_actors, out_romfs).items():
                 rsdb_all.setdefault(table, {}).update(rows)

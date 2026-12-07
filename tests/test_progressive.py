@@ -56,11 +56,23 @@ class ProgressiveChestTests(unittest.TestCase):
                 self.assertEqual((c["Drop__DropActor"], c["Drop__CheckActor"], c["Drop__DropActor_Substitute"]),
                                  (chain[0], self.pouch.get(chain[0], chain[0]), chain[1]))
                 self.assertEqual(c[PROGRESSIVE_CHEST], [[s, self.pouch.get(s, s)] for s in chain])
-                self.assertEqual(progressive_chest_gyaml(c[PROGRESSIVE_CHEST], "Obj_TBox_A_02"),
+                self.assertEqual(progressive_chest_gyaml(c[PROGRESSIVE_CHEST], "Obj_TBox_A_01"),
                                  "Obj_OoTRR_TBox3_" + chain[0].removeprefix("Item_"))
                 self.assertTrue(progressive_chest_gyaml(c[PROGRESSIVE_CHEST], "Obj_TBox_A_01_NoBake")
                                 .endswith("_NoBake"))
+                # big chests keep their own type in a copy of their own
+                self.assertEqual(progressive_chest_gyaml(c[PROGRESSIVE_CHEST], "Obj_TBox_A_03_NoBake"),
+                                 "Obj_OoTRR_TBox3_" + chain[0].removeprefix("Item_") + "_A_03_NoBake")
         self.assertEqual(progressive_chest_gyaml(True, "Obj_TBox_A_01"), "Obj_TBox_A_06")
+        self.assertEqual(progressive_chest_gyaml(True, "Obj_TBox_A_01_NoBake"), "Obj_TBox_A_06_NoBake")
+        self.assertEqual(progressive_chest_gyaml(True, "Obj_TBox_A_02"), "Obj_OoTRR_TBoxC_A_02")
+        self.assertEqual(progressive_chest_gyaml(True, "Obj_TBox_A_03_NoBake"), "Obj_OoTRR_TBoxC_A_03_NoBake")
+        for chain in self.chains:  # idempotent: tools.verify passes the built type back
+            marker = True if len(chain) == 2 else [[s, s] for s in chain]
+            for old in ("Obj_TBox_A_01", "Obj_TBox_A_01_NoBake", "Obj_TBox_A_02", "Obj_TBox_A_02_NoBake",
+                        "Obj_TBox_A_03", "Obj_TBox_A_03_NoBake"):
+                built = progressive_chest_gyaml(marker, old)
+                self.assertEqual(progressive_chest_gyaml(marker, built), built)
 
     def test_strength_opening_orders(self):
         """Any order of the three strength chests: Goron Bracelet, Silver, then Gold Gauntlets."""

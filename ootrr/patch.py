@@ -208,11 +208,25 @@ def bomb_chest(item: str) -> dict[str, Any]:
 
 
 THREE_STEP_CHEST_PREFIX = "Obj_OoTRR_TBox3_"
+# Big chests (A_02, and A_03: the boss key chests) keep their own actor: a conditional copy of their pack with the
+# A_06 AI (ModBuilder._write_conditional_chests). Turned into an A_06 they became small chests, and the Forest Temple
+# boss key chest no longer turned with its room (reported 2026-12-07).
+BIG_CHESTS = ("Obj_TBox_A_02", "Obj_TBox_A_02_NoBake", "Obj_TBox_A_03", "Obj_TBox_A_03_NoBake")
+BIG_CONDITIONAL_PREFIX = "Obj_OoTRR_TBoxC"
 
 
 def progressive_chest_gyaml(marker: Any, old: str) -> str:
     """Actor type of a progressive chest (PROGRESSIVE_CHEST value): Obj_TBox_A_06 for 2 steps, the chain's own copy
-    of it for 3 steps (named after step 1); `_NoBake` kept from the chest's own type."""
+    of it for 3 steps (named after step 1); `_NoBake` kept from the chest's own type. A big chest gets its own
+    conditional copy: Obj_OoTRR_TBoxC_A_03_NoBake (2 steps), Obj_OoTRR_TBox3_<step 1>_A_03_NoBake (3 steps).
+    Idempotent (tools.verify passes the built type back as `old`)."""
+    if old.startswith((BIG_CONDITIONAL_PREFIX, THREE_STEP_CHEST_PREFIX)):
+        old = next((b for b in BIG_CHESTS if old.endswith(b.removeprefix("Obj_TBox"))), old)
+    if old in BIG_CHESTS:
+        suffix = old.removeprefix("Obj_TBox")
+        if marker is True:
+            return BIG_CONDITIONAL_PREFIX + suffix
+        return THREE_STEP_CHEST_PREFIX + marker[0][0].removeprefix("Item_") + suffix
     base = "Obj_TBox_A_06" if marker is True else THREE_STEP_CHEST_PREFIX + marker[0][0].removeprefix("Item_")
     return base + "_NoBake" if old.endswith("NoBake") else base
 

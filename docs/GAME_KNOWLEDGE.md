@@ -58,8 +58,14 @@ confirmed.
   quiver needed alongside it. It now adds the small quiver whenever that specific upgrade is missing (regression
   tested; the reported order still needs in-game validation).
 - **Progressive items, PC-built mod [files]** (2026-11-15): a chest with
-  an item of a chain becomes `Obj_TBox_A_06` (`_NoBake` kept), so big chests become small ones and invisible
-  chests become visible. 2-step chains: one condition, exact. 3-step chains (2026-11-28; **[game]** for strength and
+  an item of a chain becomes `Obj_TBox_A_06` (`_NoBake` kept), so invisible chests become visible. Big chests
+  (`A_02`, `A_03` = boss key chests, `_NoBake` too) became small ones as well, and the Forest Temple boss key chest
+  (`A_03_NoBake`, twisted corridor) no longer turned with its room (reported 2026-12-07). Since then they get their
+  own conditional copy, `Obj_OoTRR_TBoxC_<type>` (3 steps: `Obj_OoTRR_TBox3_<step 1>_<type>`): the big chest's
+  pack plus the A_06 AI, holder list, drop parameters and blackboard table, its ActorParam inheriting the big
+  chest's (`ModBuilder._write_conditional_chests`). **[game]** (Longshot, 2026-12-07, Hookshot in the Forest Temple
+  boss key chest): the chest stays big and turns with its room. The A_06 AI drops the A_02 AI's enemy-sensor check.
+  2-step chains: one condition, exact. 3-step chains (2026-11-28; **[game]** for strength and
   bomb bags: Mido's chests with Gold, Silver, Goron and a Large Bomb Bag gave Goron, Silver, Gold and the small bag,
   each chest showing its step; same for the bow, slingshot, scale, wallet and nut chains, 2026-11-28, each chain's
   biggest step opened first; sticks, magic and ocarina too, the Ocarina of Time replacing the Fairy Ocarina):
