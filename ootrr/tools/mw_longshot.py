@@ -14,6 +14,8 @@
   each item given in this game, in `<file>_p<slot>.log` (`--log`), with the items' names from the game's texts.
 - Navi says each given item in a balloon (`mw_navi.Announcer`), one at a time.
 - No GOAL yet: the game's end is not watched (no release when a Longshot player finishes).
+- Archipelago: with a player's `.apootrr` file, `--server` is the Archipelago server (`ap_client.ApLink` speaks its
+  protocol to the same `Bridge`), e.g. `--server archipelago.gg:38281 --password ...`.
 """
 
 from __future__ import annotations
@@ -283,6 +285,24 @@ class ServerLink:
             pass
         self.inbox.put(None)  # connection lost
 
+    def close(self) -> None:
+        with contextlib.suppress(OSError):
+            self.sock.close()
+
+
+AP_DEFAULT_SERVER = "localhost:38281"
+
+
+def load(file: str, slot: int | None):
+    """(player data, Archipelago slot or None) of a multiworld file, a player's data file or an `.apootrr`."""
+    from .. import ap_slot
+    if ap_slot.is_ap_file(file):
+        ap = ap_slot.load(file)
+        if slot is not None and slot != ap.slot:
+            raise ValueError(f"this file is player {ap.slot}'s, not player {slot}'s")
+        return ap.data, ap
+    return mw.load_slot(file, slot), None
+
 
 class Retry(Exception):
     """Not ready yet (Longshot not started, server not reachable): try again a bit later."""
@@ -292,10 +312,11 @@ def run(args, echo: Callable[[str], None] = print, stop: threading.Event | None 
     """The bridge until Longshot or the server goes away (BridgeError / Retry / OSError), or `stop` is set."""
     from ..longshot_control import Longshot
 
-    data = mw.load_slot(args.file, args.slot)
+    data, ap = load(args.file, args.slot)
     slot = data.slot + 1
     watch = mw.remote_watch(data)
-    host, _, port = args.server.rpartition(":")
+    server = args.server or (AP_DEFAULT_SERVER if ap else f"127.0.0.1:{P.DEFAULT_PORT}")
+    host, _, port = server.rpartition(":")
     inbox: queue.Queue = queue.Queue()
     try:
         game = Longshot(args.pipe, timeout=2)
@@ -304,15 +325,19 @@ def run(args, echo: Callable[[str], None] = print, stop: threading.Event | None 
     if game.call("status").get("protocol") != 1:
         echo("warning: Longshot's control protocol is not 1: this bridge may not understand it")
     try:
-        link = ServerLink(host or "127.0.0.1", int(port or P.DEFAULT_PORT), inbox)
+        if ap is not None:
+            from ..ap_client import ApLink
+            link = ApLink(server, inbox, ap, getattr(args, "password", None))
+        else:
+            link = ServerLink(host or "127.0.0.1", int(port or P.DEFAULT_PORT), inbox)
     except OSError as exc:
         game.close()
-        raise Retry(f"cannot reach the server {args.server}: {exc}") from None
+        raise Retry(f"cannot reach the server {server}: {exc}") from None
     path = Path(args.file)
     log = Log(args.log or path.with_name(f"{path.stem}_p{slot}.log"), echo=echo)
     bridge = Bridge(game, watch, data.room_hash, slot, data.names, link.send, say=log, label=labeller(args.romfs),
                     fixed=mw.fixed_chains(data), incoming=data.incoming)
-    echo(f"multiworld {bridge.room_hash}, player {slot} {bridge.names[slot - 1]}: {len(watch)} locations watched")
+    echo(f"{'Archipelago' if ap else 'multiworld'} {bridge.room_hash}, player {slot} {bridge.names[slot - 1]}: {len(watch)} locations watched")
     bridge.hello()
     game.subscribe_game(args.every, ("state",), changes=True)
     loading = False
@@ -335,15 +360,16 @@ def run(args, echo: Callable[[str], None] = print, stop: threading.Event | None 
                 loading = True
     finally:
         game.close()
-        with contextlib.suppress(OSError):
-            link.sock.close()
+        link.close()
     return 0
 
 
-def run_until_stopped(file: str | Path, server: str, stop: threading.Event, echo: Callable[[str], None] = print,
-                      pipe: str = "1", every: int = 10, log: str | None = None, romfs: str | None = None) -> None:
+def run_until_stopped(file: str | Path, server: str | None, stop: threading.Event,
+                      echo: Callable[[str], None] = print, pipe: str = "1", every: int = 10, log: str | None = None,
+                      romfs: str | None = None, password: str | None = None) -> None:
     """The bridge again and again (Longshot restarted, connection lost...) until `stop` is set; for the app."""
-    args = argparse.Namespace(file=str(file), slot=None, server=server, pipe=pipe, every=every, log=log, romfs=romfs)
+    args = argparse.Namespace(file=str(file), slot=None, server=server, pipe=pipe, every=every, log=log, romfs=romfs,
+                              password=password)
     waiting = None
     while not stop.is_set():
         try:
@@ -365,16 +391,18 @@ def run_until_stopped(file: str | Path, server: str, stop: threading.Event, echo
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m ootrr.tools.mw_longshot", description=__doc__.splitlines()[0])
-    ap.add_argument("file", help="multiworld file, or your player's data file (joining)")
+    ap.add_argument("file", help="multiworld file, your player's data file (joining) or your .apootrr (Archipelago)")
     ap.add_argument("--slot", type=int, help="your player number (from 1); not needed with a player's data file")
-    ap.add_argument("--server", default=f"127.0.0.1:{P.DEFAULT_PORT}", help="host:port of the multiworld server")
+    ap.add_argument("--server", help=f"host:port of the multiworld server (default 127.0.0.1:{P.DEFAULT_PORT}) or of "
+                                     f"the Archipelago server (default {AP_DEFAULT_SERVER}; ws:// or wss:// accepted)")
+    ap.add_argument("--password", help="Archipelago room password")
     ap.add_argument("--pipe", default="1", help="Longshot's HOS_CONTROL value (default 1)")
     ap.add_argument("--every", type=int, default=10, help="frames between two looks at the game (default 10)")
     ap.add_argument("--log", help="log of the exchanges (default: <file>_p<slot>.log next to the file, appended)")
     ap.add_argument("--romfs", help="RomFS for the items' names (default: Longshot's own, else actor names)")
     args = ap.parse_args(argv)
     try:
-        mw.load_slot(args.file, args.slot)
+        load(args.file, args.slot)
     except (OSError, ValueError, KeyError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

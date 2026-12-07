@@ -7,7 +7,7 @@ pieces, the same as OoTRR's own multiworld (`MULTIWORLD.md`), but with Archipela
 |---|---|
 | **APWorld**: OoTRR's logic in Archipelago's generator (`apworld/ootrr_remake/`, `ootrr/ap_logic.py`, `tools/build_apworld.py`) | done: generates with Archipelago 0.6.8, alone and with other games; **verified by tests and by OoTRR's own checkers**, not played |
 | **Mod from Archipelago's output** (`.apootrr` -> the player's mod, `ootrr/ap_slot.py`, `tools.mw_mod`) | done: built from a real Archipelago output with other games and **verified in the files** (`tools.verify`: 0 errors; texts "You found Hiker's Golden Feather!"); another game's item still has the placeholder key's look (Archipelago model: ROADMAP); not played |
-| **Client**: the Longshot bridge (`tools/mw_longshot.Bridge`) talking to an Archipelago server (websocket: `Connect`, `LocationChecks`, `ReceivedItems`, `Sync`, `StatusUpdate` for the goal) | to do |
+| **Client**: the Longshot bridge (`tools/mw_longshot.Bridge`) talking to an Archipelago server (`ootrr/ap_client.py`, `ootrr/websocket_client.py`) | done: items sent and received between two bridges through a real Archipelago 0.6.8 server (fake games); **not played** in Longshot; no goal yet |
 
 ## Building and installing the APWorld
 
@@ -57,6 +57,40 @@ placeholder key's look until the Archipelago model is converted.
 Checked on 2026-12-07 with a real output (two OoTRR players, A Short Hike, ChecksFinder): Bob's mod (230 locations
 holding other players' items, 102 of other games) built with the RomFS, `tools.verify` 0 errors, texts read back
 from the mod. Not played.
+
+## Playing: the client
+
+```bash
+python -m ootrr.tools.mw_longshot AP_<seed>_P1_Pomme.apootrr --server archipelago.gg:38281 --password PASSWORD
+```
+
+The same bridge as OoTRR's own multiworld (`tools.mw_longshot`, Longshot started with `HOS_CONTROL=1` and
+`HOS_CONTROL_MEM=rw`): with an `.apootrr` file, `--server` is the Archipelago server (default `localhost:38281`;
+`ws://` or `wss://` may be given, else wss is tried first, then ws). `ootrr/ap_client.py` speaks Archipelago's JSON
+protocol and gives the bridge the multiworld protocol's messages, so `Bridge` is unchanged:
+
+| Bridge | Archipelago |
+|---|---|
+| `HELLO` | `Connect` (after `RoomInfo`, whose seed name must be the file's, and the data package), `items_handling` 0b101: other worlds' items and the start inventory; the game gives its own items itself |
+| `WELCOME` | `Connected` (the slot must be the file's) |
+| `ERROR` | `ConnectionRefused` (wrong password, name...), another seed or slot |
+| `CHECK <location>` | `LocationChecks` |
+| `ITEM <index> <from> <actor> <location>` | `ReceivedItems` (index 0: the whole list; a gap: `Sync`); from the server (start inventory, `!getitem`): our own slot |
+| `SYNC <count>` | the received items from `<count>` are given to the bridge again |
+| `GOAL` | `StatusUpdate` 30 (the bridge does not send it yet) |
+| `INFO <text>` | `PrintJSON` (players', items' and locations' names from the data package) |
+
+`ootrr/websocket_client.py` is a small WebSocket client on the standard library (ws and wss, permessage-deflate),
+so the desktop app needs no new dependency.
+
+Limits: the bridge watches only the locations holding another player's item (`multiworld.remote_watch`), so the
+server never learns of the others (no `!collect` / `!release` of this world's own items, no tracker of them); the
+game's end is not watched, so the goal is never sent (candidates: the `Defeat_Ganon` quest's Step06 or the escape
+quest, GAME_KNOWLEDGE).
+
+Checked on 2026-12-07: `ArchipelagoServer.exe` hosting a two-OoTRR-players output with a password; two bridges on
+fake games found each other's items, received them (`ITEM`, the received counter at 2 each) with the server's
+`ItemSend` lines as INFO; a wrong password is refused (`InvalidPassword`). Not played in Longshot.
 
 ## How it works
 
