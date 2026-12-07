@@ -1,3 +1,3 @@
 """Randomizer pour Ocarina of Time Remake, inspiré de la logique d'OoTR."""
 
-__version__ = "0.23.4"
+__version__ = "0.24.0"
