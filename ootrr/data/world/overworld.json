@@ -239,7 +239,7 @@
       },
       "exits": {
         "Hyrule Field": "True",
-        "Zoras Domain": "is_child and can_dive",
+        "Zoras Domain": "(is_child and can_dive) or (is_adult and Water_Temple_Clear and (can_use(Iron_Boots) or can_dive))",
         "Water Temple": "is_adult and can_use(Iron_Boots) and can_use(Zora_Tunic) and can_use(Progressive_Hookshot)"
       }
     },
@@ -370,7 +370,7 @@
       },
       "exits": {
         "Zora River": "True",
-        "Lake Hylia": "is_child and can_dive",
+        "Lake Hylia": "(is_child and can_dive) or (is_adult and Water_Temple_Clear and (can_use(Iron_Boots) or can_dive))",
         "Zoras Fountain": "King_Zora_Moved or is_adult"
       }
     },
