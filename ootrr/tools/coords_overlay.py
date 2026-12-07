@@ -119,7 +119,7 @@ class LogSource:
 
 
 class LongshotSource:
-    """Positions sent by Longshot's control pipe (`subscribe` "oot" events), read in a background thread."""
+    """Positions sent by Longshot's control pipe (`subscribe` "game" events), read in a background thread."""
 
     label = "Longshot"
     processes = ("longshot",)
@@ -161,11 +161,11 @@ class LongshotSource:
             try:
                 with game:
                     self._set(status="Waiting for live position (title screen?)...")
-                    game.call("subscribe", events=["oot"], every=SUBSCRIBE_EVERY)
+                    game.subscribe_game(SUBSCRIBE_EVERY)
                     for msg in game.events():
                         if self.stop.is_set():
                             return
-                        if msg.get("event") != "oot":
+                        if msg.get("event") != "game":
                             continue
                         state = msg.get("game") or {}
                         pos = state.get("pos")

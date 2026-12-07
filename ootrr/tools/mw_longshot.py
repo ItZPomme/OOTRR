@@ -314,7 +314,7 @@ def run(args, echo: Callable[[str], None] = print, stop: threading.Event | None 
                     fixed=mw.fixed_chains(data), incoming=data.incoming)
     echo(f"multiworld {bridge.room_hash}, player {slot} {bridge.names[slot - 1]}: {len(watch)} locations watched")
     bridge.hello()
-    game.call("subscribe", events=["oot", "state"], every=args.every, changes=True)
+    game.subscribe_game(args.every, ("state",), changes=True)
     loading = False
     try:
         for ev in game.events():
@@ -325,7 +325,7 @@ def run(args, echo: Callable[[str], None] = print, stop: threading.Event | None 
                 if msg is None:
                     raise BridgeError("connection to the server lost")
                 bridge.on_server(msg)
-            if ev.get("event") == "oot":
+            if ev.get("event") == "game":
                 g = ev.get("game") or {}
                 if loading and not g.get("loading"):
                     bridge.reloaded()

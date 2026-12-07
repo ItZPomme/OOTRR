@@ -12,8 +12,8 @@ Verified with Longshot v3.0.0-rc.6 (2026-11-17), strings of `bin/longshot.exe` a
   subscribe, unsubscribe, quit, relaunch, mem_read, mem_read_many, mem_write, symbols.
 - `mem_read {addr, size}` -> `{"data": hex}`. Guest addresses: rtld at 0x80000000, **main at 0x80020000**; its code
   is the build E0F3CCFA of `output/native/main.bin` byte for byte, so the native module's offsets apply.
-- `subscribe {events: ["oot", ...], every: frames, flags: [up to 64 GameData names], changes: true}` -> one line
-  `{"event": "oot", "sub": id, "game": {map, pos, age, life, max_life, rupees, event, loading, flags: {name: value},
+- `subscribe {events: ["game", ...], every: frames, flags: [up to 64 GameData names], changes: true}` -> one line
+  `{"event": "game", "sub": id, "game": {map, pos, age, life, max_life, rupees, event, loading, flags: {name: value},
   changed: {"0x<hash>": value}}}` every `every` frames in play (none on the title screen). `changed` lists the
   GameData values (Bool, Int, Enum, UInt) changed since the last line, by hash (`gamedata.flag_hash`).
 
@@ -112,13 +112,27 @@ class Longshot:
                     raise ControlError(f"{cmd}: {msg.get('error')}: {msg.get('message')}")
                 return msg
 
+    def subscribe_game(self, every: int, extra: tuple[str, ...] = (), **args: Any) -> dict[str, Any]:
+        """Subscribe to the game samples: event "game" since Longshot 4 ("oot" before, same content)."""
+        try:
+            return self.call("subscribe", events=["game", *extra], every=every, **args)
+        except ControlError as exc:
+            if "bad_request" not in str(exc):
+                raise
+            return self.call("subscribe", events=["oot", *extra], every=every, **args)
+
     def events(self) -> Iterator[dict[str, Any]]:
-        """Events of the subscriptions, as they come (blocks)."""
+        """Events of the subscriptions, as they come (blocks). Longshot 3's "oot" samples are named "game"."""
         while True:
             while self._events:
-                yield self._events.pop(0)
+                msg = self._events.pop(0)
+                if msg.get("event") == "oot":
+                    msg["event"] = "game"
+                yield msg
             msg = self._line()
             if "event" in msg:
+                if msg.get("event") == "oot":
+                    msg["event"] = "game"
                 yield msg
 
     # ---- guest memory (HOS_CONTROL_MEM) ----

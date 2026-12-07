@@ -10,7 +10,7 @@ from ootrr.tools.coords_overlay import LongshotSource, last_position, parse_posi
 
 
 class FakeLongshot:
-    """Control pipe client sending a few "oot" events, then closing."""
+    """Control pipe client sending a few "game" events, then closing."""
 
     def __init__(self, pipe, timeout=0):
         if pipe != "good":
@@ -30,9 +30,12 @@ class FakeLongshot:
         self.calls.append((cmd, args))
         return {"ok": True}
 
+    def subscribe_game(self, every, extra=(), **args):
+        return self.call("subscribe", events=["game", *extra], every=every, **args)
+
     def events(self):
-        yield {"event": "oot", "game": {"map": "Banc/HyruleField", "pos": [1, 2, 3]}}
-        yield {"event": "oot", "game": {"pos": [9, 9, 9], "loading": True}}  # ignored while loading
+        yield {"event": "game", "game": {"map": "Banc/HyruleField", "pos": [1, 2, 3]}}
+        yield {"event": "game", "game": {"pos": [9, 9, 9], "loading": True}}  # ignored while loading
         yield {"event": "other"}
         time.sleep(10)  # the pipe stays open
 

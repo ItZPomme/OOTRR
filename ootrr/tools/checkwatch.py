@@ -64,13 +64,13 @@ def main(argv=None) -> int:
         raise SystemExit(f"{exc}\nStart Longshot with HOS_CONTROL=<socket path> and HOS_CONTROL_MEM=ro or rw "
                          "(the OoTRR app does it).")
     print(f"connected to {endpoint}; Ctrl+C to stop")
-    game.call("subscribe", events=["oot"], every=a.every, changes=True)
+    game.subscribe_game(a.every, changes=True)
     last = None
     first = True  # the first line lists every value
     with game:
         try:
             for msg in game.events():
-                if msg.get("event") != "oot":
+                if msg.get("event") != "game":
                     continue
                 g = msg.get("game") or {}
                 for h, value in ({} if first else g.get("changed") or {}).items():
