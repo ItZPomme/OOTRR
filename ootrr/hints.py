@@ -204,8 +204,8 @@ def _foolish_areas(worlds, placements, assumed, player: int, rng: random.Random)
         if loc is None or name.startswith(EVENT_PREFIX) or name in start:
             continue
         key = area_of(loc)
-        if key not in AREAS or key == "links_pocket":
-            continue
+        if key not in AREAS or key == "links_pocket" or loc.dungeon in getattr(world, "precompleted", ()):
+            continue  # a pre-completed dungeon is known to be foolish: no hint spent on it
         areas.setdefault(key, []).append(name)
         if _hintable(world, name):
             shuffled[key] = shuffled.get(key, 0) + 1

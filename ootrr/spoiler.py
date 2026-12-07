@@ -77,6 +77,7 @@ def build(world: World, result: Result) -> dict[str, Any]:
         "playthrough": [[{"location": l, "item": i} for l, i in sphere] for sphere in spheres],
         "locations": areas,
         "entrances": result.entrances,
+        "precompleted": list(world.precompleted),
     }
 
 
@@ -98,6 +99,9 @@ def to_text(spoiler: dict[str, Any]) -> str:
         out.append("  Objets de départ : " + ", ".join(spoiler["starting_items"]))
     if not spoiler.get("beatable", True):
         out += ["", "!! Seed not beatable according to the logic (logic = none) !!"]
+    if spoiler.get("precompleted"):
+        out += ["", "== Pre-completed dungeons (reward given at the start, junk inside) =="]
+        out += [f"  {name}" for name in spoiler["precompleted"]]
     if spoiler.get("entrances"):
         out += ["", "== Dungeon entrances (entrance -> dungeon behind it) =="]
         for entrance, dungeon in spoiler["entrances"].items():

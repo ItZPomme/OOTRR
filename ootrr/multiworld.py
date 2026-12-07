@@ -285,6 +285,8 @@ def build_worlds(players: list[Player], data_dir: Path | str = DATA_DIR) -> list
     for p in players:
         if p.settings.get("logic") == "none":
             raise ValueError(f"{p.name}: logic = none is not supported in a multiworld")
+        if p.settings.get("precompleted_dungeons", "0") != "0":
+            raise ValueError(f"{p.name}: pre-completed dungeons are not supported in a multiworld yet")
         worlds.append(World(p.settings, data_dir))
     return worlds
 

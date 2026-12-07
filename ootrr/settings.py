@@ -18,9 +18,9 @@ SETTINGS: dict[str, tuple[Any, Any, str]] = {
                "Condition du pont arc-en-ciel : open, vanilla (jeu d'origine), stones, medallions, "
                "dungeons (pierres + médaillons) ou hearts (cœurs) ; le nombre est bridge_count"),
     "bridge_count": (6, int, "Nombre de pierres / médaillons / récompenses / cœurs requis pour le pont"),
-    "open_forest": ("closed", ("closed", "closed_deku", "open", "ask"),
-                    "Forêt Kokiri : closed = jeu d'origine ; closed_deku = sortie vers le pont ouverte dès le départ "
-                    "(le Kokiri qui la bloque est retiré) ; open = aussi l'Arbre Mojo (Mido est retiré) ; ask = question au début de la nouvelle partie (la logique suppose la forêt fermée)"),
+    "open_forest": ("closed", ("closed", "closed_deku", "open"),
+                    "Kokiri Forest: closed = original game; closed_deku = the exit to the bridge is open from the start "
+                    "(the Kokiri who blocks it is removed); open = the Deku Tree too (Mido is removed)"),
     "open_door_of_time": (False, bool, "Porte du Temps ouverte dès le départ (jeu d'origine : non ; dans le remake, la porte demande le Rubis Goron et le Saphir Zora)"),
     "open_kakariko": (False, bool, "Garde du Mont du Péril ouvert sans la lettre (jeu d'origine : non)"),
     "maps_compasses": ("vanilla", ("vanilla", "start_with", "shuffle", "removed"),
@@ -196,6 +196,16 @@ SETTINGS: dict[str, tuple[Any, Any, str]] = {
     "shuffle_rocks": ("off", ("off", "overworld", "dungeons", "all"),
                       "Small liftable rocks that drop the item placed instead of their usual drop (same values as "
                       "shuffle_pots)"),
+    # PC-built mod only (start flags, map actors and scripts of the mod; ootrr/precompleted.py); added last
+    "precompleted_dungeons": ("0", ("0", "1", "2", "3", "4", "5", "6", "7", "8", "random"),
+                              "Dungeons completed from the new game, among the 8 with a boss reward: their reward "
+                              "is given at the start, their checks only hold junk (foolish), and the world changes "
+                              "of their boss that are known are applied (Deku Tree: the forest exit opens; Water "
+                              "Temple: Lake Hylia is full and the Zora areas thaw). random = 0 to 8, drawn by the "
+                              "seed; which dungeons is drawn by the seed"),
+    "precompleted_mask": (0, int,
+                          "Internal: the pre-completed dungeons (bit i = dungeon i of data/precompleted.json), "
+                          "drawn by the seed from precompleted_dungeons; leave at 0"),
 }
 # settings that are a condition with a count: {condition: count setting}; the count's limit per condition
 COUNT_SETTINGS = {"bridge": "bridge_count", "ganon_boss_key": "ganon_boss_key_count"}
@@ -251,7 +261,7 @@ def build(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
 
 
 # fixed ranges of integer settings (the COUNT_SETTINGS depend on their condition, see build)
-INT_RANGES = {"cucco_count": (1, 7), "big_poe_count": (1, 5)}
+INT_RANGES = {"cucco_count": (1, 7), "big_poe_count": (1, 5), "precompleted_mask": (0, 255)}
 
 
 def unsupported_by_patcher(settings: dict[str, Any]) -> list[str]:

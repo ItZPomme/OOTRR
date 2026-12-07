@@ -248,11 +248,6 @@ and play) is validated in game on one PC.
   depending on the condition: **validated in game** (2026-11-12). Still to check in game that the bridge opens at
   the chosen number for each condition.
 
-## In-game questions ("menu" at launch)
-- Prototype: `open_forest=ask` (yes/no question at the start of the new game) — **to test**.
-- Extend to settings that can be decided during the game: cutscenes, Door of Time, bridge condition (expressions
-  that read an answer flag), starting items. Translate the questions.
-
 ## Miscellaneous
 - `blue_fire_arrows` (Ice Arrows act as Blue Fire): done, PC-built mod only, validated in game (generator-built
   mod, King Zora). To do: the native menu (its mod is built once: the arrow and red ice AIs would have to be in it
@@ -283,6 +278,13 @@ and play) is validated in game on one PC.
 - `short_memory_game` (first phase of the Lost Woods memory game pays the final reward,
   `ModBuilder._short_memory_game`): PC-built mod only, in the app (Minigames page, race format 13), **validated in
   game** (2026-12-01). Step 201 (phase-1 Blue Rupee) is redirected to step 161 (phase-3 reward).
+- `precompleted_dungeons` (`ootrr/precompleted.py`, `data/precompleted.json`): PC-built mod only, in the app (Shuffle
+  page, race format 18), **validated in game** (2026-12-07, Longshot, seed 3: Deku Tree + Water Temple; start
+  rewards, forest exit open, Saria on the bridge, lake full and Zora areas thawed from the new game, King Zora still
+  frozen and his gift, the Ice Cavern reached as adult, the lake still full after the Serenade). Not tried: the other six dungeons pre-completed (only their reward and junk). To do: the world changes of
+  the six other bosses (Get_StoneOfFire / Get_StoneOfWater / SageOfForest / SageOfFire / SageOfShadow / SageOfSpirit:
+  each also gates checks, e.g. SageOfForest Step03 starts Dampe's race, SageOfFire StopDaruniaJr the rolling Goron,
+  SageOfSpirit Step01 the carpenters), multiworld.
 - `shuffle_pots` (pots drop the item placed, data in `ootrr/data/pots.json`, `patch.pot_changes`): PC-built mod
   only, in the app (Shuffle page, race format 14). **Verified in the files only, to validate in game**: that a pot
   honours a custom pickup in `Drop__DropActor` (103 vanilla pots already use a native drop actor), and that it

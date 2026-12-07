@@ -18,7 +18,7 @@ PAGES: list[tuple[str, list[str]]] = [
     ("World", ["starting_age", "open_forest", "open_door_of_time", "free_time_travel",
                "bridge", "bridge_count", "skip_trials", "gerudo_fortress"]),
     ("Shuffle", ["shuffle_rewards", "shuffle_songs", "shuffle_ocarinas", "shuffle_skulltulas",
-                 "adult_trade_sequence", "gerudo_card", "skulltula_reward_100"]),
+                 "adult_trade_sequence", "gerudo_card", "skulltula_reward_100", "precompleted_dungeons"]),
     ("Shops", ["shuffle_shops", "shop_prices", "shuffle_scrubs", "scrub_prices"]),
     ("Dungeons", ["shuffle_dungeon_entrances", "maps_compasses", "small_keys", "boss_keys", "key_locations", "ganon_boss_key",
                   "ganon_boss_key_count", "skip_tower_collapse"]),
@@ -37,6 +37,7 @@ HIDDEN: dict[str, str] = {
     "shuffle_hearts": "always all (Pieces of Heart and Heart Containers are always in the item pool)",
     "open_kakariko": "not supported by the patcher (settings.GAME_LOCKED)",
     "spawn_point": "internal, set by the adult start",
+    "precompleted_mask": "internal, drawn by the seed from precompleted_dungeons",
     # hidden until fully tested in game: too many different drops in a map stop the Gold Skulltulas' (and maybe other)
     # drops (docs/GAME_KNOWLEDGE.md, "Drop limit per map"; tools.drop_budget). Still usable from the command line
     "shuffle_pots": "off until breakables are fully tested in game",
@@ -145,13 +146,17 @@ APP_TEXTS: dict[str, tuple[str, str, dict[str, str]]] = {
     "shuffle_dungeon_entrances": ("Dungeon Entrances", "A dungeon's door may lead to another dungeon; going back out "
                                   "returns you to that door. Each dungeon stays behind a door your age can use. "
                                   "Ganon's Castle and blue warps do not change.", {}),
+    # PC-only: start flags, map actors and scripts of the mod (the native menu's mod is built once and has no row)
+    "precompleted_dungeons": ("Pre-completed Dungeons", "Dungeons already beaten when the game starts, drawn by the "
+                              "seed: you own their stone or medallion and nothing useful is hidden inside. Deku "
+                              "Tree: the forest exit is open. Water Temple: Lake Hylia is full.",
+                              {"0": "None", "random": "Random"}),
     "accessibility": ("Accessibility", "All: every location can be reached. Beatable: only Ganon has to be "
                       "reachable, some items may be locked away.", {"all": "All", "beatable": "Beatable"}),
 }
 # app-only labels where the menu's are too long for the app's value cell
 VALUE_OVERRIDES: dict[str, dict[str, str]] = {
     "maps_compasses": {"shuffle": "Shuffle"},
-    "open_forest": {"ask": "Ask"},
 }
 
 SHOWN = [name for _, names in PAGES for name in names]

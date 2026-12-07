@@ -53,7 +53,8 @@ def resolve(settings: dict, seed: int) -> dict:
         s["open_door_of_time"] = True
         s["free_time_travel"] = True
     s["spawn_point"] = adult_default() if adult else 0
-    return s
+    from .precompleted import resolve as resolve_precompleted
+    return resolve_precompleted(s, seed)  # pre-completed dungeons drawn by the seed
 
 
 def spawn(settings: dict) -> dict | None:

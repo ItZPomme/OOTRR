@@ -1474,6 +1474,33 @@ not change) **[game]**.
   `OoTRR.MenuBack`, read by a selector after each page in `Sequence/NormalTitle` **[game]**.
 - `UI_IsFinishChallengeMenuOpenEvent` unlocks the Threads of Time tab **[game]**.
 
+## Pre-completed dungeons (boss-clear world state)
+
+Found in the files (2026-12-07) for `precompleted_dungeons` (`data/precompleted.json`). **Validated in game**
+(2026-12-07, Longshot): Deku Tree and Water Temple pre-completed as described below (lake full, King Zora still
+frozen with his gift, Ice Cavern reached over the kept ice sheet, lake still full after the Serenade).
+
+- Blue warps (`Dm_SY_BancChange_EscapeDungeon`) end each dungeon's quest: `Warp_Kokiri` -> `Get_StoneOfForest`
+  Complete and `Goto_HyruleCastle` Step01; `Get_StoneOfFire_Complete` (Tektites gone, DoorOfTime stone count,
+  `Meet_GreatFairy`); `Get_StoneOfWater_Clear`; Forest / Fire / Water / Shadow / Spirit: `SageOf*` Complete,
+  `AllSage_AwakeSageCount` - 1 and an `AllSage` step. Quest enums: `SageOfForest` 2841849034, `SageOfFire` 4004018924,
+  `SageOfWater` 1443521711, `SageOfShadow` 2056379349, `SageOfSpirit` 421043869, `Get_StoneOfForest` 2104978273,
+  `Get_StoneOfFire` 268612710, `Get_StoneOfWater` 1539965606, `AllSage` 3577013 (from `<quest>_IsCompleted_Exp`).
+- **Lake Hylia's water** follows `SageOfWater_IsCompleted_Exp` (`Obj_LakeHrl_WaterPlane_A_04`,
+  `Land_LakeHrl_DriedupRiver_A_01`, `AirWallEnemy`, `BGM_Silence` in `HyruleField_Adult_*`) and
+  `HavePlayedEvent.Dm_LakeHrl_0020` (`Obj_LakeHrl_WaterPlane_A_05/06`, birds, fish). Morpha's warp plays
+  `Dm_LakeHrl_0020` in `SageOfWater_Arrive_WaterSerenade`, sets `SageOfWater_Icedelete` and completes the quest.
+- The same quest thaws the Zora areas: Zora's River ice and icicles, Zora's Domain (King Zora's ice `Obj_RedIce_A_02`,
+  5554999686001029434 / 3341274640047764997 in the alternative map, is only present while the quest is not
+  complete: he would be thawed, likely without his Zora Tunic scene, not tried), Zora's Fountain (`Land_ZoraFountain_Ice_B_01` 16744339961678199052 gone, snow and
+  rubble, a Zora and two air walls appear). The Ice Cavern entrance and the other ice pieces have no condition.
+- Later `SageOfWater` steps would take a completed quest back: `SageOfWater` events 0, 4, 34, 187, 272, 274
+  (Serenade 272 / 274), `Dm_SY_BancChangeArrive` 39, 42, `Npc_Zora_010_Adult` 39 (`EventExecuteProgressChallengeStep`).
+- Quests that also gate checks (why only the Deku Tree exit and the Water Temple are applied): `SageOfForest` Step03
+  starts Dampe's race (`UnderTheGrave_Prefab_6971`); `SageOfFire` must stay at `StopDaruniaJr` for the rolling Goron;
+  `SageOfSpirit` Step01 drives the carpenters and the Gerudo card; `Get_StoneOfFire` is read by Darunia, the Kakariko
+  gate modules and Goron City; `Get_StoneOfForest` by the Kokiri Forest modules and Saria.
+
 ## Pitfalls met
 
 - **Quest-gated invisible walls.** The Water Temple gate switch at the bottom of Lake Hylia

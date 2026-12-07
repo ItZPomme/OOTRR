@@ -128,7 +128,6 @@ class ModBuilder:
                       start_warp: tuple[str, str] | None = None,
                       scrub_sales: dict[str, int] | None = None,
                       scrub_progressive: dict[str, list[list[str]]] | None = None,
-                      questions: list[str] | None = None,
                       timeline_skips: dict[str, list[str]] | None = None,
                       timeline_fade_in: list[str] | None = None,
                       event_entry_gates: dict[str, dict[str, dict[str, str]]] | None = None) -> list[str]:
@@ -176,7 +175,7 @@ class ModBuilder:
             | ({self.SKULLKID_FLOW} if self.short_memory_game else set())
             | ({self.GOSSIP_FLOW} if (self.hints or {}).get("stones") else set())
             | ({self.GANON_FLOW} if (self.hints or {}).get("ganon") else set())
-            | ({self.START_FLOW} if start_items or start_warp or questions else set())
+            | ({self.START_FLOW} if start_items or start_warp else set())
             | ({self.MOAT_FLOW} if moat_gate or self._fast_moat_on() else set())
             | ({self.SCRUB_FLOW} if scrub_sales else set())
         )
@@ -312,10 +311,6 @@ class ModBuilder:
                 if guard[0] == flow:
                     new, guard_report = self._guard_event(new, guard)
                     report += guard_report
-            if questions and flow == self.START_FLOW:
-                new, qnodes = self._question_nodes(new, questions)
-                new, q_report = insert_flow(new, self.START_ENTRY, qnodes)
-                report += q_report
             if start_warp and flow == self.START_FLOW:
                 # test : la nouvelle partie commence dans une autre zone (BANC, point de départ)
                 template = self.codec.decompress(self.romfs / "Event" / "EventFlow" / f"{self.WARP_TEMPLATE}.bfevfl.zs")
@@ -1210,50 +1205,6 @@ class ModBuilder:
     EVENT_GUARDS = [("Get_StoneOfForest", "EventSystemActor", "EventTransition", "EventName", "Dm_Kokiri_0063",
                      "IsGet.Weapon_Sword_Kokiri")]
 
-    # questions posées au début de la nouvelle partie : {réglage: (question, [(drapeau, valeur) si « oui »])}
-    QUESTIONS = {
-        "open_forest": ("Randomizer setting:\nOpen the Kokiri Forest?",
-                        [("KokiriForest_Npc_Kokiri_007_Child_Blocker_00", False),
-                         ("KokiriForest_Npc_Kokiri_Mido_Child_Blocker", False)]),
-    }
-    QUESTION_FILE = "EventFlowMsg/Enemy_Event"
-    ANSWER_LABELS = (9101, 9102)  # réponses « Yes » / « No » (étiquettes 9101 et 9102 du même fichier)
-
-    def _question_nodes(self, flow: bytes, questions: list[str]) -> tuple[bytes, list[dict]]:
-        from .formats.evfl import ensure_actor_member, find_action
-
-        flow = ensure_actor_member(flow, "SystemTextNPC", "action", "EventTalk")
-        flow = ensure_actor_member(flow, "GameSystemActor", "query", "EventQueryTalkChoice2")
-        flow = ensure_actor_member(flow, "GameDataActor", "action", "EventTriggerSetGameDataBool")
-        ev = self.romfs / "Event" / "EventFlow"
-        talk_src = self.codec.decompress(ev / "GetPouchContent.bfevfl.zs")
-        talk = (talk_src, find_action(talk_src, "SystemTextNPC", "EventTalk"))
-        set_src = self.codec.decompress(ev / "DoorOfTime.bfevfl.zs")
-        setb = (set_src, find_action(set_src, "GameDataActor", "EventTriggerSetGameDataBool"))
-        nodes: list[dict] = []
-        for qi, name in enumerate(questions):
-            text, flags = self.QUESTIONS[name]
-            first = len(nodes)
-            after = "old" if qi + 1 == len(questions) else None  # corrigé plus bas
-            nodes.append({"actor": "SystemTextNPC", "action": "EventTalk", "template": talk, "next": first + 1,
-                          "set": {"MessageId": f"{self.QUESTION_FILE}:OoTRR_Question_{name}", "ChoiceNumber": 2,
-                                  "ChoiceLabel1": self.ANSWER_LABELS[0], "ChoiceLabel2": self.ANSWER_LABELS[1],
-                                  "ChoiceDefaultNo": 0, "ChoiceCancelNo": 1}})
-            end = first + 2 + len(flags)  # nœud qui suit cette question
-            nodes.append({"actor": "GameSystemActor", "query": "EventQueryTalkChoice2", "template": (flow, 0),
-                          "cases": {0: first + 2, 1: end}})
-            for k, (flag, value) in enumerate(flags):
-                nodes.append({"actor": "GameDataActor", "action": "EventTriggerSetGameDataBool", "template": setb,
-                              "set": {"GameDataName": flag, "Value": int(bool(value))}, "next": first + 3 + k})
-        # le dernier saut de chaque question mène à la suivante ; après la dernière : l'intro d'origine
-        total = len(nodes)
-        for n in nodes:
-            if n.get("next") == total:
-                n["next"] = "old"
-            if "cases" in n:
-                n["cases"] = {k: ("old" if v == total else v) for k, v in n["cases"].items()}
-        return flow, nodes
-
     TIMELINE_TRANSITION = ("EventSystemActor", "EventTransition", "EventName")
     # templates: "GameDataActor.EventTriggerSetGameDataBool" and "UISystemActor.EventEventFadeIn" (DoorOfTime)
     TIMELINE_TEMPLATE = "DoorOfTime"
@@ -1414,7 +1365,7 @@ class ModBuilder:
     SCRUB_TEMPLATE = "Enemy_Scrub_Business_Heart_01"
     SCRUB_TEXT = ("I've got ", " for you! It's ", " rupees", ". Wanna buy it?")  # secours si le modèle manque
 
-    def _write_messages(self, scrub_items: list[str], out_romfs: Path, questions: list[str] = (),
+    def _write_messages(self, scrub_items: list[str], out_romfs: Path,
                         pouch_texts: dict[str, bytes] | None = None, way_back: bool = False,
                         navi_texts: dict[str, bytes] | None = None) -> list[str]:
         """Messages des Peste Mojo : un message par objet vendu, dans chaque langue, avec le nom
@@ -1450,11 +1401,6 @@ class ModBuilder:
                 new[f"{self.SCRUB_MSG_PREFIX}{item}"] = (
                     tag(3, 0, b"\x0f\x00\x00") + words[0].encode() + on + name + off + words[1].encode()
                     + on + price + words[2].encode() + off + b"." + tag(5, 0) + words[3].lstrip(".").encode())
-            for name in questions:  # questions de réglage (en anglais pour l'instant)
-                new[f"OoTRR_Question_{name}"] = self.QUESTIONS[name][0].encode()
-            if questions:
-                new[f"{self.ANSWER_LABELS[0]:04d}"] = b"Yes"
-                new[f"{self.ANSWER_LABELS[1]:04d}"] = b"No"
             if way_back:
                 new.update(self._return_messages(path.name.split(".")[0]))
             if self.skulltula_rewards:
@@ -3786,7 +3732,6 @@ class ModBuilder:
               start_warp: tuple[str, str] | None = None,
               scrub_sales: dict[str, int] | None = None,
               scrub_progressive: dict[str, list[list[str]]] | None = None,
-              questions: list[str] | None = None,
               timeline_skips: dict[str, list[str]] | None = None,
               timeline_fade_in: list[str] | None = None,
               ainb_edits: dict[str, dict] | None = None,
@@ -3985,7 +3930,7 @@ class ModBuilder:
             report += self._write_gamedata(start_flags or {}, out_romfs, bool_exps, saved_ints, saved_bools)
         if True:  # ERA_FLOW (épée Kokiri au changement d'époque) est toujours modifié
             report += self._write_events(event_changes or {}, out_romfs, event_skips, start_items, moat_gate,
-                                         start_warp, scrub_sales, scrub_progressive, questions, timeline_skips,
+                                         start_warp, scrub_sales, scrub_progressive, timeline_skips,
                                          timeline_fade_in, event_entry_gates)
         if logic_patches:
             report += self._write_logic(logic_patches, out_romfs)
@@ -4008,11 +3953,11 @@ class ModBuilder:
             if mw_navi and set(fast_balloons) & {str(n) for n in mw_navi["balloons"]}:
                 raise ValueError("fast_songs and multiworld balloons share numbers")
             navi_texts = {**(navi_texts or {}), **self._fast_navi_texts()}
-        if scrub_sales or questions or mw_actors or navi or navi_texts or self.hints or self.skulltula_rewards:
+        if scrub_sales or mw_actors or navi or navi_texts or self.hints or self.skulltula_rewards:
             progressive_items = {step[0] for chain in (scrub_progressive or {}).values() for step in chain}
             items = sorted(set(scrub_sales or {}) | progressive_items | set(self.scrub_message_items)) \
-                if scrub_sales or questions else []
-            report += self._write_messages(items, out_romfs, questions or [],
+                if scrub_sales else []
+            report += self._write_messages(items, out_romfs,
                                            self._mw_texts(mw_actors) if mw_actors else None, bool(navi),
                                            navi_texts)
         if mw_navi or fast_balloons:

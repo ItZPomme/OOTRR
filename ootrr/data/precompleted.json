@@ -1,0 +1,40 @@
+{
+  "_doc": [
+    "Pre-completed dungeons (setting precompleted_dungeons, ootrr/precompleted.py). Order = bit of the internal setting precompleted_mask: never reorder.",
+    "boss: the dungeon's boss reward location; its reward (vanilla or shuffled) is given from the new game.",
+    "events: logic events granted from the start, because the world change they stand for is applied below.",
+    "flags: start flags (GameData name -> value; '#hash' = Enum without a known name, its text value).",
+    "removed: map actors removed (hash), present: actors kept whatever their Presence (always-true flag), hidden: actors given an always-false Presence.",
+    "event_strings: {flow: [[event, parameter, vanilla text, new text]]} (World.event_strings).",
+    "Only the boss-clear changes checked in the files are applied; see docs/GAME_KNOWLEDGE.md, 'Pre-completed dungeons'."
+  ],
+  "dungeons": {
+    "Deku Tree": {
+      "boss": "Queen Gohma",
+      "_note": "Gohma opens the forest exit (the Kokiri in front of the bridge leaves), as open_forest = closed_deku. The quest Get_StoneOfForest itself is not completed: it drives Goto_HyruleCastle and Saria (see Zelda's castle quest pitfalls).",
+      "events": ["Deku_Tree_Clear"],
+      "flags": {"KokiriForest_Npc_Kokiri_007_Child_Blocker_00": false},
+      "removed": [6882168009719929077]
+    },
+    "Dodongos Cavern": {"boss": "King Dodongo"},
+    "Jabu Jabus Belly": {"boss": "Barinade"},
+    "Forest Temple": {"boss": "Phantom Ganon"},
+    "Fire Temple": {"boss": "Volvagia"},
+    "Water Temple": {
+      "boss": "Morpha",
+      "_note": "Morpha's blue warp completes the quest SageOfWater (enum 1443521711) and plays Dm_LakeHrl_0020: Lake Hylia fills up (water planes, dried river) and Zora's Domain, River and Fountain thaw. Kept frozen so no check is lost: King Zora's red ice (Zora Tunic, both Zora's Domain maps) and the Zora's Fountain ice sheet (adult way to the Ice Cavern). Every later quest step of SageOfWater (Serenade, King Zora, arrivals) is set to Complete instead, so the lake never drains again.",
+      "events": ["Water_Temple_Clear"],
+      "flags": {"#1443521711": "Complete", "HavePlayedEvent.Dm_LakeHrl_0020": true, "SageOfWater_Icedelete": true},
+      "present": [5554999686001029434, 3341274640047764997, 16744339961678199052],
+      "event_strings": {
+        "SageOfWater": [[0, "StepName", "Step07", "Complete"], [4, "StepName", "Step08", "Complete"],
+                        [34, "StepName", "Step05", "Complete"], [187, "StepName", "Step07_2", "Complete"],
+                        [272, "StepName", "Step05", "Complete"], [274, "StepName", "Step04", "Complete"]],
+        "Dm_SY_BancChangeArrive": [[39, "StepName", "Step03", "Complete"], [42, "StepName", "Step06", "Complete"]],
+        "Npc_Zora_010_Adult": [[39, "StepName", "Step00", "Complete"]]
+      }
+    },
+    "Shadow Temple": {"boss": "Bongo Bongo"},
+    "Spirit Temple": {"boss": "Twinrova"}
+  }
+}

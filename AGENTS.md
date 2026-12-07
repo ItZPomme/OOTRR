@@ -79,6 +79,7 @@ python -m ootrr.tools.make_icon                          # redraws the logo: oot
 | `ootrr/fill.py` | "Assumed fill" placement, shuffled boss rewards, dungeon keys first |
 | `ootrr/entrances.py` | Dungeon entrance shuffle (setting `shuffle_dungeon_entrances`, data in `data/entrances.json`): age-compatible draw, exit rules (`World.set_entrances`), entrance actor changes |
 | `ootrr/keys.py` | Dungeon keys (`small_keys`, `boss_keys`, data in `data/keys.json`): names, chest changes, key events |
+| `ootrr/precompleted.py` | Pre-completed dungeons (setting `precompleted_dungeons`, data in `data/precompleted.json`): drawn by the seed (`resolve`, internal `precompleted_mask`), boss reward at the start, junk inside, boss-clear world changes |
 | `ootrr/plando.py` | Plandomizer files: chosen placements (pool, shuffled rewards / songs), start point, settings; used by `fill` through `World.plando` |
 | `ootrr/multiworld.py` | Multiworld: one world per player, shared fill, multiworld file; `mw_protocol.py` + `tools/mw_server.py` relay the items, `mw_log.py` logs who sent what to whom; `mw_code.py` room codes, `mw_session.py` + `upnp.py` hosting / joining (waiting room: each player's settings), `tools/mw_app.py` the app's window; `mw_navi.py` Navi's balloons ("You received X from Y!") (see `docs/MULTIWORLD.md`) |
 | `ootrr/longshot_profile.py` | Longshot 4 layout: profile, `Longshot.exe play`, mod switched on in `profile.json`, RomFS read from the .nup (`--romfs <profile>`, cached once) |

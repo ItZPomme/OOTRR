@@ -290,7 +290,6 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
                                 else (tuple(patch["start_warp"]) if patch.get("start_warp") else None),
                                 scrub_sales=scrub_sales or None,
                                 scrub_progressive=scrub_progressive or None,
-                                questions=patch.get("ingame_questions") or None,
                                 rsdb_changes=patch.get("rsdb_changes") or None,
                                 pack_changes={**(patch.get("pack_changes") or {}), **shop_packs} or None,
                                 ainb_edits=patch.get("ainb_edits") or None,

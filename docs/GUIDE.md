@@ -298,6 +298,21 @@ item until you pick it up, then as a standard pot (one saved flag per pot, also 
 Golden Scale). Validated in game for those. Exceptions: a bow / slingshot step is tracked by the last step's flag, and a Piece of
 Heart or Heart Container pot keeps its item forever (it can be farmed).
 
+Also PC-only: `precompleted_dungeons` ("Pre-completed Dungeons" on the "Shuffle" page): None, 1 to 8, or Random (0 to
+8). The seed picks that many dungeons among the eight with a boss reward and treats them as already beaten:
+
+- you start with their stone or medallion (shuffled rewards: whatever their boss holds); the spoiler log lists them;
+- nothing useful is hidden inside: every shuffled check of the dungeon holds junk, and foolish hints never waste a
+  stone on it. Its shuffled keys, map and compass leave the pool; shuffled keys are owned from the start instead, so
+  the dungeon can still be explored (vanilla keys stay in their chests);
+- the world changes the boss brings are applied when they are known: a pre-completed Deku Tree opens the forest exit
+  (the Kokiri in front of the bridge is gone, as with "Closed Deku"); a pre-completed Water Temple fills Lake Hylia
+  and thaws Zora's River, Domain and Fountain. King Zora stays frozen (melt him for the Zora Tunic) and the ice sheet of
+  Zora's Fountain stays, so the adult way to the Ice Cavern does not change. The other six bosses change nothing outside
+  their dungeon here.
+
+Validated in game with the Deku Tree and the Water Temple pre-completed. Not available in a multiworld.
+
 Also PC-only: `shuffle_dungeon_entrances` ("Dungeon Entrances" on the "Dungeons" page). On: a dungeon's door may lead
 to another dungeon (the eight dungeons, Bottom of the Well, the Ice Cavern and the Gerudo Training Ground; not Ganon's
 Castle), and leaving through the dungeon's door brings you back to the door you used. The spoiler log lists the pairs.

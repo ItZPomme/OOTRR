@@ -98,8 +98,9 @@ def _draw_entrances(world: World, rng: random.Random, starting_items: list[str])
         if world.settings.get("logic") == "none":
             return
         state = State(world, everything).sweep(fixed)
+        skipped = {l.name for l in world.precompleted_locations()}
         if state.beaten() and (world.settings["accessibility"] != "all"
-                               or all(state.can_reach(l) for l in world.locations.values())):
+                               or all(state.can_reach(l) for l in world.locations.values() if l.name not in skipped)):
             return
     raise FillError("no dungeon entrance shuffle fits these settings")
 
@@ -136,6 +137,26 @@ def _place_keys(world: World, rng: random.Random, pool: list[tuple[str, str | No
     others = [item for item, d in rest if d is None and world.is_progression(item)]
     _assumed_fill(world, rng, keys, shuffled, placements, others, starting_items)
     return rest
+
+
+def _fill_precompleted(world: World, rng: random.Random, pool: list[tuple[str, str | None]],
+                       shuffled: list[Location], placements: dict[str, str]) -> list[tuple[str, str | None]]:
+    """Pre-completed dungeons (ootrr/precompleted.py): each of their shuffled locations gets junk taken from the pool
+    (rupees first, then any item the logic never needs), so the dungeon is foolish and the pool keeps its size.
+    Returns the rest of the pool. Without a pre-completed dungeon, nothing is drawn (same draws as before)."""
+    targets = [l for l in shuffled if l.dungeon in world.precompleted and l.name not in placements]
+    if not targets:
+        return pool
+    pool = list(pool)
+    for loc in targets:
+        junk = [i for i, (item, d) in enumerate(pool) if d is None and not world.is_progression(item)
+                and not keys_mod.parse_item(item) and world.can_place(item, loc)]
+        rupees = [i for i in junk if pool[i][0].startswith("TBox_Rupee_")]
+        if not junk:
+            raise FillError(f"not enough junk in the pool for the pre-completed dungeon {loc.dungeon}")
+        i = rng.choice(rupees or junk)
+        placements[loc.name] = pool.pop(i)[0]
+    return pool
 
 
 def _plando_split(locations: list[Location], plando: dict[str, str],
@@ -226,6 +247,7 @@ def prefill(world: World, rng: random.Random, starting_items: list[str] = ()) \
                 if not take_from_pool(pool, plando[loc.name]):
                     raise FillError(f"plando: no room in the pool for {plando[loc.name]} (no rupee left to replace)")
                 placements[loc.name] = plando[loc.name]
+    pool = _fill_precompleted(world, rng, pool, shuffled, placements)
     pool = _place_keys(world, rng, pool, shuffled, placements, no_logic, starting_items)
 
     # 1. objets liés à un donjon (cartes, boussoles) : dans un coffre de ce donjon
@@ -241,8 +263,10 @@ def prefill(world: World, rng: random.Random, starting_items: list[str] = ()) \
 
 
 def check(world: World, placements: dict[str, str], starting_items: list[str] = ()) -> tuple[bool, list[str]]:
+    """(beaten, unreachable locations); a pre-completed dungeon's locations are never asked for (junk, no keys)."""
     state = State(world, starting_items).sweep(placements)
-    return state.beaten(), sorted(set(world.locations) - state.collected)
+    skipped = {l.name for l in world.precompleted_locations()}
+    return state.beaten(), sorted(set(world.locations) - state.collected - skipped)
 
 
 def generate(world: World, seed: int, max_attempts: int = 20, starting_items: list[str] = ()) -> Result:

@@ -176,9 +176,9 @@ FIXED_SETTINGS = {"skip_cutscenes": "safe"}
 # nombre requis pour le pont selon sa condition (le menu n'a pas de ligne pour bridge_count ;
 # settings.build refuse un nombre au-delà du maximum de la condition)
 BRIDGE_COUNTS = {"stones": 3, "medallions": 6, "dungeons": 9, "hearts": 10}
-# base des fichiers du mod du menu : scènes passées, et Kokiri bloqueurs présents selon leur drapeau
-# (comme open_forest = ask) pour que la forêt s'ouvre en jeu selon le réglage
-STATIC_SETTINGS = {"skip_cutscenes": "safe", "open_forest": "ask"}
+# base of the menu mod's files: cutscenes skipped (the in-game menu is no longer used; open_forest = ask, which
+# made the forest blockers follow their flags, was removed on 2026-12-07)
+STATIC_SETTINGS = {"skip_cutscenes": "safe"}
 SETTING_ROWS = [r for r in ROWS if r[0] != SEPARATOR
                 and r[0] not in SEED_ROW_NAMES + ACTION_ROW_NAMES + BRIDGE_ROW_NAMES]
 SEED_ROWS = [r for r in ROWS if r[0] in SEED_ROW_NAMES]

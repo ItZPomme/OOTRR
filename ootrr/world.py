@@ -12,6 +12,7 @@ from typing import Any
 
 from . import entrances as entrances_mod
 from . import keys as keys_mod
+from . import precompleted as precompleted_mod
 from .rules import Rule, RuleCompiler, RuleError
 from .settings import COUNT_LIMITS
 
@@ -820,7 +821,6 @@ FREE_TIME_TRAVEL = {"Market_Adult_Prefab_89da": {"SageOfForest_IsCompleted_Exp":
 SCRUB_PRICE = 40
 GERUDO_CARD_LOCATION = "GF Gerudo Membership Card"  # setting gerudo_card
 SCRUB_SECRET_LOCATION = "HF Deku Scrub Heart Piece"  # script à part : vente directe (entrée « Secret »)
-FOREST_FLAGS = {"exit": "KokiriForest_Npc_Kokiri_007_Child_Blocker_00", "deku": "KokiriForest_Npc_Kokiri_Mido_Child_Blocker"}
 # réglage open_forest : PNJ « bloqueurs » retirés de KokiriForest_Child_Static
 OPEN_FOREST_REMOVALS = {
     "exit": [6882168009719929077],  # Npc_Kokiri_007_Child, devant la sortie vers le pont
@@ -948,6 +948,8 @@ class World:
     def __init__(self, settings: dict, data_dir: Path | str = DATA_DIR) -> None:
         self.settings = settings
         data_dir = Path(data_dir)
+        # pre-completed dungeons (precompleted_dungeons, resolved by the seed, ootrr/precompleted.py)
+        self.precompleted: list[str] = precompleted_mod.chosen(settings)
 
         items_raw = _read_json(data_dir / "items.json")
         helpers_raw = _read_json(data_dir / "helpers.json")["helpers"]
@@ -1001,6 +1003,16 @@ class World:
         if self._vanilla_small:
             self._add_events(regions_raw, keys_mod.vanilla_events(self._all_key_dungeons, (keys_mod.SMALL,)))
         self._add_events(regions_raw, keys_mod.vanilla_events(self._vanilla_boss_dungeons, (keys_mod.BOSS,)))
+
+        # pre-completed dungeons: their boss-clear events hold from the start, in Root, when the world change they
+        # stand for is applied (data/precompleted.json "events")
+        for dungeon in self.precompleted:
+            for ename in precompleted_mod.data()[dungeon].get("events", []):
+                for body in regions_raw.values():
+                    if ename in body.get("events", {}):
+                        body["events"] = {k: v for k, v in body["events"].items() if k != ename}
+                regions_raw[self.ROOT] = dict(regions_raw[self.ROOT])
+                regions_raw[self.ROOT]["events"] = {**regions_raw[self.ROOT].get("events", {}), ename: "True"}
 
         self.gift_edits: dict[str, list[tuple[str, int, str, str]]] = {
             name: [tuple(e) for e in edits]
@@ -1208,7 +1220,23 @@ class World:
         if self.key_mode(keys_mod.SMALL) in keys_mod.SHUFFLED:
             for kd in self.key_dungeons.values():
                 src = keys_mod.clamp_counts(src, kd.name, self.small_key_count(kd), kd.start_keys)
+        for kd in self._precompleted_key_dungeons():  # its shuffled keys are owned from the start (start_flags)
+            kinds = [k for k in (keys_mod.SMALL, keys_mod.BOSS) if self._precompleted_keys_given(kd, k)]
+            for kind in kinds:
+                name = keys_mod.logic_name(kind, kd.name)
+                src = re.sub(rf"has\(\s*{name}\s*,\s*\d+\s*\)|(?<!\w){name}(?!\w)", "True", str(src))
         return str(src)
+
+    def _precompleted_key_dungeons(self) -> list[keys_mod.KeyDungeon]:
+        return [kd for kd in self.key_dungeons.values() if kd.name in self.precompleted]
+
+    def _precompleted_keys_given(self, kd: keys_mod.KeyDungeon, kind: str) -> bool:
+        """A pre-completed dungeon's keys of this kind are given at the start: shuffled keys (they left the pool)."""
+        if kd.name not in self.precompleted:
+            return False
+        if kind == keys_mod.BOSS:
+            return bool(kd.boss_key) and self.boss_mode(kd) in keys_mod.SHUFFLED
+        return self.key_mode(keys_mod.SMALL) in keys_mod.SHUFFLED
 
     def _vanilla_boss(self, src, name: str) -> str:
         """With vanilla boss keys, a location or event behind a boss door also asks for its boss key."""
@@ -1223,6 +1251,8 @@ class World:
         door need the boss key (unless src already asks for it). Dungeon with its layout written: its rules say
         how many small keys they need, nothing is added for them."""
         parts = []
+        if kd.name in self.precompleted:
+            return ""  # its keys are owned from the start (_key_terms)
         small = self.key_mode(keys_mod.SMALL)
         if small in keys_mod.SHUFFLED and not kd.layout:
             if key_spot:
@@ -1475,9 +1505,12 @@ class World:
         « start_with » = remplacées par un rubis vert."""
         mode = self.settings.get("maps_compasses", "vanilla")
         out: list[tuple[str, str | None]] = []
+        done = {GAME_DUNGEONS[d] for d in self.precompleted}  # pre-completed dungeons: no key, map or compass
         for loc in self.shuffled_locations():
             key = keys_mod.parse_item(loc.vanilla)
-            if loc.dungeon_item and mode == "shuffle":
+            if loc.dungeon in self.precompleted and (loc.dungeon_item or (key and key[1] in done)):
+                out.append((JUNK_REPLACEMENT, None))
+            elif loc.dungeon_item and mode == "shuffle":
                 out.append((loc.vanilla, loc.dungeon))
             elif (loc.dungeon_item or loc.vanilla == MAGIC_JAR
                   or (key and self._key_item_mode(key) in ("removed", "condition"))):
@@ -1487,7 +1520,7 @@ class World:
         if self.ground_keys_moved and not self.keys_on_ground:
             # With chests-only placement, ground key actors leave the map and replace rupees in the pool.
             extra = [keys_mod.item_name(keys_mod.SMALL, kd.game)
-                     for kd in self.key_dungeons.values() for _ in kd.freestanding]
+                     for kd in self.key_dungeons.values() for _ in kd.freestanding if kd.game not in done]
             for i, (item, dungeon) in enumerate(out):
                 if not extra:
                     break
@@ -1531,6 +1564,13 @@ class World:
                 flags[keys_mod.COUNTER[keys_mod.SMALL].format(game=kd.game)] = (len(kd.small) + len(kd.freestanding)
                                                                                  + kd.start_keys)
             if kd.boss_key and self.boss_mode(kd) == "removed":
+                flags[keys_mod.COUNTER[keys_mod.BOSS].format(game=kd.game)] = True
+        # pre-completed dungeons: their shuffled keys left the pool and are owned instead, as removed keys
+        for kd in self._precompleted_key_dungeons():
+            if self._precompleted_keys_given(kd, keys_mod.SMALL):
+                flags[keys_mod.COUNTER[keys_mod.SMALL].format(game=kd.game)] = (len(kd.small) + len(kd.freestanding)
+                                                                                 + kd.start_keys)
+            if self._precompleted_keys_given(kd, keys_mod.BOSS):
                 flags[keys_mod.COUNTER[keys_mod.BOSS].format(game=kd.game)] = True
         # forêt ouverte : ces drapeaux font apparaître les murs invisibles devant les passages
         forest = self.settings.get("open_forest", "closed")
@@ -1593,6 +1633,8 @@ class World:
             flags[DEKU_MOUTH_FLAG] = True  # the Great Deku Tree's mouth is open from the start (no meeting scene)
             for name in LOCATIONS_NEVER_ANNOUNCED:  # no place-name card on the first visit
                 flags[f"IsVisitLocation.{name}"] = True
+        for dungeon in self.precompleted:  # its boss-clear world changes (data/precompleted.json)
+            flags.update(precompleted_mod.data()[dungeon].get("flags", {}))
         return flags
 
     def removed_actors(self) -> list[int]:
@@ -1605,7 +1647,14 @@ class World:
             out += OPEN_FOREST_REMOVALS["deku"]
         if self.ground_keys_moved and not self.keys_on_ground:
             out += [k["hash"] for kd in self.key_dungeons.values() for k in kd.freestanding]
+        if self.precompleted:
+            out += [h for d in self.precompleted for h in precompleted_mod.data()[d].get("removed", []) if h not in out]
         return out
+
+    def precompleted_locations(self) -> list[Location]:
+        """Every location inside a pre-completed dungeon (shuffled or not): junk, left out of the "all locations"
+        check (its keys left the pool)."""
+        return [l for l in self.locations.values() if l.dungeon and l.dungeon in self.precompleted]
 
     def skip_rauru(self) -> bool:
         return self.settings.get("skip_cutscenes") == "safe" or self.settings.get("shuffle_rewards") != "vanilla"
@@ -1618,6 +1667,7 @@ class World:
             names = SKIP_CHILD_ZELDA
         if self.skip_rauru():
             names += (LINKS_POCKET,)
+        names += tuple(precompleted_mod.data()[d]["boss"] for d in getattr(self, "precompleted", ()))
         return names
 
     def start_location_names(self) -> tuple[str, ...]:
@@ -1714,9 +1764,13 @@ class World:
 
     def event_strings(self) -> dict[str, list[tuple[int, str, str, str]]]:
         """Text parameters of precise script events: {flow: [(event, parameter, vanilla text, new text)]}."""
-        return {DARUNIA_JOY_FLOW: list(DARUNIA_JOY_STRINGS), BED_FLOW: list(BED_STRINGS),
-                GERUDO_CAPTURE_FLOW: list(GERUDO_CAPTURE_STRINGS), GREAT_FAIRY_FLOW: list(GREAT_FAIRY_STRINGS),
-                HBA_FLOW: list(HBA_STRINGS)}
+        out = {DARUNIA_JOY_FLOW: list(DARUNIA_JOY_STRINGS), BED_FLOW: list(BED_STRINGS),
+               GERUDO_CAPTURE_FLOW: list(GERUDO_CAPTURE_STRINGS), GREAT_FAIRY_FLOW: list(GREAT_FAIRY_STRINGS),
+               HBA_FLOW: list(HBA_STRINGS)}
+        for dungeon in self.precompleted:  # quest steps kept at their boss-clear value (data/precompleted.json)
+            for flow, edits in precompleted_mod.data()[dungeon].get("event_strings", {}).items():
+                out.setdefault(flow, []).extend(tuple(e) for e in edits)
+        return out
 
     def logic_ints(self) -> dict[str, list[tuple[int, str, int, int]]]:
         """Integer inputs to change in logic modules: {module: [(node, input, vanilla value, new value)]}."""
@@ -1741,10 +1795,6 @@ class World:
     def event_bools(self) -> dict[str, list[tuple[int, str, bool, bool]]]:
         """Boolean parameters to change in scripts: {flow: [(event, parameter, vanilla value, new value)]}."""
         return {CHILD_BRIDGE_FLOW: [(CHILD_BRIDGE_CLOSE_EVENT, "Value", True, False)]}
-
-    def ingame_questions(self) -> list[str]:
-        """Réglages décidés par une question au début de la nouvelle partie."""
-        return ["open_forest"] if self.settings.get("open_forest") == "ask" else []
 
     def bool_exps(self) -> dict[str, list[tuple]]:
         """Expressions booléennes ajoutées aux données de sauvegarde (non sauvegardées)."""
@@ -1787,13 +1837,6 @@ class World:
     def actor_changes(self) -> dict[int, dict]:
         """Modifications d'acteurs liées aux réglages (hors contenu des coffres)."""
         out: dict[int, dict] = {}
-        if self.settings.get("open_forest") == "ask":
-            # forêt ouverte selon la réponse en jeu : les Kokiri bloqueurs n'existent que tant que
-            # leurs drapeaux « bloqueur » sont vrais (la réponse « oui » les met à faux)
-            for h in OPEN_FOREST_REMOVALS["exit"]:
-                out[h] = {"Presence": {"FlagName": FOREST_FLAGS["exit"], "IsCheckLazy": False, "IsNegation": False}}
-            for h in OPEN_FOREST_REMOVALS["deku"]:
-                out[h] = {"Presence": {"FlagName": FOREST_FLAGS["deku"], "IsCheckLazy": False, "IsNegation": False}}
         out[TALON_CASTLE] = {"Presence": dict(TALON_GONE)}
         if (self.settings.get("skip_child_zelda") or self.settings.get("open_door_of_time")) \
                 and self.settings.get("open_forest") != "open":
@@ -1819,6 +1862,12 @@ class World:
         if self.settings.get("open_door_of_time"):
             presence = {"FlagName": HAS_ALL_STONES_EXP, "IsCheckLazy": False, "IsNegation": False}
             out[OCARINA_OF_TIME_ACTOR] = {"Presence": presence}
+        for dungeon in self.precompleted:  # actors kept or hidden despite the boss-clear flags (data/precompleted.json)
+            body = precompleted_mod.data()[dungeon]
+            for h in body.get("present", []):
+                out[h] = {"Presence": {"FlagName": CHALLENGE_MENU_FLAG, "IsCheckLazy": False, "IsNegation": False}}
+            for h in body.get("hidden", []):
+                out[h] = {"Presence": {"FlagName": CHALLENGE_MENU_FLAG, "IsCheckLazy": False, "IsNegation": True}}
         return out
 
     def pack_changes(self, romfs: Path | None = None, codec=None) -> dict[str, dict[str, dict]]:
