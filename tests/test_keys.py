@@ -223,7 +223,9 @@ class KeysTest(unittest.TestCase):
                 if chest["pickup"] or chest["skulltula"]:  # a ground item giving the game's key
                     h = chest["hashes"][0]
                     actor = ground[h]["Gyaml"] if chest["pickup"] else drops[h]["Drop__DropActor"]
-                    self.assertEqual(pickups[actor], keys_mod.GAME_ITEM[keys_mod.SMALL], chest["location"])
+                    # a Gold Skulltula's drop is a copy of the token (patch.TOKEN_BASE)
+                    self.assertEqual(pickups[actor].partition("@")[0], keys_mod.GAME_ITEM[keys_mod.SMALL],
+                                     chest["location"])
                     continue
                 change = changes[chest["hashes"][0]]
                 if chest["key_dungeon"] == key[1]:

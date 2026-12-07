@@ -469,7 +469,8 @@ class RemoteGiftAndGroundTest(unittest.TestCase):
                 self.assertEqual(actor, mw.remote_pickup_actor(c["index"]))
                 self.assertGreater(actor, "Weapon_Sword_Master")
                 owner, item = self.result.sent(slot)[c["location"]]
-                self.assertEqual(pickups[actor], f"OWN%{mw.REMOTE_PLACEHOLDER}%{item}")
+                base = "@Obj_Token_Gold" if c.get("skulltula") else ""  # a Skulltula drop: a copy of the token
+                self.assertEqual(pickups[actor], f"OWN%{mw.REMOTE_PLACEHOLDER}%{item}{base}")
                 self.assertEqual(own[actor], (mw.REMOTE_PLACEHOLDER, pot_flag(actor)))
                 for h in c["hashes"]:
                     change = changes[int(h)]

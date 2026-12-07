@@ -19,7 +19,7 @@ def random_settings(rng: random.Random) -> dict:
 class SettingsStringTest(unittest.TestCase):
     def test_fields_are_the_shown_settings(self):
         # a setting added to the app must go into a new format (FORMAT + 1), never silently into format 2
-        self.assertEqual(set(race.FIELDS), set(settings_ui.SHOWN))
+        self.assertEqual(set(race.FIELDS), set(settings_ui.SHOWN) | set(settings_ui.BREAKABLES_HIDDEN))
         self.assertEqual(len(race.FIELDS), len(set(race.FIELDS)))
         for name, (lo, hi) in race.INT_FIELDS.items():
             self.assertIn(name, race.FIELDS)

@@ -19,7 +19,6 @@ PAGES: list[tuple[str, list[str]]] = [
                "bridge", "bridge_count", "skip_trials", "gerudo_fortress"]),
     ("Shuffle", ["shuffle_rewards", "shuffle_songs", "shuffle_ocarinas", "shuffle_skulltulas",
                  "adult_trade_sequence", "gerudo_card", "skulltula_reward_100"]),
-    ("Breakables", ["shuffle_pots", "shuffle_crates", "shuffle_grass", "shuffle_rocks", "unchecked_tint"]),
     ("Shops", ["shuffle_shops", "shop_prices", "shuffle_scrubs", "scrub_prices"]),
     ("Dungeons", ["shuffle_dungeon_entrances", "maps_compasses", "small_keys", "boss_keys", "key_locations", "ganon_boss_key",
                   "ganon_boss_key_count", "skip_tower_collapse"]),
@@ -38,7 +37,17 @@ HIDDEN: dict[str, str] = {
     "shuffle_hearts": "always all (Pieces of Heart and Heart Containers are always in the item pool)",
     "open_kakariko": "not supported by the patcher (settings.GAME_LOCKED)",
     "spawn_point": "internal, set by the adult start",
+    # hidden until fully tested in game: too many different drops in a map stop the Gold Skulltulas' (and maybe other)
+    # drops (docs/GAME_KNOWLEDGE.md, "Drop limit per map"; tools.drop_budget). Still usable from the command line
+    "shuffle_pots": "off until breakables are fully tested in game",
+    "shuffle_crates": "off until breakables are fully tested in game",
+    "shuffle_grass": "off until breakables are fully tested in game",
+    "shuffle_rocks": "off until breakables are fully tested in game",
+    "unchecked_tint": "only with shuffled breakables (hidden with them)",
 }
+
+# hidden for now but still in the race string (race.FIELDS, so its format stays): the app sends their default
+BREAKABLES_HIDDEN = ("shuffle_pots", "shuffle_crates", "shuffle_grass", "shuffle_rocks", "unchecked_tint")
 
 # texts of the settings without a row in the native menu, in the menu's format (title, caption, {value: label})
 APP_TEXTS: dict[str, tuple[str, str, dict[str, str]]] = {

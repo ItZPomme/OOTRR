@@ -1545,6 +1545,17 @@ not change) **[game]**.
 
 ## Pots, crates, grass and rocks (shuffled breakables) **[game]** (2026-12-05, Longshot, seed 14)
 
+- **Drop limit per map [game]** (Longshot v4.0.0, 2026-12-07, `output/mw_budget_test.json`): the Market guard
+  house Gold Skulltula (`Market_Child_Static`, popping out of a crate) dropped nothing, not even its vanilla token,
+  with our shuffled pots (each with a pickup of its own). Breaking a pot that held an item brought the drop back; an
+  empty pot did not, near or far. The limit is on the number of **different** drops a map registers
+  (`Drop__DropActor` / `Drop__DropTable`, Static + Dynamic), not on the actors holding one: test maps with the extra
+  pickups turned into `Obj_Rupee_Green`, nothing broken: 32 and 40 different drops worked, 45 and 50 did not. Vanilla
+  never goes past 19 (Shadow Temple, Inside Ganon's Castle). No limit in `DropGlobalParam`, `WorldParam` or
+  `ActorSystemSetting`. A fixed drop and a drop table fail the same way.
+  **Now [files]**: `tools.drop_budget` writes `data/drop_budget.json`, the breakables left out of the shuffle so that
+  every map, worst case (one drop per breakable and Skulltula location, plus the other actors' different drops),
+  stays at 40; `World` skips them (131 left out: Shadow Temple 37, Bottom of the Well 24, Market child 21, ...).
 - Their drops are custom pickups (copies of `Obj_Heart_Container`) or, for rupees and items with several copies,
   pickups of their own (`OWN%ITEM`, `patch.pot_own_pickups`). Picking one up runs `Dm_SY_Get`; the PC-built mod jumps
   over the get window: silent add, Navi balloon "You got X!", `RequestDeath` (`ModBuilder._pickup_shortcut`). Link

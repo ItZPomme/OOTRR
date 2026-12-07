@@ -207,12 +207,20 @@ The **PC bridge** (`ootrr/tools/mw_longshot.py`): Longshot pipe <-> multiworld s
   "You got X!" box says "You found Bob's Hookshot!". The scene's own item display is skipped as for any changed gift.
   A gift that tells "already given" from its vanilla item (Great Fairies, `IsGet.<item>`) can be repeated: the
   Int is only set to 1 again.
-- **Ground items** (**validated in game**, Longshot v4.0.0, 2026-12-07: `Kak Windmill Freestanding PoH` with Navi's "You found Bot's Green Rupee!", nothing given; `Kak Pot 11` sent; Gold Skulltula drops not tested yet): a freestanding item, a Gold
+- **Ground items** (**validated in game**, Longshot v4.0.0, 2026-12-07: `Kak Windmill Freestanding PoH` with Navi's "You found Bot's Green Rupee!", nothing given; `Kak Pot 11` and `KF Pot 2`-`6` sent, the pots then empty; Gold Skulltula drops `Kak GS 3`, `Kak GS 6`, `HC GS 1`, `HC GS 2`): a freestanding item, a Gold
   Skulltula drop or a shuffled pot / crate / grass / rock holding another player's item drops a pickup of its own,
   `ZZ_OoTRR_MW_P<rank>` (`patch.remote_pickup`: the placeholder's pouch row, the owner's item's look; named to sort
   after the vanilla PouchActorInfo rows). The pickup script (`Dm_SY_Get`, the pots' path of `_ground_pre_add`) knows
   it by name, sets its own saved flag `OoTRR_Pot_P<rank>` (a pot then shows as emptied), writes
   `OoTRR.MW.L<rank>` = 1, Navi says "You found Bob's Hookshot!" and the pickup goes away: nothing is added.
+- **Gold Skulltula drops** (solo and multiworld, `patch.skulltula_changes`) are copies of the token
+  `Obj_Token_Gold` (`patch.TOKEN_BASE`: its AI, physics and attention) with the item's look, plus `DefaultAutoGet` in
+  a PouchContentParam of their own: they float as a token and are taken on contact, and Navi names the owner
+  **[game]** (Longshot v4.0.0, 2026-12-07, HC GS 2). Before: a Heart Container's copy fell like a recovery heart and
+  needed the action button (Navi silent then); the token's physics alone made the drop fall through the floor. The
+  Market guard house Skulltula dropped nothing with shuffled pots: a map handles at most about 40 different drops
+  (GAME_KNOWLEDGE, "Drop limit per map"; breakables are hidden in the app until fully tested).
+  A small key dropped by a Skulltula (`key_locations = ground`) now also comes from the token copy: not tested.
 - **Navi's balloons for these**: one per (owner, item), not per location (`ModBuilder._balloon_key`): with shuffled
   pots, hundreds of locations may hold the others' items, more than the 271 free balloon numbers (test seed: 43
   balloons for 346 gift and ground locations).

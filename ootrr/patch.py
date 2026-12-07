@@ -397,12 +397,16 @@ def skulltula_changes(patch: dict[str, Any], pickups: dict[str, str]) -> dict[in
     (même numérotation que pickup_changes)."""
     native = patch.get("ground_native", {})
     changes: dict[int, dict] = {}
-    made: dict[str, str] = {v: k for k, v in pickups.items()}
+    # pickups of their own (not shared with the freestanding items), copies of the Gold Skulltula token (TOKEN_BASE:
+    # its AI, physics and attention; ModBuilder adds DefaultAutoGet): a Heart Container's copy fell like a recovery
+    # heart and needed a button, and the token's physics alone made it fall through the floor; the token copy floats
+    # and is taken on contact [game, Longshot v4.0.0, 2026-12-07: HC GS 1, HC GS 2]
+    made: dict[str, str] = {}
     for loc in patch["chests"]:
         if not loc.get("skulltula") or loc["item"] == loc["vanilla"]:
             continue
         if loc.get("remote"):
-            actor = remote_pickup(patch, pickups, loc)
+            actor = remote_pickup(patch, pickups, loc, TOKEN_BASE)
             for h in loc["hashes"]:
                 changes[int(h)] = {"Drop__DropActor": actor}
             continue
@@ -413,7 +417,7 @@ def skulltula_changes(patch: dict[str, Any], pickups: dict[str, str]) -> dict[in
             actor = made[item]
         else:
             actor = f"{PICKUP_PREFIX}{len(pickups):03d}"
-            pickups[actor] = item
+            pickups[actor] = f"{item}@{TOKEN_BASE}"
             made[item] = actor
         for h in loc["hashes"]:
             changes[int(h)] = {"Drop__DropActor": actor}
@@ -435,7 +439,10 @@ def pot_own_pickups(pickups: dict[str, str]) -> dict[str, tuple[str, str]]:
             for a, s in pickups.items() if s.startswith(OWN_PICKUP)}
 
 
-def remote_pickup(patch: dict[str, Any], pickups: dict[str, str], loc: dict[str, Any]) -> str:
+TOKEN_BASE = "Obj_Token_Gold"  # Gold Skulltula drops are copies of the token (skulltula_changes)
+
+
+def remote_pickup(patch: dict[str, Any], pickups: dict[str, str], loc: dict[str, Any], base: str = "") -> str:
     """Multiworld: a ground location holding another player's item (`loc["remote"]`, multiworld.slot_patch) drops a
     pickup of its own: the placeholder's pouch row (nothing goes to the pouch) with the owner's item's look. Its
     pickup script sets its own saved flag (as a pot's: a pot then shows as emptied), raises the location's saved Int
@@ -443,7 +450,7 @@ def remote_pickup(patch: dict[str, Any], pickups: dict[str, str], loc: dict[str,
     from .multiworld import REMOTE_PLACEHOLDER, remote_pickup_actor
     # named to sort after every vanilla PouchActorInfo row, as the remote chest items (multiworld.remote_actor)
     actor = remote_pickup_actor(loc["index"])
-    pickups[actor] = f"{OWN_PICKUP}{REMOTE_PLACEHOLDER}%{loc['remote']['item']}"
+    pickups[actor] = f"{OWN_PICKUP}{REMOTE_PLACEHOLDER}%{loc['remote']['item']}" + (f"@{base}" if base else "")
     patch.setdefault("mw_pickups", {})[actor] = loc["remote"]["actor"]
     return actor
 

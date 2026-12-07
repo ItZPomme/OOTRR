@@ -286,7 +286,7 @@ Also PC-only: `short_memory_game` ("Short Memory Game" on the "Minigames" page).
 Lost Woods pays its final reward (the Piece of Heart place) as soon as you win the first phase, instead of 5 rupees
 and two more phases. Validated in game.
 
-Also PC-only: `shuffle_pots` ("Pots" on the "Shuffle" page): off / overworld / dungeons / all. A shuffled pot drops
+**Hidden in the app for now** (pots, crates, grass and rocks, until fully tested in game: too many shuffled breakables in a map stop the Gold Skulltulas' drops; command line only). Also PC-only: `shuffle_pots`: off / overworld / dungeons / all. A shuffled pot drops
 an item of the seed instead of its usual drop (hearts, rupees...), and its vanilla drop joins the item pool. Only
 items that can lie on the ground go in a pot (rupees, songs, medallions, bags...). Pots of dungeons only hold junk,
 and the respawning pots, large pots and the Dream World are left alone. Verified in the files only: not yet tested

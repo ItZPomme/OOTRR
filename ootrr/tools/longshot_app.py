@@ -750,6 +750,8 @@ class App:
             self.status = ("Not a valid settings string", RED)
             self.log_line(f"Paste Settings: {exc}.\n")
             return
+        defaults = settings_mod.defaults()
+        values.update({k: defaults[k] for k in settings_ui.BREAKABLES_HIDDEN})  # hidden for now: always off
         self.values = values
         self.preset = next((n for n, over in PRESETS.items() if {**settings_mod.defaults(), **over} == values),
                            "Custom")

@@ -1143,7 +1143,7 @@ class ModBuilder:
             raise KeyError("Dm_LostWood_0040: no EventTriggerSetGameDataInt to copy")
         return flow, {"actor": "GameDataActor", "action": "EventTriggerSetGameDataInt", "template": (src, template)}
 
-    def _navi_talk_node(self, flow: bytes, item: str) -> tuple[bytes, dict]:
+    def _navi_talk_node(self, flow: bytes, item: str, key: str | None = None) -> tuple[bytes, dict]:
         """A plain system text box "You got X!" (the text of the item's Navi balloon, from NaviChat). Neither Navi's
         balloon nor Npc_Navi.EventTalk works in an NPC's script: Navi is not one of the event's actors there, the
         action did nothing and the script stopped (the Int stayed set; Skull Mask Deku theater, Longshot, 2026-12-04).
@@ -1154,7 +1154,7 @@ class ModBuilder:
         template = find_action(src, "SystemTextNPC", "EventTalk")
         if template is None:
             raise KeyError("GetPouchContent: no SystemTextNPC.EventTalk to copy")
-        label = self._navi_label(self._fast_balloons()[self._balloon_key("gift", item)][0])
+        label = self._navi_label(self._fast_balloons()[key or self._balloon_key("gift", item)][0])
         return (ensure_actor_member(flow, "SystemTextNPC", "action", "EventTalk"),
                 {"actor": "SystemTextNPC", "action": "EventTalk", "template": (src, template),
                  "set": {"MessageId": f"EventFlowMsg/NaviChat:{label}"}})
@@ -2305,6 +2305,15 @@ class ModBuilder:
             chain = next((c for c in self.ground_chains if c[-1][0] == item and not c[0][1].startswith("Weapon_")),
                          [[item, item]])
             pots.append((pickup, flag, chain))
+        def say(flow: bytes, item: str) -> tuple[bytes, dict]:
+            # "You got X!" / "You found Bob's X!". Dm_SY_Get_WithoutPlayer has no Navi among its actors (a balloon
+            # asked for there does nothing, as in NPC scripts), so it shows the same text in a system text box
+            # (_navi_talk_node) [files; that path not seen in game yet]
+            key = self._balloon_key("pot", item)
+            if window == self.GROUND_FLOWS["Dm_SY_Get"][0]:
+                return self._fast_navi_node(flow, key)
+            return self._navi_talk_node(flow, item, key)
+
         remote = any(steps[0][0] in self.mw_remote for _, _, steps in pots)
         if remote:
             flow, set_int = self._gift_int_nodes(flow)
@@ -2340,7 +2349,7 @@ class ModBuilder:
                 # Navi says whose item it was ("You found Bob's Hookshot!") and the pickup goes away
                 key = steps[0][0]
                 at = len(nodes)
-                flow, navi = self._fast_navi_node(flow, self._balloon_key("pot", key))
+                flow, navi = say(flow, key)
                 nodes += [dict(set_int, set={"GameDataName": self.mw_remote[key]["counter"], "Value": 1},
                                next=at + 1),
                           dict(navi, next=at + 2),
@@ -2353,7 +2362,7 @@ class ModBuilder:
                     # No get window (Link's get animation was cancelled and froze him for half a second): the item
                     # is added silently, Navi says what Link got, and the pickup goes away (the entry shortcut of
                     # _pickup_shortcut skips Link's get animation)
-                    flow, navi = self._fast_navi_node(flow, f"pot:{step}")
+                    flow, navi = say(flow, step)
                     nodes += [{"actor": sa[0], "action": sa[1], "template": templates["set_string"],
                                "set": {"GameDataName": self.PICKUP_NAME, "Value": step}, "next": at + 1},
                               {"actor": self.POUCH_ACTION[0], "action": self.POUCH_ACTION[1],
@@ -3619,6 +3628,7 @@ class ModBuilder:
         paramètres d'inventaire copiés de ACTEUR.
         Écrit les archives et retourne les lignes RSDB à ajouter (fusionnées avec rsdb_changes)."""
         from .formats.sarc import Sarc
+        from .patch import TOKEN_BASE
 
         bases: dict[str, tuple[bytes, int]] = {}
         liftable: dict[str, bytes] | None = None
@@ -3655,6 +3665,21 @@ class ModBuilder:
                 self._use_item_model(sarc, new_param, name, item, pouch_params=not base.startswith("Shop_"),
                                      rupee=(model_item or item).startswith("TBox_Rupee_"),
                                      model_item=model_item or None)
+            if base == TOKEN_BASE:
+                # a Gold Skulltula's drop: taken on contact as the token (its PouchContentParam has DefaultAutoGet;
+                # the item's or placeholder's did not: a button was needed, and Navi stayed silent [game, Longshot
+                # v4.0.0, 2026-12-07; with it, HC GS 2 taken on contact and named its owner]). Written under the
+                # pickup's own name: a shared path must keep the same content in every archive
+                param = read_byml(sarc.files[new_param])
+                ref = param["Components"].get("PouchContentRef", "").lstrip("?")
+                if ref in sarc.files:
+                    pouch = read_byml(sarc.files[ref])
+                    pouch["DefaultAutoGet"] = True
+                    own_ref = f"Component/PouchContentParam/{name}.game__component__PouchContentParam.bgyml"
+                    sarc.files[own_ref] = write_byml(pouch, byml_version(sarc.files[ref]))
+                    sarc.align[own_ref] = sarc.align.get(ref, 8)
+                    param["Components"]["PouchContentRef"] = "?" + own_ref
+                    sarc.files[new_param] = write_byml(param, byml_version(sarc.files[new_param]))
             if base == self.PICKUP_BASE:  # hookshottable, as a rupee (PICKUP_LIFTABLE_FILES)
                 if liftable is None:
                     src = Sarc(self.codec.decompress(
