@@ -8,9 +8,12 @@ Writes into ootrr/assets/archipelago/:
   archipelago.glb      glTF 2.0 binary (one node + one material per piece), Y up, logo facing +Z, metres
   archipelago.obj/.mtl the same as Wavefront OBJ (for tools without glTF import)
   archipelago.png      a preview render
+  logo_mesh.bin        the mesh in the game's vertex layout, at `ap_model.HEIGHT` (`ap_model.LogoMesh`): the mod
+                       builder reads it, so building a mod needs no numpy
 
-These files are the source asset (for viewing and other tools); the mod builder converts the same mesh (`build`)
-to the game's format itself: `ootrr/ap_model.py` (docs/ARCHIPELAGO.md).
+These files are the source asset (for viewing and other tools); the mod builder converts logo_mesh.bin, the same
+mesh (`build`), to the game's format itself: `ootrr/ap_model.py` (docs/ARCHIPELAGO.md). Rerun this tool after
+changing the logo.
 
     python -m ootrr.tools.make_ap_model [--height 0.5] [--out DIR]
 """
@@ -298,6 +301,8 @@ def main(argv=None):
     write_obj(meshes, args.out / "archipelago.obj")
     if not args.no_preview:
         render_preview(meshes, args.out / "archipelago.png")
+    from ..ap_model import compute_mesh
+    (args.out / "logo_mesh.bin").write_bytes(compute_mesh().to_bytes())
     tris = sum(len(m[4]) for m in meshes)
     print(f"{len(meshes)} pieces, {tris} triangles -> {args.out}")
 

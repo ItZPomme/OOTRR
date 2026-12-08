@@ -9,7 +9,10 @@ import struct
 import unittest
 from pathlib import Path
 
-import numpy as np
+try:
+    import numpy as np
+except ModuleNotFoundError:  # only to recompute the mesh (tools.make_ap_model)
+    np = None
 
 from ootrr import ap_model
 from ootrr.formats import bntx
@@ -51,18 +54,25 @@ class HelpersTest(unittest.TestCase):
         self.assertEqual(max(offsets) + 16, 32 * 192)
 
     def test_logo_mesh(self):
-        vertices, tris, pos, stripes = ap_model.logo_mesh()
-        self.assertEqual(vertices.shape[1], ap_model.STRIDE)
-        self.assertLess(len(vertices), 0x10000)
-        self.assertLess(int(tris.max()), len(vertices))
-        self.assertAlmostEqual(float(pos[:, 1].max() - pos[:, 1].min()), ap_model.HEIGHT, places=4)
-        self.assertEqual(stripes, stripes[::-1])  # the same colour whichever way U runs
-        # each piece's UVs are in the middle of its own stripe
-        u = vertices[:, 16:18].copy().view(np.uint16)[:, 0] / 65535
-        self.assertEqual(len(set(np.round(u * len(stripes) - 0.5).astype(int))), len(stripes) // 2)
+        mesh = ap_model.logo_mesh()  # the stored one
+        self.assertLess(mesh.vertex_count, 0x10000)
+        indices = struct.unpack(f"<{mesh.index_count}H", mesh.indices)
+        self.assertLess(max(indices), mesh.vertex_count)
+        self.assertEqual(mesh.index_count % 3, 0)
+        self.assertAlmostEqual(mesh.hi[1] - mesh.lo[1], ap_model.HEIGHT, places=4)
+        self.assertEqual(mesh.stripes, mesh.stripes[::-1])  # the same colour whichever way U runs
+        self.assertEqual(ap_model.LogoMesh.from_bytes(mesh.to_bytes()), mesh)
         # positions: half floats, w = 1
-        self.assertTrue(np.all(vertices[:, 6:8].copy().view(np.float16) == 1))
+        ws = {mesh.vertices[i * ap_model.STRIDE + 6:i * ap_model.STRIDE + 8] for i in range(mesh.vertex_count)}
+        self.assertEqual(ws, {struct.pack("<e", 1.0)})
+        # each piece's UVs are in the middle of its own stripe
+        us = {struct.unpack_from("<H", mesh.vertices, i * ap_model.STRIDE + 16)[0] for i in range(mesh.vertex_count)}
+        self.assertEqual(len({round(u / 65535 * len(mesh.stripes) - 0.5) for u in us}), len(mesh.stripes) // 2)
 
+    @unittest.skipIf(np is None, "numpy not installed")
+    def test_stored_mesh_is_up_to_date(self):
+        """assets/archipelago/logo_mesh.bin is tools.make_ap_model's mesh: rerun the tool after changing the logo."""
+        self.assertEqual(ap_model.compute_mesh(), ap_model.logo_mesh())
 
 ROMFS = os.environ.get("OOTRR_ROMFS")
 
@@ -93,18 +103,18 @@ class RomfsTest(unittest.TestCase):
         names = set(res.string_pool().values())
         self.assertIn(f"{ap_model.ACTOR}.{ap_model.ACTOR}", names)
         self.assertFalse([n for n in names if n.startswith(f"Mt_{ap_model.DONOR}_")])
-        vertices, tris, _, _ = ap_model.logo_mesh()
+        logo = ap_model.logo_mesh()
         model = res.u64(0x28)
         vb, shape = res.u64(model + 0x20), res.u64(model + 0x28)
         pool = res.u64(0xB0)
         start = res.u64(pool + 8)
         at, count = res.u32(vb + 0x48), res.u32(vb + 0x50)
-        self.assertEqual(bytes(res.data[start + at:start + at + count * ap_model.STRIDE]), vertices.tobytes())
+        self.assertEqual(bytes(res.data[start + at:start + at + count * ap_model.STRIDE]), logo.vertices)
         for i in range(res.data[shape + 0x5B]):
             mesh = res.u64(shape + 0x18) + 0x38 * i
             offset, prim, fmt, n, first = struct.unpack_from("<5I", res.data, mesh + 0x20)
-            self.assertEqual((prim, fmt, n, first), (3, 1, tris.size, 0))
-            self.assertEqual(bytes(res.data[start + offset:start + offset + 2 * n]), tris.tobytes())
+            self.assertEqual((prim, fmt, n, first), (3, 1, logo.index_count, 0))
+            self.assertEqual(bytes(res.data[start + offset:start + offset + 2 * n]), logo.indices)
 
     def test_textures(self):
         from ootrr.formats.nx_res import NxRes

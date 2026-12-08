@@ -60,7 +60,8 @@ player's item keeps its model and the game's name for it; another game's item is
 dungeon keys `OoTRR_SmallKey_*` / `OoTRR_BossKey_*` have no actor: the game's key models) is another game's item, shown with the
 pseudo actor `Obj_Archipelago`. `ootrr/ap_model.py` builds it from the player's RomFS when the mod is built (no game
 file in the repository): the Claim Check's model (`Item_ClaimCheck`: one shape, one material) renamed to
-`Obj_Archipelago` and its mesh replaced by the logo of `tools/make_ap_model.py` (0.42 m tall), its four textures
+`Obj_Archipelago` and its mesh replaced by the logo of `tools/make_ap_model.py` (0.42 m tall; stored ready for the
+game in `assets/archipelago/logo_mesh.bin`, so building a mod needs no numpy), its four textures
 refilled with solid colours (albedo: one stripe per logo colour), the Claim Check's `ModelInfo` (renamed) and
 `AnimationParam` (common item animations: spin, get demo; the Claim Check's own pose). **Validated in game**
 (2026-12-07, Longshot). Another OoTRR player's dungeon keys get the game's key models (`_look`). Written once per mod:

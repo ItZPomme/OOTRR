@@ -14,15 +14,18 @@ roughness and AO textures) are copied, renamed and refilled:
 
 Vertex layout (the donor's, stride 24): _p0 half x4 (w = 1), _n0 / _t0 10-10-10-2 SNORM (w = 1), _u0 UNORM16 x2,
 _i0 4 x u8 (bone 0). Index buffers u16, triangle lists.
+
+The mesh is computed by `tools.make_ap_model` (numpy) and stored in `assets/archipelago/logo_mesh.bin`
+(`python -m ootrr.tools.make_ap_model` rewrites it): building a mod needs no numpy (the desktop app, Archipelago's
+client).
 """
 
 from __future__ import annotations
 
 import struct
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
-
-import numpy as np
 
 from .formats import bntx
 from .formats.byml import byml_version, read_byml, write_byml
@@ -35,6 +38,8 @@ HEIGHT = 0.42  # metres (the Claim Check is 0.44 m tall, a Piece of Heart 0.40 m
 TEXTURES = ("Alb", "Nrm", "Rgh", "AO")
 ROUGHNESS = 115  # 0-255
 STRIDE = 24
+MESH_FILE = Path(__file__).resolve().parent / "assets" / "archipelago" / "logo_mesh.bin"
+MESH_MAGIC = b"APLM"
 
 
 def model_path(name: str = ACTOR) -> str:
@@ -51,18 +56,55 @@ def _stripes(colours: list[tuple[int, int, int]]) -> list[tuple[int, int, int]]:
     return colours + colours[::-1]
 
 
-def _snorm10(v: np.ndarray) -> np.ndarray:
-    q = np.clip(np.round(v * 511), -511, 511).astype(np.int64) & 0x3FF
-    return (q[:, 0] | (q[:, 1] << 10) | (q[:, 2] << 20) | (1 << 30)).astype(np.uint32)
+@dataclass
+class LogoMesh:
+    vertices: bytes  # STRIDE bytes per vertex
+    indices: bytes  # u16 triangle list
+    lo: tuple[float, float, float]  # bounding box of the positions
+    hi: tuple[float, float, float]
+    radius: float  # from the box's centre
+    stripes: list[tuple[int, int, int]]  # albedo stripe colours
+
+    @property
+    def vertex_count(self) -> int:
+        return len(self.vertices) // STRIDE
+
+    @property
+    def index_count(self) -> int:
+        return len(self.indices) // 2
+
+    def to_bytes(self) -> bytes:
+        head = struct.pack("<II7dI", self.vertex_count, self.index_count, *self.lo, *self.hi, self.radius,
+                           len(self.stripes))
+        body = head + bytes(c for rgb in self.stripes for c in rgb) + self.vertices + self.indices
+        return MESH_MAGIC + zlib.compress(body, 9)
+
+    @classmethod
+    def from_bytes(cls, data: bytes) -> "LogoMesh":
+        if not data.startswith(MESH_MAGIC):
+            raise ValueError("not a logo mesh file")
+        body = zlib.decompress(data[len(MESH_MAGIC):])
+        n_vtx, n_idx, *floats, n_stripes = struct.unpack_from("<II7dI", body)
+        at = struct.calcsize("<II7dI")
+        stripes = [tuple(body[at + 3 * i:at + 3 * i + 3]) for i in range(n_stripes)]
+        at += 3 * n_stripes
+        vertices = body[at:at + n_vtx * STRIDE]
+        indices = body[at + n_vtx * STRIDE:at + n_vtx * STRIDE + 2 * n_idx]
+        return cls(vertices, indices, tuple(floats[0:3]), tuple(floats[3:6]), floats[6], stripes)
 
 
-def logo_mesh(height: float = HEIGHT) -> tuple[np.ndarray, np.ndarray, np.ndarray, list[tuple[int, int, int]]]:
-    """(vertex buffer bytes as (n, 24) uint8, triangles (m, 3), positions (n, 3), stripe colours)."""
+def compute_mesh(height: float = HEIGHT) -> LogoMesh:
+    """The logo of `tools.make_ap_model` in the donor's vertex layout (needs numpy)."""
+    import numpy as np
+
     from .tools.make_ap_model import build
 
+    def snorm10(v):
+        q = np.clip(np.round(v * 511), -511, 511).astype(np.int64) & 0x3FF
+        return (q[:, 0] | (q[:, 1] << 10) | (q[:, 2] << 20) | (1 << 30)).astype(np.uint32)
+
     meshes = build(height)
-    colours = [rgb for _, rgb, *_ in meshes]
-    stripes = _stripes(colours)
+    stripes = _stripes([rgb for _, rgb, *_ in meshes])
     pos, nrm, uv, tris = [], [], [], []
     base = 0
     for i, (_, _, p, n, t) in enumerate(meshes):
@@ -81,10 +123,20 @@ def logo_mesh(height: float = HEIGHT) -> tuple[np.ndarray, np.ndarray, np.ndarra
     tan /= np.linalg.norm(tan, axis=1, keepdims=True)
     out = np.zeros((base, STRIDE), np.uint8)
     out[:, 0:8] = np.concatenate([pos, np.ones((base, 1))], 1).astype(np.float16).view(np.uint8).reshape(base, 8)
-    out[:, 8:12] = _snorm10(nrm).view(np.uint8).reshape(base, 4)
-    out[:, 12:16] = _snorm10(tan).view(np.uint8).reshape(base, 4)
+    out[:, 8:12] = snorm10(nrm).view(np.uint8).reshape(base, 4)
+    out[:, 12:16] = snorm10(tan).view(np.uint8).reshape(base, 4)
     out[:, 16:20] = np.round(np.clip(uv, 0, 1) * 65535).astype(np.uint16).view(np.uint8).reshape(base, 4)
-    return out, tris.astype(np.uint16), pos, stripes
+    lo, hi = pos.min(0), pos.max(0)
+    radius = float(np.linalg.norm(pos - (lo + hi) / 2, axis=1).max())
+    return LogoMesh(out.tobytes(), tris.astype("<u2").tobytes(), tuple(map(float, lo)), tuple(map(float, hi)),
+                    radius, [tuple(map(int, c)) for c in stripes])
+
+
+def logo_mesh(height: float = HEIGHT) -> LogoMesh:
+    """The stored mesh (`MESH_FILE`) at the default height, else computed (numpy)."""
+    if height == HEIGHT and MESH_FILE.exists():
+        return LogoMesh.from_bytes(MESH_FILE.read_bytes())
+    return compute_mesh(height)
 
 
 # ---- model
@@ -111,12 +163,12 @@ def build_model(donor: bytes, height: float = HEIGHT) -> tuple[bytes, list[tuple
     """The Archipelago model from the donor's BFRES. Returns (file, albedo stripe colours)."""
     res = NxRes(donor)
     _, vb, shape = _check_donor(res)
-    vertices, tris, pos, stripes = logo_mesh(height)
+    logo = logo_mesh(height)
+    stripes = logo.stripes
     # the old buffers stay (unused); the new ones go at the end of the GPU buffer region
     pool = res.u64(0xB0)
     pool_size, pool_start = res.u32(pool + 4), res.u64(pool + 8)
-    vtx = vertices.tobytes()
-    idx = tris.tobytes()
+    vtx, idx = logo.vertices, logo.indices
     vtx_at = pool_size  # region-relative, 0x1000 aligned (the region's size is)
     idx_at = vtx_at + (-(-len(vtx) // 0x1000)) * 0x1000
     grow = (-(-(idx_at + len(idx) - pool_size) // 0x1000)) * 0x1000
@@ -126,19 +178,19 @@ def build_model(donor: bytes, height: float = HEIGHT) -> tuple[bytes, list[tuple
     res.data[pool_start + idx_at:pool_start + idx_at + len(idx)] = idx
     # vertex buffer: region offset, vertex count, buffer size; the skinning index (_i0) stays bone 0
     res.put("I", vb + 0x48, vtx_at)
-    res.put("I", vb + 0x50, len(vertices))
+    res.put("I", vb + 0x50, logo.vertex_count)
     res.put("I", res.u64(vb + 0x30), len(vtx))
     # every LOD of the shape draws the whole logo
-    lo, hi = pos.min(0), pos.max(0)
-    centre, extent = (lo + hi) / 2, (hi - lo) / 2
-    radius = float(np.linalg.norm(pos - centre, axis=1).max())
+    lo, hi, radius = logo.lo, logo.hi, logo.radius
+    centre = tuple((a + b) / 2 for a, b in zip(lo, hi))
+    extent = tuple((b - a) / 2 for a, b in zip(lo, hi))
     meshes, count = res.u64(shape + 0x18), res.data[shape + 0x5B]  # u8 mesh (LOD) count
     for i in range(count):
         mesh = meshes + 0x38 * i
         if res.u32(mesh + 0x24) != 3 or res.u32(mesh + 0x28) != 1 or res.u16(mesh + 0x34) != 1:
             raise ValueError(f"{DONOR}: LOD {i} is not one u16 triangle list")
-        res.put("IIIII", mesh + 0x20, idx_at, 3, 1, tris.size, 0)
-        res.put("II", res.u64(mesh), 0, tris.size)  # its sub-mesh
+        res.put("IIIII", mesh + 0x20, idx_at, 3, 1, logo.index_count, 0)
+        res.put("II", res.u64(mesh), 0, logo.index_count)  # its sub-mesh
         res.put("I", res.u64(mesh + 0x18), len(idx))  # index buffer size
     bounds = res.u64(shape + 0x38)
     for i in range(count * 2):  # each LOD: its sub-mesh and the whole mesh
