@@ -231,6 +231,19 @@ class ApSlotTest(unittest.TestCase):
         self.assertEqual(sorted(patch["multiworld"]["locations"].values()), sorted(remote[:2]))
         self.assertNotIn("mw_own_gifts", patch)
 
+    def test_hints_reach_the_patch(self):
+        """The APWorld's hints (an item in another game's world names its location) go into the mod patch as is;
+        an older file without them gets no hints."""
+        from ootrr import ap_slot, hints, multiworld
+
+        raw, _ = self._raw()
+        raw["settings"] = {**raw["settings"], "hints": "items"}
+        given = {"stones": hints.deal([{"item": "Item_Hookshot", "area": "Mushroom Cave Chest", "player": "Bob"}],
+                                      random.Random(1)),
+                 "ganon": {"item": hints.LIGHT_ARROWS, "area": "fire_temple", "player": None}}
+        self.assertEqual(multiworld.slot_patch(ap_slot.from_json({**raw, "hints": given}).data)["hints"], given)
+        self.assertEqual(multiworld.slot_patch(ap_slot.from_json(raw).data)["hints"], {"stones": {}, "ganon": None})
+
     def test_own_items_reported(self):
         from ootrr import ap_slot, multiworld
         from ootrr.patch import chest_changes
@@ -312,7 +325,7 @@ class GenerateTest(unittest.TestCase):
         heavy = {"shuffle_songs": "shuffle", "shuffle_rewards": "shuffled", "small_keys": "any_dungeon",
                  "boss_keys": "any_dungeon", "shuffle_skulltulas": "all", "shuffle_scrubs": True,
                  "shuffle_ocarinas": True, "maps_compasses": "shuffle", "shuffle_dungeon_entrances": True,
-                 "death_link": True}
+                 "death_link": True, "hints": "items_foolish"}
         with tempfile.TemporaryDirectory() as tmp:
             players, out = Path(tmp) / "players", Path(tmp) / "out"
             players.mkdir()
@@ -329,6 +342,14 @@ class GenerateTest(unittest.TestCase):
         table = ap_logic.load_table()
         names = [d["player_name"] for d in datas]
         self.assertEqual({d["player_name"]: d["death_link"] for d in datas}, {"Alice": False, "Bob": True})
+        from ootrr import hints
+        by_name = {d["player_name"]: d for d in datas}
+        self.assertIsNone(by_name["Alice"]["hints"])
+        bob = by_name["Bob"]["hints"]
+        self.assertEqual(set(bob["stones"]), set(hints.STONES))
+        self.assertEqual(bob["ganon"]["item"], hints.LIGHT_ARROWS)
+        for h in bob["stones"].values():
+            self.assertTrue(h.get("foolish") or h["player"] in (None, "Alice"), h)
         worlds, places = [], []
         for k, data in enumerate(datas):
             world = World(data["settings"])

@@ -16,7 +16,8 @@ Setting `hints` (PC-built mod only):
 
 A player only gets hints about their own items. In a multiworld seed, an item placed in another player's world says
 whose world it is in ("...in Bot's world, in the Fire Temple."). The host computes the hints (`for_player`): the
-other worlds' placements are not in a joiner's data, only the hints are (`SlotData.hints`).
+other worlds' placements are not in a joiner's data, only the hints are (`SlotData.hints`). In Archipelago, the
+APWorld computes them (`OoTRRWorld.hints`, with `pick`); an item in another game's world names that game's location.
 
 A hint is a small record, without text: `{"item": item actor, "area": AREAS key, "player": name or None}`; a foolish
 hint is `{"item": None, "area": AREAS key, "player": None, "foolish": True}`. The mod builder writes it in each
@@ -266,13 +267,19 @@ def for_player(worlds: list, placements: list[Mapping[str, Placed]], player: int
     foolish = []
     if world.settings.get("hints") == "items_foolish" and _beaten(worlds, placements, assumed, player):
         foolish = _foolish_areas(worlds, placements, assumed, player, rng)
+    return pick([hint(*c) for c in required + others], foolish, ganon, rng)
+
+
+def pick(items: list[dict[str, Any]], foolish: list[dict[str, Any]], ganon: dict[str, Any] | None,
+         rng: random.Random) -> dict[str, Any]:
+    """The hints of a player from their candidates: `items` in order of importance (way of the hero first, already
+    shuffled), `foolish` hints (at most FOOLISH_COUNT). Shared by `for_player` and the APWorld."""
     picked: list[dict[str, Any]] = []
-    for k, loc, item in required + others:
-        h = hint(k, loc, item)
+    for h in items:
+        if len(picked) >= HINT_COUNT - len(foolish):
+            break
         if h not in picked:
             picked.append(h)
-        if len(picked) == HINT_COUNT - len(foolish):
-            break
     picked += foolish  # last: the item hints get the first choice of stones
     return {"stones": deal(picked, rng), "ganon": ganon}
 

@@ -272,6 +272,8 @@ Fire Temple."). Items you need to finish the seed come first; each hint is on th
 find it again if you miss one. When you meet Ganondorf, he
 tells you where the Light Arrows are. In a multiworld seed you only get hints about your own items, and a hint names
 the player whose world holds the item. Texts in English, and in French in the French game. Validated in game.
+Also in Archipelago (option `hints` of the YAML): an item in another game's world is named with that game's location
+("...in Bob's world, in Mushroom Cave Chest.").
 
 With `--set hints=items_foolish` ("Items + foolish areas" in the app), up to 4 of the 13 hints are *foolish* hints instead:
 "They say that plundering Zora's Domain is a foolish choice." That area of your world hides nothing useful: the seed can

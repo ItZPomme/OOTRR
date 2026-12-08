@@ -188,7 +188,8 @@ class OoTRRContext(CommonContext):
         if same and self.play_thread is not None and self.play_thread.is_alive():
             self.hub.set_items(list(self.items_received))  # reconnected: the bridge keeps going
             return
-        self.hub = ap_play.ItemsHub(ap, self.to_server, self.location_name, send_death=self.death_from_game)
+        self.hub = ap_play.ItemsHub(ap, self.to_server, self.location_name, send_death=self.death_from_game,
+                                   team=lambda: int(self.team or 0))
         self.hub.set_items(list(self.items_received))
         self.loop.create_task(self.update_death_link(bool(ap.raw.get("death_link"))))
         self.start_play(rebuild=False)

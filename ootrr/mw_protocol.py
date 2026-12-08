@@ -9,6 +9,8 @@ Game -> server
     SYNC    <count>                                  the game has applied <count> received items (saved in the game)
     GOAL                                             this player has beaten the game
     DEATH   <cause>                                  Link died (Archipelago DeathLink only)
+    REWARD  <actor>                                  a boss reward is owned (Archipelago only: written to the room's
+                                                     data storage for the trackers, `ap_logic.rewards_key`)
     PING
 Server -> game
     WELCOME <slot> <players> <name 1> ... <name N>  after HELLO
@@ -42,6 +44,7 @@ MAX_LINE = 1024
 
 HELLO, CHECK, SYNC, GOAL, PING = "HELLO", "CHECK", "SYNC", "GOAL", "PING"
 DEATH = "DEATH"  # both ways, Archipelago DeathLink
+REWARD = "REWARD"  # game -> Archipelago only (OoTRR's own server refuses unknown messages)
 ROOM, GETSLOT, PLAYERS, DATA = "ROOM", "GETSLOT", "PLAYERS", "DATA"
 JOIN, WAITING, HASH = "JOIN", "WAITING", "HASH"
 MAX_PLAYERS = 16  # players in a waiting room

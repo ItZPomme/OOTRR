@@ -69,8 +69,9 @@ class ItemsHub:
 
     def __init__(self, ap: ApSlot, to_server: Callable[[dict[str, Any]], None],
                  location_name: Callable[[int, int], str] | None = None, table: ap_logic.Table | None = None,
-                 send_death: Callable[[str], None] | None = None) -> None:
+                 send_death: Callable[[str], None] | None = None, team: Callable[[], int] | None = None) -> None:
         self.ap, self.to_server, self.send_death = ap, to_server, send_death
+        self.team = team or (lambda: 0)  # the client's team (data storage key of the boss rewards)
         self.location_name = location_name or (lambda loc, finder: f"Location {loc}")
         self.table = table or ap_logic.load_table()
         self.item_names = {i: n for n, i in self.table.item_ids.items()}
@@ -159,6 +160,8 @@ class HubLink:
             hub.to_server({"cmd": "StatusUpdate", "status": CLIENT_GOAL})
         elif cmd == P.DEATH and hub.send_death is not None:
             hub.send_death(args[0] if args else "")
+        elif cmd == P.REWARD and args:
+            hub.to_server(ap_logic.reward_packet(hub.team(), hub.ap.slot, args[0]))
 
     def close(self) -> None:
         self.closed = True

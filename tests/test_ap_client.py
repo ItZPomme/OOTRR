@@ -87,6 +87,14 @@ class SessionTest(unittest.TestCase):
             {"text": " ("}, {"type": "location_id", "text": "9", "player": 2}, {"text": ")"}]}])
         self.assertEqual(self.bridge, [[P.INFO, "Hiker sent Golden Feather (Beach Chest)"]])
 
+    def test_boss_reward_to_data_storage(self) -> None:
+        self._connect()
+        self.s.on_server([{"cmd": "Connected", "slot": 1, "team": 2, "players": [], "slot_info": {}}])
+        self.s.on_bridge([P.REWARD, "Item_Medal_Forest"])
+        self.assertEqual(self.out[-1], {"cmd": "Set", "key": "ootrr_rewards_2_1", "default": {}, "want_reply": False,
+                                        "operations": [{"operation": "update",
+                                                        "value": {"Item_Medal_Forest": True}}]})
+
     def test_death_link_off(self) -> None:
         self._connect()
         self.assertEqual(self.out[1]["tags"], [])

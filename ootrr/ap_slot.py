@@ -9,7 +9,9 @@ Mapping (docs/ARCHIPELAGO.md):
 - own items: by actor, as in a solo seed; another OoTRR player's item: by actor too (its model and the game's
   name for it); another game's item: by its Archipelago name, cleaned of the characters the mod's own formats use
   (`clean_name`), shown with the Archipelago logo (`ModBuilder._look`, `ap_model`);
-- `incoming`: the items of this player found in other worlds, for Navi's balloons, as `mw_navi.incoming` gives them.
+- `incoming`: the items of this player found in other worlds, for Navi's balloons, as `mw_navi.incoming` gives them;
+- `hints`: the player's hints (`ootrr.hints`), computed by the APWorld over every world (None: no hints, or an older
+  .apworld).
 """
 
 from __future__ import annotations
@@ -69,7 +71,7 @@ def from_json(raw: dict[str, Any]) -> ApSlot:
             foreign[loc] = dict(value)
     incoming = [(int(sender) - 1, str(item)) for sender, item in raw.get("incoming", ())]
     data = SlotData(str(raw["seed_name"]), own, names, dict(raw["settings"]), int(raw["seed"]), 1, placements,
-                    incoming, None, dict(raw.get("entrances") or {}))
+                    incoming, raw.get("hints"), dict(raw.get("entrances") or {}))
     return ApSlot(data, str(raw["seed_name"]), slot, str(raw.get("ootrr_version", "")), foreign, raw)
 
 

@@ -27,6 +27,7 @@ import random
 import shutil
 import sys
 import tempfile
+import threading
 import zipfile
 from typing import Any, ClassVar
 
@@ -335,13 +336,19 @@ class OoTRRWorld(World):
             json.dump(self.output_data(), fh, indent=1, ensure_ascii=False)
 
     _output: dict[str, Any] | None = None
+    # generate_output and fill_slot_data may run in different threads: the data (hints are slow) is made once
+    _output_lock: ClassVar[threading.Lock] = threading.Lock()
 
     def output_data(self) -> dict[str, Any]:
         """What OoTRR needs to build this player's mod. Own items by actor; another player's item by slot, name,
         game and classification (plus its actor when it is an OoTRR item); `incoming`: [sender slot, actor] of this
-        player's items in other worlds (Navi's balloons)."""
-        if self._output is not None:
+        player's items in other worlds (Navi's balloons); `hints`: this player's hints (`hints`)."""
+        with self._output_lock:
+            if self._output is None:
+                self._output = self._make_output()
             return self._output
+
+    def _make_output(self) -> dict[str, Any]:
         mw, me = self.multiworld, self.player
         placements: dict[str, Any] = {}
         for loc in mw.get_locations(me):
@@ -379,9 +386,97 @@ class OoTRRWorld(World):
                       if not self.core.locations[name].shuffle},
             "incoming": incoming,
             "death_link": bool(self.options.death_link.value),  # the client's DeathLink tag (ap_client.death_link)
+            "hints": self.hints(),
         }
-        self._output = data
         return data
+
+    # ---- hints (setting `hints`, ootrr_core/hints.py)
+    def _beaten(self, filled: list[Location], skip: set[Location], players) -> bool:
+        """Whether `players` all finish their game with every placed item but those of `skip`."""
+        state = CollectionState(self.multiworld)
+        sweep = getattr(state, "sweep_for_advancements", None) or state.sweep_for_events
+        sweep(locations=[loc for loc in filled if loc not in skip])
+        return all(self.multiworld.completion_condition[p](state) for p in players)
+
+    def hints(self) -> dict[str, Any] | None:
+        """This player's hints, as `hints.for_player` gives them in OoTRR's own multiworld, over Archipelago's
+        placements: the player's own major items wherever they are (in another game's world, the area is that
+        game's location name), the Light Arrows for Ganondorf, and with `items_foolish` the areas of this world
+        that hide nothing any player needs. None when the settings ask for none."""
+        mode = self.core_settings.get("hints", "none")
+        if mode == "none":
+            return None
+        from ootrr_core import ap_slot as core_slot, hints as core_hints
+
+        mw, me = self.multiworld, self.player
+        rng = random.Random(f"OoTRR-hints-{mw.seed_name}-{me}")
+
+        def core_location(loc: Location):
+            world = mw.worlds.get(loc.player)
+            return world.core.locations.get(loc.name) if isinstance(world, OoTRRWorld) else None
+
+        def hint(loc: Location) -> dict[str, Any]:
+            core_loc = core_location(loc)
+            area = core_hints.area_of(core_loc) if core_loc is not None else core_slot.clean_name(loc.name)
+            return {"item": loc.item.actor, "area": area,
+                    "player": None if loc.player == me else mw.get_player_name(loc.player)}
+
+        def hintable(loc: Location) -> bool:
+            """A real check of the room (not an event), not given by an OoTRR intro."""
+            if loc.item is None or loc.item.code is None:
+                return False
+            world = mw.worlds.get(loc.player)
+            if isinstance(world, OoTRRWorld):
+                return core_hints._hintable(world.core, loc.name)
+            return loc.address is not None
+
+        filled = list(mw.get_filled_locations())
+        mine = sorted((loc for loc in filled if loc.item.player == me and isinstance(loc.item, OoTRRItem)
+                       and hintable(loc)), key=lambda loc: (loc.player, loc.name))
+        ganon = next((hint(loc) for loc in mine if loc.item.actor == core_hints.LIGHT_ARROWS), None)
+        candidates = [loc for loc in mine if loc.item.actor != core_hints.LIGHT_ARROWS
+                      and core_hints.is_major(self.core, loc.item.actor)]
+        beatable = self._beaten(filled, set(), [me])
+        required, others = [], []
+        for loc in candidates:
+            (required if beatable and not self._beaten(filled, {loc}, [me]) else others).append(loc)
+        rng.shuffle(required)
+        rng.shuffle(others)
+        foolish = self._foolish_hints(filled, rng) if mode == "items_foolish" and beatable else []
+        return core_hints.pick([hint(loc) for loc in required + others], foolish, ganon, rng)
+
+    def _foolish_hints(self, filled: list[Location], rng: random.Random) -> list[dict[str, Any]]:
+        """`hints._foolish_areas` over Archipelago's placements: areas of this world without a major item (an OoTRR
+        player's, by `hints.is_major`; another game's: any progression item) that every player finishes without."""
+        from ootrr_core import hints as core_hints
+
+        mw, me = self.multiworld, self.player
+        start = set(self.core.start_location_names())
+        areas: dict[str, list[Location]] = {}
+        shuffled: dict[str, int] = {}
+        for loc in mw.get_locations(me):
+            core_loc = self.core.locations.get(loc.name)
+            if core_loc is None or loc.item is None or loc.name in start:
+                continue
+            key = core_hints.area_of(core_loc)
+            if key not in core_hints.AREAS or key == "links_pocket":
+                continue
+            areas.setdefault(key, []).append(loc)
+            if core_hints._hintable(self.core, loc.name):
+                shuffled[key] = shuffled.get(key, 0) + 1
+
+        def major(item: Item) -> bool:
+            world = mw.worlds.get(item.player)
+            if isinstance(item, OoTRRItem) and isinstance(world, OoTRRWorld):
+                return item.actor == core_hints.LIGHT_ARROWS or core_hints.is_major(world.core, item.actor)
+            return bool(item.advancement)
+
+        found = [key for key, locs in sorted(areas.items())
+                 if shuffled.get(key) and not any(major(loc.item) for loc in locs)
+                 and self._beaten(filled, set(locs), mw.player_ids)]
+        keyed = sorted(found, key=lambda k: rng.random() ** (1 / shuffled[k]), reverse=True)
+        return [{"item": None, "area": k, "player": None, "foolish": True}
+                for k in keyed[:core_hints.FOOLISH_COUNT]]
 
 
 # ---- the client, in Archipelago's Launcher ---------------------------------------------------------------------------

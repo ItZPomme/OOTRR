@@ -74,6 +74,13 @@ class HubTest(unittest.TestCase):
                                      {"cmd": "StatusUpdate", "status": ap_play.CLIENT_GOAL}])
         self.assertTrue(self.hub.goal)
 
+    def test_boss_reward_to_data_storage(self) -> None:
+        self.hub.team = lambda: 1
+        link = self.hub.new_link(self.inbox)
+        link.send(P.REWARD, "Item_Stone_Water")
+        self.assertEqual(self.sent[-1]["key"], f"ootrr_rewards_1_{self.hub.ap.slot}")
+        self.assertEqual(self.sent[-1]["operations"], [{"operation": "update", "value": {"Item_Stone_Water": True}}])
+
     def test_death_link(self) -> None:
         deaths: list[str] = []
         self.hub.send_death = deaths.append

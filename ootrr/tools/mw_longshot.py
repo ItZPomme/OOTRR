@@ -22,6 +22,9 @@
   received `DEATH` writes `mw_items.DEATH_REQUEST` = 1; the way back's event clears it and kills Link (the bridge
   calls Navi as for the pouch items, so only on the maps that have the way back); that death is not sent back.
   Validated in game (Longshot, 2026-12-07): both ways, game over then Try Again.
+- Boss rewards (Archipelago only): the game's `IsGet.<reward>` Bools (`ap_logic.REWARD_ACTORS`), seen among the
+  changed values or read at connection and after a loading -> `REWARD <actor>`, which the Archipelago client writes
+  to the room's data storage for the trackers (the rewards are no Archipelago locations).
 - Archipelago: with a player's `.apootrr` file, `--server` is the Archipelago server (`ap_client.ApLink` speaks its
   protocol to the same `Bridge`), e.g. `--server archipelago.gg:38281 --password ...`.
 """
@@ -40,6 +43,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable
 
 from .. import multiworld as mw
+from ..ap_logic import REWARD_ACTORS, REWARD_FLAG
 from .. import mw_protocol as P
 from ..formats.gamedata import flag_hash
 from ..longshot_control import ControlError
@@ -95,7 +99,8 @@ class Bridge:
     def __init__(self, game: Any, watch: dict[str, str | list[str]], room_hash: str, slot: int, names: list[str],
                  send: Callable[..., None], say: Callable[[str], None] = print,
                  label: Callable[[str], str] | None = None, fixed: Iterable[str] = (),
-                 incoming: Iterable[tuple[int, str]] = (), death_link: bool = False) -> None:
+                 incoming: Iterable[tuple[int, str]] = (), death_link: bool = False,
+                 rewards: bool = False) -> None:
         self.game, self.send, self.say = game, send, say
         # saved Int or Bool -> location (found once it is above 0 / true); Archipelago, an Int counting the sales of
         # one item -> its locations, the first n found when it reads n (multiworld._report_own)
@@ -111,6 +116,10 @@ class Bridge:
         self.sent: set[str] = set()
         self.goal_hash = flag_hash(GOAL_FLAG)
         self.goal_sent = False
+        # Archipelago: boss rewards owned (IsGet flags) -> REWARD, once per bridge run
+        self.reward_flags = {REWARD_FLAG.format(a): a for a in REWARD_ACTORS} if rewards else {}
+        self.reward_hashes = {flag_hash(f): a for f, a in self.reward_flags.items()}
+        self.rewards_sent: set[str] = set()
         self.ready = False  # WELCOME received
         # last count written: a queued write is applied at the game's next frame, a read before that is stale
         self.written: int | None = None
@@ -144,6 +153,14 @@ class Bridge:
             self._found(loc, value)
         if self.game.get_bool(GOAL_FLAG):
             self._goal()
+        for flag, actor in self.reward_flags.items():
+            if self.game.get_bool(flag):
+                self._reward(actor)
+
+    def _reward(self, actor: str) -> None:
+        if actor not in self.rewards_sent:
+            self.rewards_sent.add(actor)
+            self.send(P.REWARD, actor)
 
     def _goal(self) -> None:
         # the dream world's Ganon rematch (`DreamBossStage:Rematch_Ganon_demo`, maps `Banc/DreamWorld/*`) sets the
@@ -197,6 +214,10 @@ class Bridge:
             if key == self.goal_hash:
                 if value and self.ready:
                     self._goal()
+                continue
+            if key in self.reward_hashes:
+                if value and self.ready:
+                    self._reward(self.reward_hashes[key])
                 continue
             loc = self.by_hash.get(key)
             if loc is not None and isinstance(value, int):  # a Bool is a bool, an int
@@ -471,7 +492,8 @@ def run(args, echo: Callable[[str], None] = print, stop: threading.Event | None 
     log = Log(args.log or Path(args.file).with_name(f"{Path(args.file).stem}_p{slot}.log"), echo=echo)
     from ..ap_client import death_link
     bridge = Bridge(game, watch, data.room_hash, slot, data.names, link.send, say=log, label=labeller(args.romfs),
-                    fixed=mw.fixed_chains(data), incoming=data.incoming, death_link=bool(ap) and death_link(ap))
+                    fixed=mw.fixed_chains(data), incoming=data.incoming, death_link=bool(ap) and death_link(ap),
+                    rewards=bool(ap))
     echo(f"{'Archipelago' if ap else 'multiworld'} {bridge.room_hash}, player {slot} {bridge.names[slot - 1]}: "
          f"{len(watch)} locations watched{', DeathLink on' if bridge.death_link else ''}")
     bridge.hello()

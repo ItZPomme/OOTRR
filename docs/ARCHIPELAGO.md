@@ -34,7 +34,7 @@ A ready player's YAML, every option described with its values, is attached to ea
 The options are the randomizer's settings (`settings.SETTINGS`, same names and values; titles and descriptions in
 English as the app shows them, `settings_ui`),
 except those in `ap_logic.NOT_OPTIONS`: `logic` (always glitchless), `accessibility` (Archipelago's own:
-full -> all, minimal -> beatable), `free_time_travel` (always on, see below), `precompleted_dungeons` and `hints`
+full -> all, minimal -> beatable), `free_time_travel` (always on, see below), `precompleted_dungeons`
 (not supported in a multiworld yet), and the internal ones. Archipelago's own options (`start_inventory`,
 `local_items`, `exclude_locations`...) work as for any game.
 
@@ -42,7 +42,7 @@ Output: Archipelago's zip holds a `<seed>_P<n>_<name>.apootrr` per OoTRR player 
 players' names by slot, the resolved settings and seed, dungeon entrances, the fixed placements, every shuffled
 location (`{"item": actor}` for the player's own items, `{"slot", "player", "item", "game", "classification"}` for
 another player's, plus `"actor"` when it is an OoTRR item), and `incoming` ([sender slot, actor] of the player's
-items in other worlds, for Navi's balloons). `fill_slot_data` gives the client the version, settings, seed and
+items in other worlds, for Navi's balloons), and `hints` (the player's hints, `null` without them). `fill_slot_data` gives the client the version, settings, seed and
 entrances.
 
 ## Building a player's mod
@@ -125,6 +125,7 @@ protocol and gives the bridge the multiworld protocol's messages, so `Bridge` is
 | `ITEM <index> <from> <actor> <location>` | `ReceivedItems` (index 0: the whole list; a gap: `Sync`); from the server (start inventory, `!getitem`): our own slot |
 | `SYNC <count>` | the received items from `<count>` are given to the bridge again |
 | `GOAL` | `StatusUpdate` 30: Ganon's final blow (below) |
+| `REWARD <actor>` | `Set` of the data storage key `ootrr_rewards_<team>_<slot>` (`update` {actor: true}): a boss reward owned (below) |
 | `INFO <text>` | `PrintJSON` (players', items' and locations' names from the data package) |
 
 `ootrr/websocket_client.py` is a small WebSocket client on the standard library (ws and wss, permessage-deflate),
@@ -166,6 +167,15 @@ ocarinas left in place (vanilla songs, songs shuffled among themselves, Shuffle 
 their item (`multiworld.reported_fixed`), reported as above; Song from Impa is a start location with Skip Child Zelda.
 Another location that is not shuffled (Gold Skulltulas off, for instance) is an Archipelago event without an address:
 it is no check, so it never shows in the client.
+
+Boss rewards: they are no Archipelago locations (the pre-fill puts them on the bosses, `fixed` in the slot data
+says which boss holds which), so the server never learns them, and trackers could not show them. The bridge of an
+Archipelago seed (`Bridge(..., rewards=True)`: `ap_client`, `ap_play`; never on OoTRR's own server, which refuses
+unknown messages) watches the game's `IsGet.<reward>` Bools (`ap_logic.REWARD_ACTORS`, the flags the runtime graph
+already reads, e.g. `IsGet.Item_Medal_Forest`), among the changed values or read at connection and after a loading,
+and sends `REWARD <actor>` once per run; the clients write it to the room's data storage
+(`ap_logic.reward_packet`: key `ootrr_rewards_<team>_<slot>`, `{actor: true}`). The PopTracker pack of
+OOTRR-Tracker watches that key. **Verified by tests** (fake game, fake server), not yet seen in game.
 
 Goal: beating Ganon, i.e. the final blow with the Master Sword (Y) once he is down. That blow runs
 `Defeat_Ganon:InsideGanonCastle_Dungeon_BossDie_2`, whose first write is the Bool

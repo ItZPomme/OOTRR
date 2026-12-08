@@ -570,6 +570,24 @@ class BridgeTest(unittest.TestCase):
         self.bridge.on_server([P.WELCOME, "2", "2", "A", "B"])
         self.assertIn((P.GOAL,), self.out)
 
+    def test_boss_rewards_archipelago_only(self):
+        from ootrr import ap_logic
+        self.game.bools["IsGet.Item_Medal_Fire"] = True  # owned while the bridge was off
+        self.game.bools["IsGet.Item_Stone_Forest"] = False
+        self.bridge.on_server([P.WELCOME, "2", "2", "A", "B"])
+        self.assertFalse([m for m in self.out if m[0] == P.REWARD])  # OoTRR's own server: never sent
+        out: list[tuple] = []
+        bridge = Bridge(self.game, self.watch, self.room.hash, 2, ["A", "B"],
+                        lambda *f: out.append(tuple(map(str, f))), lambda _: None, rewards=True)
+        bridge.on_server([P.WELCOME, "2", "2", "A", "B"])
+        self.assertEqual([m for m in out if m[0] == P.REWARD], [(P.REWARD, "Item_Medal_Fire")])
+        changed = {"changed": {f"0x{flag_hash('IsGet.Item_Stone_Forest'):08x}": True}, "event": True}
+        bridge.on_game(changed)
+        bridge.on_game(changed)
+        self.assertEqual([m for m in out if m[0] == P.REWARD],
+                         [(P.REWARD, "Item_Medal_Fire"), (P.REWARD, "Item_Stone_Forest")])
+        self.assertEqual(len(bridge.reward_flags), len(ap_logic.REWARD_ACTORS))
+
     def test_scan_after_connect(self):
         name, loc = sorted(self.watch.items())[-1]
         self.game.ints[name] = 1  # found while the bridge was off

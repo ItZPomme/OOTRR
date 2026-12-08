@@ -49,7 +49,6 @@ NOT_OPTIONS = {
     "spawn_point": 0,  # internal, drawn by starting.resolve
     "precompleted_dungeons": "0",  # not supported in a multiworld yet
     "precompleted_mask": 0,  # internal
-    "hints": "none",  # the hints name other worlds' areas: to do with Archipelago's own hint data
     "free_time_travel": True,  # see "Time travel" above
 }
 # integer settings without a fixed range: the count of a condition (its upper limit depends on the condition)
@@ -217,6 +216,25 @@ def resolve_settings(values: Mapping[str, Any], seed: int, accessibility_full: b
     overrides.update(values)
     overrides["accessibility"] = "all" if accessibility_full else "beatable"
     return settings_mod.build(resolve(settings_mod.build(overrides), seed))
+
+
+# ---- boss rewards ---------------------------------------------------------------------------------------------------
+# The boss rewards are not Archipelago locations (the pre-fill puts them on the bosses), so the server never sees
+# them. The bridge reads the game's `IsGet.<actor>` and publishes the owned ones in the room's data storage, under
+# `rewards_key(team, slot)`: {actor: true}, for the trackers (PopTracker pack of OOTRR-Tracker).
+REWARD_ACTORS = ("Item_Stone_Forest", "Item_Stone_Fire", "Item_Stone_Water", "Item_Medal_Forest", "Item_Medal_Fire",
+                 "Item_Medal_Water", "Item_Medal_Shadow", "Item_Medal_Spirit", "Item_Medal_Light")
+REWARD_FLAG = "IsGet.{}"
+
+
+def rewards_key(team: int, slot: int) -> str:
+    return f"ootrr_rewards_{team}_{slot}"
+
+
+def reward_packet(team: int, slot: int, actor: str) -> dict[str, Any]:
+    """Archipelago `Set`: adds `actor` to the player's owned rewards."""
+    return {"cmd": "Set", "key": rewards_key(team, slot), "default": {}, "want_reply": False,
+            "operations": [{"operation": "update", "value": {actor: True}}]}
 
 
 # ---- inventory ------------------------------------------------------------------------------------------------------

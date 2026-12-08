@@ -10,6 +10,7 @@ Bridge -> Archipelago
     SYNC <count>   -> the received items from <count> are sent again to the bridge (ITEM)
     GOAL           -> StatusUpdate (goal)
     DEATH <cause>  -> Bounce (DeathLink), when the player's YAML turned `death_link` on (tag DeathLink at Connect)
+    REWARD <actor> -> Set of the data storage key `ap_logic.rewards_key` (boss rewards, for the trackers)
 Archipelago -> bridge
     Connected          -> WELCOME
     ConnectionRefused  -> ERROR
@@ -66,6 +67,7 @@ class ApSession:
         self.package: dict[str, dict[str, Any]] | None = None  # game -> its data package
         self.hello = False  # HELLO from the bridge, Connect not sent yet
         self.connected = False
+        self.team = 0  # from Connected
         self.games: dict[int, str] = {}  # slot -> game
         self.players: dict[int, str] = {}  # slot -> alias
         self.items: list[dict[str, Any]] = []  # every ReceivedItems item, by index
@@ -146,6 +148,7 @@ class ApSession:
         for slot, info in (packet.get("slot_info") or {}).items():
             self.games[int(slot)] = str(info.get("game", ""))
         self.connected = True
+        self.team = int(packet.get("team", 0) or 0)
         names = [self.player_name(i) for i in range(1, len(self.ap.data.names) + 1)]
         self.to_bridge([P.WELCOME, self.ap.slot, len(names), *names])
 
@@ -227,6 +230,8 @@ class ApSession:
             self.to_server({"cmd": "Bounce", "tags": [DEATH_LINK],
                             "data": {"time": self.last_death, "source": name,
                                      "cause": f"{name} {args[0]}" if args and args[0] else f"{name} died."}})
+        elif cmd == P.REWARD and args:
+            self.to_server(ap_logic.reward_packet(self.team, self.ap.slot, args[0]))
         elif cmd == P.PING:
             self.to_bridge([P.PONG])
 
