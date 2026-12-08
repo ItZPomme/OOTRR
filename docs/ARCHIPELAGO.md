@@ -129,8 +129,42 @@ protocol and gives the bridge the multiworld protocol's messages, so `Bridge` is
 `ootrr/websocket_client.py` is a small WebSocket client on the standard library (ws and wss, permessage-deflate),
 so the desktop app needs no new dependency.
 
-Limits: the bridge watches only the locations holding another player's item (`multiworld.remote_watch`), so the
-server never learns of the others (no `!collect` / `!release` of this world's own items, no tracker of them).
+Own items: an Archipelago mod (`slot_patch(..., report_own=True)`: `ap_play`, `tools.mw_mod` with an `.apootrr`)
+also raises the saved Int of the locations holding the player's own items where it can (`multiworld._report_own`),
+and the bridge watches them too, so the room prints "Pomme found their X (location)" and `!collect` and trackers
+see them:
+- gift steps (NPCs, scenes, Great Fairies...: `World.gift_edits`): a "set the Int" step before the gift
+  (`ModBuilder._own_gift_counters`);
+- chests (`multiworld.own_chest_reported`, progressive, bomb and conditional ones included: the `Obj_TBox_A_06` AI
+  reads `GetEventName` too): the remote chests' event (`OoTRR_MW_L<rank>`, a copy of the boss key chest script: it
+  plays `Dm_SY_Treasurebox`, which adds the chest's item and counts a key of the current dungeon, then raises the
+  Int); a key of another dungeon is counted by the same event (`patch["mw_event_keys"]`);
+- ground items (freestanding, Gold Skulltulas, pots / crates / grass / rocks: `multiworld.own_ground_reported`): a
+  pickup of their own (`ZZ_OoTRR_MW_P<rank>`, `patch.own_pickup`) whose pickup script sets its saved flag
+  `OoTRR_Pot_P<rank>` and gives the item, as the pots tracked one by one;
+- songs: `HavePlayedEvent.<scene>` (`world.SONG_SCENES`), set by the game when the song's scene plays and by the mod's
+  fast_songs stand-ins;
+- shop articles: the place's flag `OoTRR.ShopSold.<n>`, set by `DisplayShop` after the purchase as for the per-level
+  places (`ModBuilder._shop_sold_flags`, the item bought or the article's name);
+- Deku Scrubs: their common script cannot tell which scrub sells, so each item they sell has an Int
+  (`OoTRR.AP.Scrub<n>`) raised by each purchase (`ScrubBusiness_BuySuccess`); the bridge checks that item's scrubs
+  in order (`patch["multiworld"]["groups"]`): two scrubs selling the same item may be reported in the other order.
+- chests keeping a story event of their own (`keep`, `multiworld.KEEP_EVENTS`): the event stays; an event of one
+  chest (Nabooru's, Ruto's, the Longshot's, Sheik's Serenade) gets a "set the Int" step at the start of its own entry
+  point, in its own script (`ModBuilder._keep_event_counters`); an event shared by several chests (Mido's house,
+  Dampé's race) gets a renamed copy per chest, whose entry point sets the chest's Int first
+  (`ModBuilder._write_keep_copies`, RSDB rows copied from the shared one).
+**Verified in the files, to validate in game** (in particular Gold Skulltula tokens given by a pickup of their own,
+the shop flags of non-progressive articles, and the copies of Mido's and Dampé's events). A small key on the ground
+is given by the chests' key action (`GameSystemActor.EventGetDungeonSmallKey`, counted in the current dungeon); a bow /
+slingshot step on the ground by Link's level, the weapon with its small bag. The two ocarina locations: Saria's gift
+as a gift, the moat's at the start of `DoorOfTime_GetOcarinaOfTime` (`multiworld.OCARINA_REPORTS`). A chest keeping
+its vanilla item whose event is the item's own (`drop`: Kokiri Sword, maps, boss keys) gets the remote event too (the
+plain chest animation). Not reported: start items and boss rewards (the boss rewards are not locations). The songs and
+ocarinas left in place (vanilla songs, songs shuffled among themselves, Shuffle Ocarinas off) are real checks holding
+their item (`multiworld.reported_fixed`), reported as above; Song from Impa is a start location with Skip Child Zelda.
+Another location that is not shuffled (Gold Skulltulas off, for instance) is an Archipelago event without an address:
+it is no check, so it never shows in the client.
 
 Goal: beating Ganon, i.e. the final blow with the Master Sword (Y) once he is down. That blow runs
 `Defeat_Ganon:InsideGanonCastle_Dungeon_BossDie_2`, whose first write is the Bool
@@ -163,7 +197,8 @@ Archipelago's cache (`Utils.cache_path("ootrr_remake", <hash of the content>)`).
   age, and "R", reached from both, which holds R's locations. A location's rule: (adult reached R and the rule holds
   as adult) or (child reached R and it holds as child). "Menu" leads to "Root" at both ages, as `search.State` does.
 - **Locations**: shuffled locations have their id; the pre-filled ones get a locked item. Fixed locations whose
-  vanilla item the logic uses, and the logic's events, are event locations (no id). Events and fixed locations that
+  vanilla item the logic uses, and the logic's events, are event locations (no id), except the songs and ocarinas
+  (`multiworld.reported_fixed`, not a start location): a real check with its item locked, so the room shows it. Events and fixed locations that
   even every item cannot reach are left out (Archipelago's "full" accessibility asks every location, events
   included).
 - **Inventory**: the rules ask `state.has(logic name, n)`; `World.collect` / `remove` keep the randomizer's logic

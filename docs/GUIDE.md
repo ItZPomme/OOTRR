@@ -479,8 +479,8 @@ Client commands (type them in the client's bottom bar):
 
 Limits for now: Windows only; the client leaves only `OoTRR-Archipelago` on (to play a solo seed again, install it from the app, which switches
 `OoTRR` back on);
-the room only learns about the locations of your world that hold another player's item (so `!collect` and trackers
-do not see your own items); not played through yet. More details: [`ARCHIPELAGO.md`](ARCHIPELAGO.md).
+every check you make shows in the client ("Pomme found their X"), your own items included (not the start items);
+not played through yet. More details: [`ARCHIPELAGO.md`](ARCHIPELAGO.md).
 
 ## 7. Saves
 

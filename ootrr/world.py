@@ -456,6 +456,15 @@ NAVI_GUIDE_FLAG = "#2078637232"
 SARIA_GIFT = "LW Gift from Saria"
 OCARINA_OF_TIME_LOCATION = "HF Ocarina of Time Item"
 SONG_OF_TIME_LOCATION = "Song from Ocarina of Time"  # aussi donné directement aux douves (moat_items)
+# each song's scene (Dm_MelodyGet_*): HavePlayedEvent.<scene> once it played (or its fast_songs stand-in ran)
+SONG_SCENES = {
+    "Item_Melody_ZeldaLullaby": "Dm_MelodyGet_Zelda", "Item_Melody_EponaSong": "Dm_MelodyGet_Epona",
+    "Item_Melody_SariaSong": "Dm_MelodyGet_Saria", "Item_Melody_SunSong": "Dm_MelodyGet_Sun_03",
+    "Item_Melody_TimeSong": "Dm_MelodyGet_Time", "Item_Melody_StormSong": "Dm_MelodyGet_Storm",
+    "Item_Melody_ForestMinuet": "Dm_MelodyGet_Forest", "Item_Melody_FireBolero": "Dm_MelodyGet_Fire",
+    "Item_Melody_WaterSerenade": "Dm_MelodyGet_Water", "Item_Melody_SpiritRequiem": "Dm_MelodyGet_Spilit",
+    "Item_Melody_ShadowNocturne": "Dm_MelodyGet_Shadow", "Item_Melody_LightPrelude": "Dm_MelodyGet_Shine",
+}
 # jamais de bombes à ces deux lieux (sans sac, un coffre de bombes donne le sac de bombes, constaté en jeu ;
 # le même risque n'a pas pu être écarté pour une scène) ; même règle dans generator.cpp (CanPlace)
 # Bombchus too: same bag (RSDB PouchActorInfo Item_Bombchu: SmallBagActor Item_BombBag_Small) [files]

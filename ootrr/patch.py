@@ -359,6 +359,9 @@ def chest_changes(patch: dict[str, Any]) -> dict[int, dict]:
         if not progressive and chest["item"].startswith(BOMB_ITEM_PREFIX):
             progressive = bomb_chest(chest["item"])
         if chest["item"] == chest["vanilla"] and not progressive:
+            if chest.get("own_event"):  # Archipelago: reported (multiworld._report_own)
+                for h in chest["hashes"]:
+                    changes[int(h)] = {"GetEventName": chest["own_event"]}
             continue
         change = {"Drop__DropActor": chest["item"]}
         # a progressive chest may give another item than the placed one: no item event (drop) either way
@@ -376,6 +379,8 @@ def chest_changes(patch: dict[str, Any]) -> dict[int, dict]:
         elif chest["item"] == OCARINA_FAIRY:  # never back from the Ocarina of Time to the Fairy Ocarina
             change.update({"Drop__DropActor": OCARINA_FAIRY, "Drop__CheckActor": OCARINA_TIME,
                            "Drop__DropActor_Substitute": OCARINA_TIME, PROGRESSIVE_CHEST: True})
+        if chest.get("own_event"):  # Archipelago: the player's own item, reported (multiworld._report_own); a key
+            change["GetEventName"] = chest["own_event"]  # of another dungeon is counted by that event too
         for h in chest["hashes"]:
             changes[int(h)] = change
     return changes
@@ -416,6 +421,11 @@ def skulltula_changes(patch: dict[str, Any], pickups: dict[str, str]) -> dict[in
     # and is taken on contact [game, Longshot v4.0.0, 2026-12-07: HC GS 1, HC GS 2]
     made: dict[str, str] = {}
     for loc in patch["chests"]:
+        if loc.get("skulltula") and loc.get("own_pickup"):  # Archipelago: reported (multiworld._report_own)
+            actor = own_pickup(patch, pickups, loc, TOKEN_BASE)
+            for h in loc["hashes"]:
+                changes[int(h)] = {"Drop__DropActor": actor}
+            continue
         if not loc.get("skulltula") or loc["item"] == loc["vanilla"]:
             continue
         if loc.get("remote"):
@@ -448,7 +458,7 @@ def pot_flag(actor: str) -> str:
 def pot_own_pickups(pickups: dict[str, str]) -> dict[str, tuple[str, str]]:
     """{pickup actor: (item, saved flag)} of the pickups tracked one by one (pots, and the multiworld's remote
     pickups, whose spec is OWN%PLACEHOLDER%MODEL: `remote_pickup`)."""
-    return {a: (s[len(OWN_PICKUP):].split("%", 1)[0], pot_flag(a))
+    return {a: (s.split("@", 1)[0][len(OWN_PICKUP):].split("%", 1)[0], pot_flag(a))
             for a, s in pickups.items() if s.startswith(OWN_PICKUP)}
 
 
@@ -468,6 +478,18 @@ def remote_pickup(patch: dict[str, Any], pickups: dict[str, str], loc: dict[str,
     return actor
 
 
+def own_pickup(patch: dict[str, Any], pickups: dict[str, str], loc: dict[str, Any], base: str = "") -> str:
+    """Archipelago: a ground location holding the player's own item (`loc["own_pickup"]`, multiworld._report_own)
+    drops a pickup of its own, named as a remote one (`remote_pickup_actor`): its pickup script sets its saved flag
+    (`pot_flag`, watched by the bridge), then gives the item as the pots tracked one by one do (a step of a
+    progressive chain by Link's level, ModBuilder._ground_pre_add)."""
+    from .multiworld import remote_pickup_actor
+
+    actor = remote_pickup_actor(loc["index"])
+    pickups[actor] = f"{OWN_PICKUP}{ground_item(loc, patch)}" + (f"@{base}" if base else "")
+    return actor
+
+
 def pot_changes(patch: dict[str, Any], pickups: dict[str, str]) -> dict[int, dict]:
     """Shuffled pots, crates, grass and rocks: {hash: {"Drop__DropActor": dropped actor}}, like skulltula_changes.
     Always written, even for the vanilla item: a vanilla one drops from its table."""
@@ -484,8 +506,8 @@ def pot_changes(patch: dict[str, Any], pickups: dict[str, str]) -> dict[int, dic
     for loc in patch["chests"]:
         if not loc.get("pot"):
             continue
-        if loc.get("remote"):  # its own pickup and flag, as a pot tracked one by one
-            actor = remote_pickup(patch, pickups, loc)
+        if loc.get("remote") or loc.get("own_pickup"):  # its own pickup and flag, as a pot tracked one by one
+            actor = (remote_pickup if loc.get("remote") else own_pickup)(patch, pickups, loc)
             for h in loc["hashes"]:
                 changes[int(h)] = {"Drop__DropActor": actor,
                                    "__pot": {"tint": tint, "respawn": True, "flag": pot_flag(actor)}}
@@ -554,7 +576,8 @@ def progressive_drops(patch: dict[str, Any], pickups: dict[str, str]) -> tuple[l
     drops, changes = [], {}
     for chain in patch.get("ground_chains") or []:
         items = {s[0] for s in chain}
-        spots = [c for c in patch["chests"] if c.get("skulltula") and c["item"] != c["vanilla"] and c["item"] in items]
+        spots = [c for c in patch["chests"] if c.get("skulltula") and c["item"] != c["vanilla"] and c["item"] in items
+                 and not c.get("own_pickup")]
         if not spots:
             continue
         marker = f"{DROP_TABLE_PREFIX}{len(drops)}"
@@ -599,6 +622,11 @@ def pickup_changes(patch: dict[str, Any]) -> tuple[dict[int, dict], dict[str, st
     changes: dict[int, dict] = {}
     pickups: dict[str, str] = {}
     for loc in patch["chests"]:
+        if loc.get("pickup") and loc.get("own_pickup"):  # Archipelago: reported (multiworld._report_own)
+            actor = own_pickup(patch, pickups, loc)
+            for h in loc["hashes"]:
+                changes[int(h)] = {"Gyaml": actor}
+            continue
         if not loc.get("pickup") or loc["item"] == loc["vanilla"]:
             continue
         if loc.get("remote"):

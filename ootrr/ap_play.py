@@ -31,6 +31,8 @@ from . import mw_protocol as P
 from .ap_slot import ApSlot
 
 MOD_NAME = "OoTRR-Archipelago"  # beside the app's "OoTRR": one of them switched on at a time (`activate`)
+# bump when the mod built from the same slot changes, to rebuild it (4: every own location reported, ground keys and weapon steps too)
+MOD_FORMAT = 4
 PIPE = "ootrr-ap"  # Longshot's HOS_CONTROL value
 CLIENT_GOAL = 30
 
@@ -160,7 +162,7 @@ def stamp(ap: ApSlot) -> str:
     """What the installed mod was built from: this OoTRR, the seed and the slot's data."""
     from . import __version__
     digest = hashlib.sha256(json.dumps(ap.raw, sort_keys=True).encode("utf-8")).hexdigest()[:16]
-    return f"{__version__} {ap.seed_name} {ap.slot} {digest}"
+    return f"{__version__}/{MOD_FORMAT} {ap.seed_name} {ap.slot} {digest}"
 
 
 def _stamp_file() -> Path:
@@ -213,7 +215,7 @@ def install(ap: ApSlot, longshot: Path, log: Callable[[str], None] = print) -> N
     from .tools.longshot_support import longshot_romfs
 
     _remember(longshot, None)  # a failed build leaves no stamp
-    patch = mw.slot_patch(ap.data)
+    patch = mw.slot_patch(ap.data, report_own=True)
     with contextlib.redirect_stdout(_LogLines(log)):
         build_mod(patch, longshot_romfs(longshot), MOD_NAME, False, longshot / "mods")
     _remember(longshot, ap)

@@ -18,6 +18,7 @@ from .formats.zs import ZsCodec, zstandard  # vérifie la présence de zstandard
 from .formats.byml import byml_version, read_byml, write_byml
 from .formats.gamedata import flag_hash
 from .formats.restbl import Restbl
+from .world import SONG_SCENES
 
 TITLE_ID = "0400486024DEC000"
 # A bow or slingshot added by a script (EventTriggerAddOrRemovePouchContent: gifts, progressive gifts, ground item
@@ -156,6 +157,8 @@ class ModBuilder:
             | set(event_changes)
             | set(self.gift_edits)
             | set(self.gift_progressive)
+            | set(self.mw_own_gifts)
+            | set(self.mw_keep_entries)
             | {p for scene in self.gift_progressive for p in self.GIFT_PARENTS.get(scene, ())
                if self._gift_codes(self.gift_progressive[scene])}
             | set(self.event_ints)
@@ -211,6 +214,12 @@ class ModBuilder:
                 if gift_report:
                     raise KeyError(f"{flow} : cadeau différent du relevé ({'; '.join(gift_report)})")
                 report.append(f"{flow}: {len(self.gift_edits[flow])} cadeaux")
+            if flow in self.mw_keep_entries:  # Archipelago: a chest's own event reports the chest first
+                new, keep_report = self._keep_event_counters(new, self.mw_keep_entries[flow])
+                report += [f"{flow}: {r}" for r in keep_report]
+            if flow in self.mw_own_gifts:  # before the progressive steps, which then follow this one
+                new, own_report = self._own_gift_counters(new, self.mw_own_gifts[flow])
+                report += [f"{flow}: {r}" for r in own_report]
             if flow in self.gift_progressive:
                 new, gift_report = self._progressive_gift(new, self.gift_progressive[flow], name=flow)
                 report += [f"{flow}: {r}" for r in gift_report]
@@ -975,6 +984,11 @@ class ModBuilder:
     # progressive gifts (PC-built mod, patch.progressive_gifts): {flow: [[event, parameter, vanilla text,
     # [[item, pouch name], ...]]]}
     gift_progressive: dict = {}
+    mw_own_gifts: dict = {}  # Archipelago: {flow: [[gift event, saved Int]]} (multiworld._report_own)
+    mw_event_keys: dict = {}  # Archipelago: {own chest event: [key kind, game dungeon]} counted by that event too
+    mw_keep_entries: dict = {}  # Archipelago: {flow: [[entry point, saved Int]]} of the chests keeping their event
+    mw_keep_copies: dict = {}  # Archipelago: {chest event: [row, flow, entry, saved Int]} copies of a shared event
+    mw_scrub_counts: dict = {}  # Archipelago: {item sold by the player's Deku Scrubs: saved Int raised per sale}
 
     @staticmethod
     def _silent_gift(old: str, steps: list) -> bool:
@@ -1127,6 +1141,55 @@ class ModBuilder:
                 if codes:
                     out.append((scene, codes))
         return out
+
+    def _own_gift_counters(self, flow: bytes, entries: list) -> tuple[bytes, list[str]]:
+        """Archipelago: a gift step holding the player's own item first sets its location's saved Int to 1
+        (multiworld._report_own), so that the bridge reports the location. Inserted before the step: every path to
+        it goes through the new step, and the progressive gift questions inserted afterwards follow it."""
+        from .formats.evfl import insert_flow
+
+        report = []
+        for event, counter in entries:
+            flow, set_int = self._gift_int_nodes(flow)
+            flow, _ = insert_flow(flow, f"OwnGift{event}", [dict(set_int, set={"GameDataName": counter, "Value": 1},
+                                                                 next="old")], before=event)
+            report.append(f"own gift, event {event}: {counter} = 1")
+        return flow, report
+
+    def _keep_event_counters(self, flow: bytes, entries: list) -> tuple[bytes, list[str]]:
+        """Archipelago: the event of a chest that keeps it (multiworld.KEEP_EVENTS) first sets the chest's saved Int to
+        1, at the start of the entry point the chest's EventSetting row names."""
+        from .formats.evfl import insert_flow
+
+        report = []
+        for entry, counter in entries:
+            flow, set_int = self._gift_int_nodes(flow)
+            flow, _ = insert_flow(flow, entry, [dict(set_int, set={"GameDataName": counter, "Value": 1}, next="old")])
+            report.append(f"chest event {entry}: {counter} = 1 first")
+        return flow, report
+
+    def _write_keep_copies(self, out_romfs: Path) -> list[str]:
+        """Archipelago: a chest event shared by several chests (Mido's house, Dampé's race) gets a copy per chest
+        holding the player's own item, named after the chest's event (multiworld.KEEP_EVENTS, RSDB rows from the
+        patch): the same script, whose entry point first sets the chest's saved Int to 1."""
+        from .formats.evfl import insert_flow, rename_flow
+
+        report = []
+        folder = self.romfs / "Event" / "EventFlow"
+        for event, (_row, flow_name, entry, counter) in sorted(self.mw_keep_copies.items()):
+            src = folder / f"{flow_name}.bfevfl.zs"
+            raw = self.codec.decompress(src)
+            flow = rename_flow(raw, flow_name, event)  # its own name first (the copy must name itself)
+            flow, set_int = self._gift_int_nodes(flow)
+            new, _ = insert_flow(flow, entry, [dict(set_int, set={"GameDataName": counter, "Value": 1}, next="old")])
+            src_rel = src.relative_to(self.romfs).as_posix()[:-3]
+            rel = f"Event/EventFlow/{event}.bfevfl"
+            self.restbl.set(rel, self.restbl.get(src_rel) + max(0, len(new) - len(raw)))
+            dest = out_romfs / (rel + ".zs")
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(self.codec.compress(dest.name, new))
+            report.append(f"{event}.bfevfl: copy of {flow_name} ({entry}), {counter} = 1 first")
+        return report
 
     def _gift_int_nodes(self, flow: bytes) -> tuple[bytes, dict]:
         from .formats.evfl import ensure_actor_member, find_action
@@ -1449,10 +1512,12 @@ class ModBuilder:
         weapons = set(sales) | {step[0] for chain in (progressive or {}).values() for step in chain}
         if self.scrub_secret:
             weapons.add(self.scrub_secret[0])
-        if weapons & set(SMALL_CONTAINERS):  # _scrub_container_nodes
+        if weapons & set(SMALL_CONTAINERS) or self.mw_scrub_counts:  # _scrub_container_nodes
             from .formats.evfl import ensure_actor_member
+            from .keys import ACTION
             flow = ensure_actor_member(flow, "GameDataActor", "query", "EventQueryIsGameDataBool")
             flow = ensure_actor_member(flow, self.POUCH_ACTION[0], "action", self.POUCH_ACTION[1])
+            flow = ensure_actor_member(flow, "GameDataActor", "action", ACTION["small"])
         import struct as _st
         if self.scrub_price_entries:  # question « entier GameData » (prix choisi en jeu)
             from .formats.evfl import ensure_actor_member
@@ -1508,7 +1573,7 @@ class ModBuilder:
             if len(direct) != 1:
                 raise KeyError(f"vente du quart de cœur (entrée Secret) : {len(direct)} candidates")
             secret_nodes = [{"copy_event": set_name, "next": 1, "set": {"Value": item}}]
-            secret_nodes += self._scrub_sale_nodes(flow, direct[0], item, int(price), base=1)
+            secret_nodes += self._scrub_sale_nodes(flow, direct[0], item, int(price), base=1, count=item)
             flow, secret_report = insert_flow(flow, None, secret_nodes, before=direct[0])
             report += secret_report
             fc = _flowchart_full(flow)
@@ -1524,7 +1589,7 @@ class ModBuilder:
                 block = [{"actor": "GameDataActor", "query": "EventQueryIsGameDataString64", "template": ask,
                           "set": {"Value": item}, "cases": {}},
                          {"copy_event": set_name, "next": 2, "set": {"Value": sold}}]
-                block += self._scrub_sale_nodes(flow, sale, sold, int(sales[item]), base=2)
+                block += self._scrub_sale_nodes(flow, sale, sold, int(sales[item]), base=2, count=item)
             blocks.append(block)
         nodes = []
         for k, block in enumerate(blocks):
@@ -1571,7 +1636,7 @@ class ModBuilder:
             outcomes[step] = len(block)
             block.append({"copy_event": set_name, "next": len(block) + 1, "set": {"Value": name}})
             sale_start = len(block)
-            block += self._scrub_sale_nodes(flow, sale, name, price, base=sale_start)
+            block += self._scrub_sale_nodes(flow, sale, name, price, base=sale_start, count=item)
 
         for position, owned in enumerate(range(len(steps) - 1, -1, -1)):
             next_check = checks[position + 1] if position + 1 < len(checks) else outcomes[0]
@@ -1589,7 +1654,8 @@ class ModBuilder:
     PRICE_LEVELS = 20  # 0 à 95 rubis par pas de 5
     INT_BRANCH_TEMPLATE = "Minigame_CatchCucco"  # EventQueryGameDataIntBranch avec un nom fixe
 
-    def _scrub_sale_nodes(self, flow: bytes, sale: int, sold: str, price: int, base: int) -> list[dict]:
+    def _scrub_sale_nodes(self, flow: bytes, sale: int, sold: str, price: int, base: int,
+                          count: str | None = None) -> list[dict]:
         """Vente unique de `sold` (étapes relatives : la première a l'indice `base`). Prix choisi en jeu :
         valeur = prix / 5 (0 à 19), lue en deux questions (dizaines, unités : une question ne gère que 16
         cas), puis une vente par prix (5 x valeur)."""
@@ -1597,7 +1663,7 @@ class ModBuilder:
         entry = (self.scrub_price_entries or {}).get(sold)
         if not entry:
             nodes = [{"copy_event": sale, "next": None, "set": {"ActorName": sold, "Price": price, "SellerMessageId": message}}]
-            return nodes + self._scrub_container_nodes(nodes, sold, base)
+            return nodes + self._scrub_container_nodes(nodes, sold, base, count)
         from .formats.evfl import find_query
         template = self.codec.decompress(self.romfs / "Event" / "EventFlow" / f"{self.INT_BRANCH_TEMPLATE}.bfevfl.zs")
         branch = (template, find_query(template, "GameDataActor", "EventQueryGameDataIntBranch"))
@@ -1614,7 +1680,7 @@ class ModBuilder:
         for v in range(self.PRICE_LEVELS):
             nodes.append({"copy_event": sale, "next": None,
                           "set": {"ActorName": sold, "Price": 5 * v, "SellerMessageId": message}})
-        return nodes + self._scrub_container_nodes(nodes, sold, base)
+        return nodes + self._scrub_container_nodes(nodes, sold, base, count)
 
     # A bow or slingshot sold by a scrub: the sale (Dm_SY_GetInEvent:GetInEvent_NotTurn_2DShop) adds the weapon
     # alone, as the other scripts (SMALL_CONTAINERS); seen in game 2026-11-29 (Lost Woods scrub, bow, no quiver).
@@ -1622,12 +1688,15 @@ class ModBuilder:
     # SimpleShopSub_Scrub_Business_OneTime) -> add the small container.
     SCRUB_BOUGHT_FLAG = "ScrubBusiness_BuySuccess"
 
-    def _scrub_container_nodes(self, nodes: list[dict], sold: str, base: int) -> list[dict]:
-        """Nodes after the sale nodes of `nodes` (their "next" set here) giving the weapon's small container."""
-        from .formats.evfl import find_action, find_query
+    def _scrub_container_nodes(self, nodes: list[dict], sold: str, base: int, count: str | None = None) -> list[dict]:
+        """Nodes after the sale nodes of `nodes` (their "next" set here), on a purchase: + 1 to the Int counting the
+        sales of the scrubs' item `count` (Archipelago, `mw_scrub_counts`), then the weapon's small container."""
+        from .formats.evfl import event_params, find_action, find_query
+        from .keys import ACTION, ACTION_TEMPLATE_FLOW, ACTION_TEMPLATE_STEP
 
         container = SMALL_CONTAINERS.get(sold)
-        if not container:
+        counter = self.mw_scrub_counts.get(count) if count else None
+        if not container and not counter:
             return []
         folder = self.romfs / "Event" / "EventFlow"
         door = self.codec.decompress(folder / "DoorOfTime.bfevfl.zs")
@@ -1636,12 +1705,19 @@ class ModBuilder:
         for node in nodes:
             if "copy_event" in node:
                 node["next"] = check
-        return [{"actor": "GameDataActor", "query": "EventQueryIsGameDataBool",
-                 "template": (door, find_query(door, "GameDataActor", "EventQueryIsGameDataBool")),
-                 "set": {"GameDataName": self.SCRUB_BOUGHT_FLAG}, "cases": {0: check + 1}},
-                {"actor": self.POUCH_ACTION[0], "action": self.POUCH_ACTION[1],
-                 "template": (pouch, find_action(pouch, *self.POUCH_ACTION)), "set": {"Actor": container},
-                 "next": None}]
+        out = [{"actor": "GameDataActor", "query": "EventQueryIsGameDataBool",
+                "template": (door, find_query(door, "GameDataActor", "EventQueryIsGameDataBool")),
+                "set": {"GameDataName": self.SCRUB_BOUGHT_FLAG}, "cases": {0: check + 1}}]
+        if counter:
+            actions = self.codec.decompress(folder / f"{ACTION_TEMPLATE_FLOW}.bfevfl.zs")
+            out.append({"actor": "GameDataActor", "action": ACTION["small"],
+                        "template": (actions, event_params(actions, ACTION_TEMPLATE_STEP["small"])),
+                        "set": {"GameDataName": counter}, "next": check + 2 if container else None})
+        if container:
+            out.append({"actor": self.POUCH_ACTION[0], "action": self.POUCH_ACTION[1],
+                        "template": (pouch, find_action(pouch, *self.POUCH_ACTION)), "set": {"Actor": container},
+                        "next": None})
+        return out
 
     def _guard_fairy_ocarina(self, flow: bytes) -> tuple[bytes, list[str]]:
         from .formats.evfl import ensure_actor_member, find_action_event, find_query, insert_flow
@@ -1673,14 +1749,7 @@ class ModBuilder:
     # it (Malon gave Epona's Song on top of the seed's song). The PC mod turns that call into
     # DisplayGetByActorName (same get window, no gift) naming the seed's item. The native menu blocks that
     # add in the module instead, so it leaves the scenes alone (song_scene_display = False).
-    SONG_SCENES = {
-        "Item_Melody_ZeldaLullaby": "Dm_MelodyGet_Zelda", "Item_Melody_EponaSong": "Dm_MelodyGet_Epona",
-        "Item_Melody_SariaSong": "Dm_MelodyGet_Saria", "Item_Melody_SunSong": "Dm_MelodyGet_Sun_03",
-        "Item_Melody_TimeSong": "Dm_MelodyGet_Time", "Item_Melody_StormSong": "Dm_MelodyGet_Storm",
-        "Item_Melody_ForestMinuet": "Dm_MelodyGet_Forest", "Item_Melody_FireBolero": "Dm_MelodyGet_Fire",
-        "Item_Melody_WaterSerenade": "Dm_MelodyGet_Water", "Item_Melody_SpiritRequiem": "Dm_MelodyGet_Spilit",
-        "Item_Melody_ShadowNocturne": "Dm_MelodyGet_Shadow", "Item_Melody_LightPrelude": "Dm_MelodyGet_Shine",
-    }
+    SONG_SCENES = SONG_SCENES  # world.SONG_SCENES
     SCENE_GET = ("GetPouchContent", "GetPouchContentByActorName", "DisplayGetByActorName")
     song_scene_display = True
 
@@ -1865,6 +1934,11 @@ class ModBuilder:
         numbers = list(reversed(NUMBERS))
         return {key: (numbers[i], items) for i, (key, items) in enumerate(sorted(gifts.items()))}
 
+    def _pot_chain(self, item: str) -> list:
+        """Steps [(item, pouch name)] of a pickup tracked one by one that gives `item` (a progressive chain's last
+        step: the step Link gets next, by his level)."""
+        return next((c for c in self.ground_chains if c[-1][0] == item), [[item, item]])
+
     def _pot_steps(self) -> list[str]:
         """Every item Link can get from a shuffled object (a progressive chain: each of its steps)."""
         steps: set[str] = set(self.pot_generic.values())
@@ -1872,9 +1946,7 @@ class ModBuilder:
             if pickup in self.mw_pickups:  # another player's item: its own balloon (_fast_navi_texts)
                 steps.add(self.mw_pickups[pickup])
                 continue
-            chain = next((c for c in self.ground_chains if c[-1][0] == item and not c[0][1].startswith("Weapon_")),
-                         [[item, item]])
-            steps.update(step[0] for step in chain)
+            steps.update(step[0] for step in self._pot_chain(item))
         return sorted(steps)
 
     def _fast_navi_node(self, flow: bytes, key: str) -> tuple[bytes, dict]:
@@ -2209,10 +2281,15 @@ class ModBuilder:
         names = ", ".join("/".join(s[0] for s in d["steps"]) for d in self.drop_chains)
         return [f"{self.DROP_ACTOR}: progressive drops by table ({names})"]
 
+    # a small key given by a pickup tracked one by one (Archipelago: reported): the chest script's key action, which
+    # counts it in the dungeon of the current map (Dm_SY_Treasurebox event 24)
+    KEY_TEMPLATE, KEY_ACTION = "Dm_SY_Treasurebox", ("GameSystemActor", "EventGetDungeonSmallKey")
+
     def _ground_pre_add(self, flow: bytes, window: int, after: int, templates: dict) -> tuple[bytes, int]:
         """Step 1 of the ground chains (see GROUND_FLOWS). Returns the flow and the step of the pots' own questions
         (past the waits), where the entry shortcut of the shuffled objects jumps to."""
-        from .formats.evfl import _flowchart_full, ensure_actor_member, insert_flow
+        from . import keys
+        from .formats.evfl import _flowchart_full, ensure_actor_member, find_action, insert_flow
 
         pq = ("PouchSystemActor", "EventQueryIsExistInPouch")
         sq, sa = ("GameDataActor", "EventQueryIsGameDataString64"), ("GameDataActor", "EventTriggerSetGameDataString64")
@@ -2248,9 +2325,7 @@ class ModBuilder:
                 key = self.mw_pickups[pickup]
                 pots.append((pickup, flag, [[key, key]]))
                 continue
-            chain = next((c for c in self.ground_chains if c[-1][0] == item and not c[0][1].startswith("Weapon_")),
-                         [[item, item]])
-            pots.append((pickup, flag, chain))
+            pots.append((pickup, flag, self._pot_chain(item)))
         def say(flow: bytes, item: str) -> tuple[bytes, dict]:
             # "You got X!" / "You found Bob's X!". Dm_SY_Get_WithoutPlayer has no Navi among its actors (a balloon
             # asked for there does nothing, as in NPC scripts), so it shows the same text in a system text box
@@ -2264,8 +2339,24 @@ class ModBuilder:
         if remote:
             flow, set_int = self._gift_int_nodes(flow)
 
+        small_key = keys.GAME_ITEM[keys.SMALL]
+        if any(steps[0][0] == small_key for _, _, steps in pots):
+            # the game's key pickup: counted in the dungeon of the current map (patch.ground_item), as the chests do
+            flow = ensure_actor_member(flow, self.KEY_ACTION[0], "action", self.KEY_ACTION[1])
+            box = self.codec.decompress(self.romfs / "Event" / "EventFlow" / f"{self.KEY_TEMPLATE}.bfevfl.zs")
+            templates["key"] = (box, find_action(box, *self.KEY_ACTION))
+
+        def offsets(steps: list) -> list[int]:  # start of each step in a "give" block, then its end
+            if steps[0][0] in self.mw_remote:
+                return [0, 3]
+            out = [0]
+            for s, (step, _) in enumerate(steps):
+                # a weapon (bow, slingshot): its small bag too (SMALL_CONTAINERS)
+                out.append(out[-1] + 4 + (1 if s == 0 and step in SMALL_CONTAINERS else 0))
+            return out
+
         def size(steps: list) -> int:  # nodes of a "give" block
-            return 3 if steps[0][0] in self.mw_remote else 4 * len(steps)
+            return offsets(steps)[-1]
 
         pots_end = len(nodes) + sum(2 + (len(c) if len(c) > 1 else 0) for _, _, c in pots)
         at = pots_end
@@ -2288,7 +2379,8 @@ class ModBuilder:
                 for i in range(n - 1, -1, -1):
                     nodes.append({"actor": pq[0], "query": pq[1], "template": templates["has"],
                                   "set": {"Actor": steps[i][1]},
-                                  "cases": {0: give + 4 * min(i + 1, n - 1), 1: len(nodes) + 1 if i > 0 else give}})
+                                  "cases": {0: give + offsets(steps)[min(i + 1, n - 1)],
+                                            1: len(nodes) + 1 if i > 0 else give}})
         for _, _, steps in pots:
             if len(nodes) == give_at[steps[-1][0]] and steps[0][0] in self.mw_remote:
                 # another player's item: nothing is added; the location's saved Int tells the bridge (multiworld),
@@ -2309,11 +2401,18 @@ class ModBuilder:
                     # is added silently, Navi says what Link got, and the pickup goes away (the entry shortcut of
                     # _pickup_shortcut skips Link's get animation)
                     flow, navi = say(flow, step)
-                    nodes += [{"actor": sa[0], "action": sa[1], "template": templates["set_string"],
-                               "set": {"GameDataName": self.PICKUP_NAME, "Value": step}, "next": at + 1},
-                              {"actor": self.POUCH_ACTION[0], "action": self.POUCH_ACTION[1],
-                               "template": templates["add"], "set": {"Actor": step}, "next": at + 2},
-                              dict(navi, next=at + 3),
+                    if step == small_key:
+                        add = [{"actor": self.KEY_ACTION[0], "action": self.KEY_ACTION[1], "template": templates["key"]}]
+                    else:
+                        add = [{"actor": self.POUCH_ACTION[0], "action": self.POUCH_ACTION[1],
+                                "template": templates["add"], "set": {"Actor": thing}}
+                               for thing in [step] + ([SMALL_CONTAINERS[step]] if s == 0 and step in SMALL_CONTAINERS
+                                                      else [])]
+                    nodes.append({"actor": sa[0], "action": sa[1], "template": templates["set_string"],
+                                  "set": {"GameDataName": self.PICKUP_NAME, "Value": step}, "next": at + 1})
+                    for node in add:
+                        nodes.append(dict(node, next=len(nodes) + 1))
+                    nodes += [dict(navi, next=len(nodes) + 1),
                               {"actor": "PouchContentGuestPerformer", "action": "EventTriggerRequestDeath",
                                "template": templates["death"], "next": None}]
         for number, (chain, questions) in enumerate(blocks):
@@ -3319,10 +3418,14 @@ class ModBuilder:
         from . import keys as keys_mod
         from .formats.evfl import ensure_actor_member, event_params, insert_flow, rename_flow
 
-        specs = [(keys_mod.flow_name(kind, game), kind, keys_mod.COUNTER[kind].format(game=game),
+        specs = [(keys_mod.flow_name(kind, game), [(kind, keys_mod.COUNTER[kind].format(game=game))],
                   f"chest event {event}") for event, (kind, game) in sorted(key_events.items())]
-        specs += [(event, keys_mod.SMALL, counter, f"multiworld chest event, {counter} + 1")
-                  for event, counter in sorted((mw_events or {}).items())]
+        for event, counter in sorted((mw_events or {}).items()):
+            steps = [(keys_mod.SMALL, counter)]
+            key = self.mw_event_keys.get(event)  # Archipelago: the player's own key of another dungeon, counted too
+            if key:
+                steps.append((key[0], keys_mod.COUNTER[key[0]].format(game=key[1])))
+            specs.append((event, steps, f"multiworld chest event, {' then '.join(c for _, c in steps)}"))
 
         folder = self.romfs / "Event" / "EventFlow"
         src = folder / f"{keys_mod.TEMPLATE_FLOW}.bfevfl.zs"
@@ -3330,14 +3433,17 @@ class ModBuilder:
         actions = self.codec.decompress(folder / f"{keys_mod.ACTION_TEMPLATE_FLOW}.bfevfl.zs")
         src_rel = src.relative_to(self.romfs).as_posix()[:-3]
         report = []
-        for flow_name, kind, counter, what in specs:
-            action = keys_mod.ACTION[kind]
+        for flow_name, counts, what in specs:
             # its own name first (rename_flow reads the untouched header layout)
-            flow = ensure_actor_member(rename_flow(raw, keys_mod.TEMPLATE_FLOW, flow_name), "GameDataActor", "action", action)
-            node = {"actor": "GameDataActor", "action": action,
-                    "template": (actions, event_params(actions, keys_mod.ACTION_TEMPLATE_STEP[kind])),
-                    "set": {"GameDataName": counter}, "next": None}
-            new, steps = insert_flow(flow, None, [node], before=keys_mod.TEMPLATE_STEP)
+            flow = rename_flow(raw, keys_mod.TEMPLATE_FLOW, flow_name)
+            nodes = []
+            for n, (kind, counter) in enumerate(counts):
+                action = keys_mod.ACTION[kind]
+                flow = ensure_actor_member(flow, "GameDataActor", "action", action)
+                nodes.append({"actor": "GameDataActor", "action": action,
+                              "template": (actions, event_params(actions, keys_mod.ACTION_TEMPLATE_STEP[kind])),
+                              "set": {"GameDataName": counter}, "next": n + 1 if n + 1 < len(counts) else None})
+            new, steps = insert_flow(flow, None, nodes, before=keys_mod.TEMPLATE_STEP)
             # the copy names itself (file and flowchart names, the only two references): with the template's name
             # the chest never opened (Longshot, 2026-11-17: template event fine, copy refused)
             name = f"{flow_name}.bfevfl"
@@ -3955,6 +4061,10 @@ class ModBuilder:
         if mw_events:  # multiworld: one saved Int per remote chest, and the received items counter
             saved_ints += sorted(mw_events.values())
         saved_ints += sorted(spec["counter"] for spec in self.mw_remote.values())  # remote gifts and ground items
+        saved_ints += sorted({c for entries in self.mw_own_gifts.values() for _, c in entries})  # own gifts
+        saved_ints += sorted(self.mw_scrub_counts.values())  # Archipelago: sales of the scrubs' items
+        saved_ints += sorted({c for entries in self.mw_keep_entries.values() for _, c in entries}
+                             | {spec[3] for spec in self.mw_keep_copies.values()})  # chests keeping their event
         if mw_events or self.mw_remote or mw_item_actions:
             from .multiworld import RECEIVED_COUNTER
             saved_ints.append(RECEIVED_COUNTER)
@@ -4013,6 +4123,8 @@ class ModBuilder:
             report += self._write_navi_balloons({**(mw_navi or {}).get("balloons", {}), **fast_balloons}, out_romfs)
         if key_events or mw_events:
             report += self._write_key_flows(key_events or {}, out_romfs, mw_events)
+        if self.mw_keep_copies:
+            report += self._write_keep_copies(out_romfs)
         if pack_changes:
             report += self._write_packs(pack_changes, out_romfs)
         if ainb_edits:

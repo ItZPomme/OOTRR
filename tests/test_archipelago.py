@@ -229,6 +229,64 @@ class ApSlotTest(unittest.TestCase):
         owners = {c["location"]: c["remote"]["owner"] for c in patch["chests"] if c.get("remote")}
         self.assertEqual(owners, {remote[0]: 1, remote[1]: 2})
         self.assertEqual(sorted(patch["multiworld"]["locations"].values()), sorted(remote[:2]))
+        self.assertNotIn("mw_own_gifts", patch)
+
+    def test_own_items_reported(self):
+        from ootrr import ap_slot, multiworld
+        from ootrr.patch import chest_changes
+
+        raw, remote = self._raw()
+        data = ap_slot.from_json(raw).data
+        patch = multiworld.slot_patch(data, report_own=True)
+        watch = patch["multiworld"]["locations"]
+        self.assertTrue(set(remote[:2]) <= set(watch.values()))
+        own = {c["location"]: c for c in patch["chests"] if c.get("own_event")}
+        self.assertTrue(own, "no own chest reported")
+        changes = chest_changes(patch)
+        for name, chest in own.items():
+            self.assertNotIn(name, remote[:2])
+            events = dict(patch["mw_events"], **{e: spec[3] for e, spec in patch.get("mw_keep_copies", {}).items()})
+            self.assertIn(chest["own_event"], events)  # the remote chests' event, or a copy of a shared keep event
+            self.assertIn(events[chest["own_event"]], watch)
+            for h in chest["hashes"]:
+                self.assertEqual(changes[int(h)]["GetEventName"], chest["own_event"])
+        gifts = {c for entries in patch["mw_own_gifts"].values() for _, c in entries}
+        self.assertTrue(gifts, "no own gift reported")
+        self.assertTrue(gifts <= set(watch))
+        # Gold Skulltulas and freestanding items: a pickup of their own, whose flag is watched
+        from ootrr.patch import pickup_changes, pot_flag, pot_own_pickups, skulltula_changes
+        ground = {c["location"]: c for c in patch["chests"] if c.get("own_pickup")}
+        self.assertTrue(any(c.get("skulltula") for c in ground.values()))
+        _, pickups = pickup_changes(patch)
+        skulltula_changes(patch, pickups)
+        tracked = pot_own_pickups(pickups)
+        for name, chest in ground.items():
+            actor = multiworld.remote_pickup_actor(chest["index"])
+            self.assertEqual(watch[pot_flag(actor)], name)
+            self.assertEqual(tracked[actor][1], pot_flag(actor))
+            self.assertFalse(tracked[actor][0].count("@") or tracked[actor][0].count("%"))
+        # songs: the scene's HavePlayedEvent
+        songs = [c["location"] for c in patch["chests"] if c.get("song") and not c.get("start")]
+        self.assertTrue(set(songs) <= set(watch.values()))
+        reported = set(watch.values()) | {l for group in patch["multiworld"].get("groups", {}).values() for l in group}
+        missing = [c["location"] for c in patch["chests"] if c["location"] not in reported and not c.get("start")]
+        self.assertEqual(missing, [])
+        # the songs and ocarinas left in place: checks of the Archipelago world too
+        world = World(data.settings)
+        start = set(world.start_location_names())
+        fixed = {n for n, l in world.locations.items()
+                 if not l.shuffle and n not in start and multiworld.reported_fixed(l)}
+        self.assertIn("LW Gift from Saria", fixed)
+        self.assertTrue(fixed <= reported, fixed - reported)
+        # every watched Int is raised once: no two locations share one
+        self.assertEqual(len(set(watch.values())), len(watch))
+
+    def test_every_keep_chest_has_its_event(self):
+        from ootrr import multiworld
+
+        world = World(ap_logic.resolve_settings({}, 1))
+        keep = {l.name for l in world.locations.values() if l.is_chest and l.event == "keep"}
+        self.assertEqual(keep, set(multiworld.KEEP_EVENTS))
 
     def test_refuses_other_formats(self):
         from ootrr import ap_slot

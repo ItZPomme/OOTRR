@@ -576,6 +576,22 @@ class BridgeTest(unittest.TestCase):
         self.bridge.on_server([P.WELCOME, "2", "2", "A", "B"])
         self.assertIn((P.CHECK, loc), self.out)
 
+    def test_own_flags_and_counted_sales(self):
+        # Archipelago: a Bool watched (a song's scene, a pickup's flag), an Int counting one item's scrub sales
+        watch = {"HavePlayedEvent.Dm_MelodyGet_Saria": "Song A", "OoTRR.AP.Scrub00": ["Scrub 1", "Scrub 2"]}
+        game = FakeGame({mw.RECEIVED_COUNTER: 0, "OoTRR.AP.Scrub00": 1},
+                        {"HavePlayedEvent.Dm_MelodyGet_Saria": True})
+        out: list[tuple] = []
+        bridge = Bridge(game, watch, self.room.hash, 2, ["A", "B"], lambda *f: out.append(tuple(map(str, f))),
+                        lambda _: None)
+        bridge.on_server([P.WELCOME, "2", "2", "A", "B"])  # scan: the Bool by get_bool, the first scrub
+        self.assertIn((P.CHECK, "Song A"), out)
+        self.assertIn((P.CHECK, "Scrub 1"), out)
+        self.assertNotIn((P.CHECK, "Scrub 2"), out)
+        bridge.on_game({"changed": {f"0x{flag_hash('OoTRR.AP.Scrub00'):08x}": 2}})
+        self.assertIn((P.CHECK, "Scrub 2"), out)
+        self.assertEqual(len([m for m in out if m[0] == P.CHECK]), 3)
+
     def test_received_items_applied_once(self):
         self.bridge.on_server([P.WELCOME, "2", "2", "A", "B"])
         for loc in sorted(self.result.sent(0))[:3]:  # A finds three locations; some hold B's items

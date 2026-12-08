@@ -10,7 +10,8 @@ How the randomizer's logic maps onto Archipelago:
   that this age reached R and that the rule holds for it;
 - the randomizer's logic counters live in Archipelago's inventory (`ap_logic`, `collect`); time travel is always
   free (`ap_logic`, "Time travel"), so both ages use the whole inventory;
-- locations that are not shuffled keep their vanilla item (events, when the logic uses the item); the randomizer's
+- locations that are not shuffled keep their vanilla item (events, when the logic uses the item; the songs and
+  ocarinas are real checks with their item locked, `multiworld.reported_fixed`); the randomizer's
   own pre-fill (`fill.prefill`: boss rewards, songs, dungeon keys, maps and compasses) places locked items;
 - another game's item may only go where the game can give it away (`multiworld.remote_kind`).
 """
@@ -234,6 +235,7 @@ class OoTRRWorld(World):
         # fixed locations out of reach even with every item (e.g. the trade quest without adult_trade_sequence) are
         # left out; they could never count in the logic
         everything = State(self.core, list(self.free_pool) + list(self.locked.values())).sweep(self.locked)
+        start = set(self.core.start_location_names())  # given by the intro: never checked in game
         for loc in self.core.locations.values():
             hub = regions[loc.region]
             if loc.shuffle:
@@ -244,8 +246,14 @@ class OoTRRWorld(World):
                 if loc.no_progression:
                     ap_loc.progress_type = LocationProgressType.EXCLUDED
             elif self.core.is_progression(self.locked[loc.name]) and loc.name in everything.collected:
-                ap_loc = self._add_location(hub, loc.name, None, loc.rule)
-                ap_loc.place_locked_item(self._create(self.locked[loc.name], event=True))
+                # a song or an ocarina left in place (or shuffled among the songs): a real check holding its item, so
+                # that the room shows it ("Pomme found their Zelda's Lullaby"); the game reports it as a shuffled one
+                # (multiworld._report_own); the others stay events
+                real = (core_mw.reported_fixed(loc) and loc.name not in start
+                        and loc.name in self.location_name_to_id)
+                ap_loc = self._add_location(hub, loc.name, self.location_name_to_id[loc.name] if real else None,
+                                            loc.rule)
+                ap_loc.place_locked_item(self._create(self.locked[loc.name], event=not real))
         seen: dict[str, int] = {}
         for ev in self.core.events:
             if not everything._event_ready(ev):

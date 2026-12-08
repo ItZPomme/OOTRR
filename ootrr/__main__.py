@@ -99,6 +99,7 @@ def _shop_changes(patch: dict, romfs: Path, changes: dict[int, dict], pickups: d
     slots: dict[str, dict[int, str]] = {}
     prices: dict[str, int] = {}
     places: list[dict] = []
+    own_sold: list[dict] = []  # Archipelago: the other places of the player's own items, marked sold as well
     for k, loc in enumerate(locs):
         shop = loc["location"].rsplit(" Item ", 1)[0]
         price = shop_price(settings, int(patch.get("seed", 0)), loc["index"], loc["price"])
@@ -110,6 +111,9 @@ def _shop_changes(patch: dict, romfs: Path, changes: dict[int, dict], pickups: d
             continue
         name = f"{shops_mod.PC_TOKEN_PREFIX}{k:02d}"
         pickups[name] = f"{loc['item']}@{shops_mod.PC_TOKEN_BASE}"
+        if loc.get("own_sold"):  # multiworld._report_own: the bridge watches the flag (the item bought, or the article)
+            own_sold.append({"talking": shop_levels.TALKING[shop], "steps": [loc["item"], name],
+                             "flag": shop_levels.SOLD_FLAG.format(k)})
         prices[name] = price
         slots.setdefault(shop, {})[slot_of[loc["location"]]] = name
         for h in hashes:
@@ -123,6 +127,11 @@ def _shop_changes(patch: dict, romfs: Path, changes: dict[int, dict], pickups: d
         prices.update(levels["prices"])
         for h, change in levels["changes"].items():
             changes.setdefault(h, {}).update(change)
+    if own_sold:
+        levels = levels or {"pickups": {}, "prices": {}, "bool_exps": {}, "saved_bools": [], "changes": {},
+                            "variants": [], "sold": []}
+        levels["sold"] += own_sold
+        levels["saved_bools"] += [p["flag"] for p in own_sold]
     print(f"Boutiques mélangées : {len(locs)} articles ({len(places)} par niveau, "
           f"{len(levels.get('variants', []))} copies de marchands)")
     return shops_mod.pc_shopkeeper_changes(romfs, codec, slots), prices, levels
@@ -263,6 +272,11 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
         builder.pot_generic = patch.get("pot_generic") or {}
         builder.mw_remote = patch.get("mw_remote") or {}  # multiworld: other players' items in gifts / on the ground
         builder.mw_pickups = patch.get("mw_pickups") or {}
+        builder.mw_own_gifts = patch.get("mw_own_gifts") or {}  # Archipelago: own gifts reported
+        builder.mw_event_keys = patch.get("mw_event_keys") or {}
+        builder.mw_scrub_counts = patch.get("mw_scrub_counts") or {}
+        builder.mw_keep_entries = patch.get("mw_keep_entries") or {}
+        builder.mw_keep_copies = patch.get("mw_keep_copies") or {}
         builder.pickup_prices = shop_prices
         if shop_levels_plan:
             builder.shop_sold = shop_levels_plan["sold"]

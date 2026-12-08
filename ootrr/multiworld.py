@@ -480,11 +480,13 @@ def load_slot(path: str | Path, slot: int | None = None) -> SlotData:
     return slot_data(result, slot - 1)
 
 
-def slot_patch(source: MultiResult | SlotData, slot: int | None = None, world: World | None = None) -> dict[str, Any]:
+def slot_patch(source: MultiResult | SlotData, slot: int | None = None, world: World | None = None,
+               report_own: bool = False) -> dict[str, Any]:
     """The build patch (`patch.build_patch`) of one player's world: own items as in a solo seed; a location
     holding another player's item gets the placeholder and its own chest event (`chests[i]["remote"]`,
     `patch["mw_events"]`); `patch["multiworld"]` tells the bridge what to watch. `source`: the whole result and
-    the player's index, or the player's data."""
+    the player's index, or the player's data. report_own (Archipelago): the locations holding this player's own
+    items raise their saved Int too where the mod can tell (`_report_own`), so the room learns about them."""
     from .fill import Result
     from .patch import SKULLTULA_REWARD_LOCATION, build_patch
 
@@ -523,6 +525,8 @@ def slot_patch(source: MultiResult | SlotData, slot: int | None = None, world: W
     if found != len(remote):
         raise ValueError(f"player {data.slot + 1}: {len(remote) - found} remote items outside the shuffled locations")
     _remote_gifts(patch, world, others)
+    if report_own:
+        _report_own(patch, world, remote, events, watch)
     patch["mw_events"] = events
     patch["mw_actors"] = actors
     patch["mw_remote"] = others
@@ -539,7 +543,166 @@ def slot_patch(source: MultiResult | SlotData, slot: int | None = None, world: W
         patch["rsdb_changes"].setdefault(table, {}).update(rows)
     patch["multiworld"] = {"hash": data.room_hash, "slot": data.slot + 1, "players": data.names,
                            "received_counter": RECEIVED_COUNTER, "locations": watch}
+    if report_own:
+        patch["multiworld"]["groups"] = patch.pop("mw_groups")
     return patch
+
+
+# The chests whose event belongs to the location (`event: keep`): {location: (EventSetting row, flow, entry point)},
+# read from the maps' GetEventName and the RSDB EventSetting rows (2026-12-07). An event of one chest gets a "set the
+# Int" step at the start of its own entry point (`patch["mw_keep_entries"]`); an event shared by several chests
+# (Mido's house, Dampé's race) gets a renamed copy per chest (`patch["mw_keep_copies"]`), as the keys' events.
+KEEP_EVENTS = {
+    "KF Midos House Chest 1": ("KokiriForest_TreasureBox_NaviChatOff", "Dm_SY_TreasureboxSmall", "Success_MidoHouse"),
+    "KF Midos House Chest 2": ("KokiriForest_TreasureBox_NaviChatOff", "Dm_SY_TreasureboxSmall", "Success_MidoHouse"),
+    "KF Midos House Chest 3": ("KokiriForest_TreasureBox_NaviChatOff", "Dm_SY_TreasureboxSmall", "Success_MidoHouse"),
+    "KF Midos House Chest 4": ("KokiriForest_TreasureBox_NaviChatOff", "Dm_SY_TreasureboxSmall", "Success_MidoHouse"),
+    "Graveyard Dampe Race Hookshot Chest": ("MiniGame_DampeRace_OpenGoalTBox", "MiniGame_DampeRace",
+                                            "MiniGame_DampeRace_OpenGoalTBox"),
+    "Graveyard Dampe Race Heart Piece Chest": ("MiniGame_DampeRace_OpenGoalTBox", "MiniGame_DampeRace",
+                                               "MiniGame_DampeRace_OpenGoalTBox"),
+    "Jabu Jabus Belly Boomerang Chest": ("InsideJabuJabuBelly_TreasureBoxWithRuto09", "InsideJabuJabuBelly_FocusGimmick",
+                                         "TreasureBox_WithRuto_Room09"),
+    "Jabu Jabus Belly Compass Chest": ("InsideJabuJabuBelly_TreasureBoxWithRuto12", "InsideJabuJabuBelly_FocusGimmick",
+                                       "TreasureBox_WithRuto_Room12"),
+    "Water Temple Longshot Chest": ("WaterTemple_Room07_LongHook_FocusOnGimmick", "SageOfWater_FocusGimmick",
+                                    "WaterTemple_Room07_LongHook"),
+    "Spirit Temple Silver Gauntlets Chest": ("SageOfSpirit_NaboorIsTakenAway", "SageOfSpirit",
+                                             "SageOfSpirit_NaboorIsTakenAway"),
+    "Spirit Temple Mirror Shield Chest": ("SageOfSpirit_GetShield", "SageOfSpirit", "SageOfSpirit_GetShield"),
+    "Ice Cavern Iron Boots Chest": ("SageOfWater_MelodyGet_Water", "SageOfWater", "IceCavern_WaterSerenade"),
+}
+
+
+# The ocarina locations (shuffle_ocarinas): Saria's gift is a pouch add in her scene, a counter goes before it (as the
+# gifts); the Ocarina of Time's item is given at the moat with the Song of Time, a counter goes at the start of the
+# moat's entry point (as the keep chests). Read in the files 2026-12-07.
+OCARINA_REPORTS = {"LW Gift from Saria": ("gift", "Dm_Kokiri_0155", 51),
+                   "HF Ocarina of Time Item": ("entry", "DoorOfTime", "DoorOfTime_GetOcarinaOfTime")}
+
+
+def reported_fixed(loc: Location) -> bool:
+    """A song or an ocarina location that the game reports even when it is not shuffled (its vanilla item, or a song
+    shuffled among the songs): the Archipelago world makes it a real check holding its item (`_report_own`)."""
+    from .world import SONG_SCENES
+    return loc.name in OCARINA_REPORTS or (loc.kind == "song" and loc.vanilla in SONG_SCENES)
+
+
+def own_chest_reported(chest: dict[str, Any], loc: Location) -> bool:
+    """A chest holding the player's own item that reports itself with the remote chests' event (a copy of the boss
+    key chest script: it plays `Dm_SY_Treasurebox`, which adds the chest's item and counts a key of the current
+    dungeon, then raises the location's Int, `ModBuilder._write_key_flows`). Not a chest whose event belongs to the
+    location (`keep`: story events). The vanilla item of a chest whose event is the item's own (`drop`: the Kokiri
+    Sword on Link's back, a map) gets the remote event too: the plain chest animation, as when another item is there.
+    Progressive, bomb and conditional chests (Obj_TBox_A_06 and its copies, whose AI reads GetEventName too) keep
+    their fields and get the event; a key of another dungeon gets an event that also counts the key
+    (`patch["mw_event_keys"]`)."""
+    return loc.is_chest and bool(chest.get("hashes")) and loc.event != "keep"
+
+
+def _report_own(patch: dict[str, Any], world: World, remote: Mapping[str, Placed], events: dict[str, str],
+                watch: dict[str, str]) -> None:
+    """Archipelago: the player's own items are reported too, so that the bridge sends every check (the room prints
+    "Pomme found their X"). `watch` gets {GameData name: location}; `patch["multiworld"]["groups"]` (set by the
+    caller from `patch["mw_groups"]`) {Int: [locations]} for the sales counted per item:
+    - a gift step (`world.gift_edits`): a "set the Int" step before it (`patch["mw_own_gifts"]`,
+      `ModBuilder._own_gift_counters`);
+    - a chest (`own_chest_reported`): the remote chests' event (`chests[i]["own_event"]`, `patch.chest_changes`);
+    - a ground item: its own pickup and saved flag (`chests[i]["own_pickup"]`, `patch.own_pickup`; a small key by
+      the game's key action, a weapon step with its small bag: `ModBuilder._ground_pre_add`);
+    - a song: `HavePlayedEvent.<scene>`, set by the game when the song's scene plays (by the mod with fast_songs);
+    - a shop article: the place's "sold" flag (`chests[i]["own_sold"]`, `__main__._shop_changes`);
+    - a Deku Scrub: one Int per item sold, raised by each sale (`patch["mw_scrub_counts"]`,
+      `ModBuilder._scrub_sales`); the bridge checks that item's scrubs in order.
+    - a chest keeping its own event (`KEEP_EVENTS`): a "set the Int" step at the start of that event;
+    - an ocarina location (`OCARINA_REPORTS`): Saria's as a gift, the moat's at the start of its entry point.
+    - a song or an ocarina location that is not shuffled (`reported_fixed`): as above, for the Archipelago world's
+      checks holding their vanilla item.
+    Not reported: the start items, the boss rewards and the other scenes."""
+    from . import keys as keys_mod
+    from .patch import pot_flag
+    from .shop_levels import SOLD_FLAG
+    from .world import SONG_SCENES
+
+    gifts: dict[str, list[list]] = {}
+    shops = sorted((c for c in patch["chests"] if c.get("shop")), key=lambda c: c["location"])
+    place = {c["location"]: k for k, c in enumerate(shops)}  # as __main__._shop_changes numbers them
+    scrubs: dict[str, list[str]] = {}
+    for chest in patch["chests"]:
+        name = chest["location"]
+        if name in remote or "index" not in chest or name not in world.locations or chest.get("start"):
+            continue
+        loc, rank = world.locations[name], chest["index"]
+        counter = location_counter(rank)
+        if name in OCARINA_REPORTS:
+            how, flow, where = OCARINA_REPORTS[name]
+            if how == "gift":
+                gifts.setdefault(flow, []).append([where, counter])
+            else:
+                patch.setdefault("mw_keep_entries", {}).setdefault(flow, []).append([where, counter])
+            watch[counter] = name
+        elif loc.gift and chest.get("gift"):
+            edits = world.gift_edits.get(name, [])
+            for flow, event, _param, _old in edits:
+                gifts.setdefault(flow, []).append([event, counter])
+            if edits:
+                watch[counter] = name
+        elif chest.get("song"):
+            scene = SONG_SCENES.get(loc.vanilla)
+            if scene:
+                watch[f"HavePlayedEvent.{scene}"] = name
+        elif chest.get("shop"):
+            chest["own_sold"] = True
+            watch[SOLD_FLAG.format(place[name])] = name
+        elif chest.get("scrub"):
+            scrubs.setdefault(chest["item"], []).append(name)
+        elif chest.get("pickup") or chest.get("skulltula") or chest.get("pot"):
+            chest["own_pickup"] = True
+            watch[pot_flag(remote_pickup_actor(rank))] = name
+        elif loc.is_chest and loc.event == "keep" and name in KEEP_EVENTS and chest.get("hashes"):
+            row, flow, entry = KEEP_EVENTS[name]
+            watch[counter] = name
+            if sum(1 for r in KEEP_EVENTS.values() if r[0] == row) > 1:  # shared: a copy of its own
+                chest["own_event"] = remote_event(rank)
+                patch.setdefault("mw_keep_copies", {})[remote_event(rank)] = [row, flow, entry, counter]
+                rsdb = patch.setdefault("rsdb_changes", {})
+                rsdb.setdefault("EventSetting", {})[remote_event(rank)] = {
+                    "__new": True, "__copy_from": row,
+                    "FlowchartFileName": f"Work/Event/EventFlow/{remote_event(rank)}.evfc"}
+                rsdb.setdefault("GameAnalyzedEventInfo", {})[remote_event(rank)] = {"__new": True, "__copy_from": row}
+            else:
+                patch.setdefault("mw_keep_entries", {}).setdefault(flow, []).append([entry, counter])
+        elif own_chest_reported(chest, loc):
+            chest["own_event"] = remote_event(rank)
+            events[remote_event(rank)] = counter
+            watch[counter] = name
+            key = keys_mod.parse_item(chest["item"])
+            if key and chest.get("key_dungeon") != key[1]:  # counted by the event, as keys.chest_change's
+                patch.setdefault("mw_event_keys", {})[remote_event(rank)] = list(key)
+    # Archipelago: the songs and ocarinas left in place are checks too (reported_fixed, the APWorld's create_regions)
+    rank_of = {name: i for i, name in enumerate(world.locations)}  # as patch.build_patch's "index"
+    start = set(world.start_location_names())
+    for name, loc in world.locations.items():
+        if loc.shuffle or name in start or not reported_fixed(loc):
+            continue
+        counter = location_counter(rank_of[name])
+        if name in OCARINA_REPORTS:
+            how, flow, where = OCARINA_REPORTS[name]
+            if how == "gift":
+                gifts.setdefault(flow, []).append([where, counter])
+            else:
+                patch.setdefault("mw_keep_entries", {}).setdefault(flow, []).append([where, counter])
+            watch[counter] = name
+        else:
+            watch[f"HavePlayedEvent.{SONG_SCENES[loc.vanilla]}"] = name
+    patch["mw_own_gifts"] = gifts
+    patch["mw_scrub_counts"] = {item: scrub_counter(n) for n, item in enumerate(sorted(scrubs))}
+    patch["mw_groups"] = {scrub_counter(n): sorted(scrubs[item]) for n, item in enumerate(sorted(scrubs))}
+
+
+def scrub_counter(n: int) -> str:
+    """Saved Int raised by each sale of the n-th item (sorted) sold by this player's Deku Scrubs (Archipelago)."""
+    return f"OoTRR.AP.Scrub{n:02d}"
 
 
 def _remote_gifts(patch: dict[str, Any], world: World, others: dict[str, dict[str, str]]) -> None:

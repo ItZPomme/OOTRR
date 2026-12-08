@@ -33,7 +33,8 @@ def main(argv: list[str] | None = None) -> int:
     from ..__main__ import build_mod
 
     try:
-        if ap_slot.is_ap_file(args.file):
+        report_own = ap_slot.is_ap_file(args.file)  # Archipelago: own items reported too
+        if report_own:
             data = ap_slot.load(args.file).data
         else:
             data = mw.load_slot(args.file, args.slot)
@@ -41,14 +42,14 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     args.slot = data.slot + 1
-    patch = mw.slot_patch(data)
+    patch = mw.slot_patch(data, report_own=report_own)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     patch_path = out / f"mw_{patch['multiworld']['hash']}_p{args.slot}_patch.json"
     patch_path.write_text(json.dumps(patch, ensure_ascii=False, indent=1), encoding="utf-8")
     info = patch["multiworld"]
     print(f"multiworld {info['hash']}, player {args.slot} {info['players'][args.slot - 1]}: "
-          f"{len(info['locations'])} locations hold other players' items; patch {patch_path}")
+          f"{len(info['locations'])} locations reported; patch {patch_path}")
     build_mod(patch, Path(args.romfs), args.mod_name, args.install, Path(args.mod_out) if args.mod_out else None)
     return 0
 

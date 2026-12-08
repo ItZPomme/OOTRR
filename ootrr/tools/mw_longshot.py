@@ -83,12 +83,14 @@ class Bridge:
     """The bridge's decisions, without I/O: `game` is a `Longshot` (or a fake), `send(*fields)` sends a message to
     the server. Feed it server messages (`on_server`) and Longshot `oot` events (`on_game`)."""
 
-    def __init__(self, game: Any, watch: dict[str, str], room_hash: str, slot: int, names: list[str],
+    def __init__(self, game: Any, watch: dict[str, str | list[str]], room_hash: str, slot: int, names: list[str],
                  send: Callable[..., None], say: Callable[[str], None] = print,
                  label: Callable[[str], str] | None = None, fixed: Iterable[str] = (),
                  incoming: Iterable[tuple[int, str]] = ()) -> None:
         self.game, self.send, self.say = game, send, say
-        self.watch = watch  # saved Int -> location
+        # saved Int or Bool -> location (found once it is above 0 / true); Archipelago, an Int counting the sales of
+        # one item -> its locations, the first n found when it reads n (multiworld._report_own)
+        self.watch = watch
         self.by_hash = {flag_hash(name): loc for name, loc in watch.items()}
         self.room_hash, self.slot, self.names = room_hash, slot, names
         self.giver = ItemGiver(game, fixed=fixed)  # fixed: multiworld.fixed_chains
@@ -119,8 +121,10 @@ class Bridge:
     def scan(self) -> None:
         """Reads every watched Int (bridge started late, save reloaded): CHECK for the found ones."""
         for name, loc in self.watch.items():
-            if (self.game.get_int(name) or 0) > 0:
-                self._check(loc)
+            value = self.game.get_int(name)
+            if value is None:  # a Bool (a song's HavePlayedEvent, a pickup's or shop place's flag)
+                value = int(bool(self.game.get_bool(name)))
+            self._found(loc, value)
         if self.game.get_bool(GOAL_FLAG):
             self._goal()
 
@@ -131,6 +135,10 @@ class Bridge:
             self.goal_sent = True
             self.say("Ganon beaten: goal sent")
             self.send(P.GOAL)
+
+    def _found(self, loc: str | list[str], value: int) -> None:
+        for name in ([loc] if value > 0 else []) if isinstance(loc, str) else loc[:max(value, 0)]:
+            self._check(name)
 
     def _check(self, loc: str) -> None:
         if loc not in self.sent:
@@ -165,8 +173,8 @@ class Bridge:
                     self._goal()
                 continue
             loc = self.by_hash.get(key)
-            if loc is not None and isinstance(value, int) and value > 0:
-                self._check(loc)
+            if loc is not None and isinstance(value, int):  # a Bool is a bool, an int
+                self._found(loc, int(value))
         if self.ready and not game.get("event") and not game.get("loading"):
             # write queue busy: the next look at the game tries again (not a reconnection: seen 2026-11-25, the
             # bridge reconnected every 12 s for minutes and the item never came)
@@ -343,7 +351,11 @@ def run(args, echo: Callable[[str], None] = print, stop: threading.Event | None 
     else:
         data, ap = load(args.file, args.slot)
     slot = data.slot + 1
-    watch = mw.remote_watch(data)
+    # Archipelago: the mod also reports the player's own items (multiworld._report_own)
+    watch: dict[str, Any] = mw.remote_watch(data)
+    if ap:
+        info = mw.slot_patch(data, report_own=True)["multiworld"]
+        watch = {**info["locations"], **info.get("groups", {})}
     server = args.server or (AP_DEFAULT_SERVER if ap else f"127.0.0.1:{P.DEFAULT_PORT}")
     host, _, port = server.rpartition(":")
     inbox: queue.Queue = queue.Queue()
