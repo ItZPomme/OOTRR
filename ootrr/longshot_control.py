@@ -3,7 +3,7 @@ docs/MULTIWORLD.md, "Longshot").
 
 Longshot (the PC recompilation) runs no native code of ours and has no `nn::socket`, but it serves a JSON control
 API on a Windows named pipe or a Linux Unix-domain socket when started with `HOS_CONTROL=<endpoint>` (environment
-or `longshot_env.txt` in its folder). Guest memory commands need `HOS_CONTROL_MEM=ro` (reads) or `rw` (writes too).
+or `longshot_env.txt`: Longshot 3's folder, Longshot 4's profile folder). Guest memory commands need `HOS_CONTROL_MEM=ro` (reads) or `rw` (writes too).
 Verified with Longshot v3.0.0-rc.6 (2026-11-17), strings of `bin/longshot.exe` and live calls:
 
 - One JSON object per line, `{"id": n, "cmd": ...}`; answer `{"id": n, "ok": true|false, "frame": ..., ...}`

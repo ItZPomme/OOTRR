@@ -166,7 +166,8 @@ only** (`mods/<name>/romfs`, no exefs / subsdk) and does **not** implement `nn::
 
 **But Longshot has a control endpoint** (found in the strings of `bin/longshot.exe`, then used live on 2026-11-17,
 Longshot v3.0.0-rc.6, a save in play in Goron City): started with `HOS_CONTROL=<name>` (environment, or
-`longshot_env.txt` in its folder, which only takes `HOS_` / `LONGSHOT_` switches), it serves a JSON API on
+`longshot_env.txt`, which only takes `HOS_` / `LONGSHOT_` switches: in its folder for Longshot 3, in the profile
+folder `profiles/<name>/longshot_env.txt` for Longshot 4, seen in game 2026-12-07 with v4.0.0), it serves a JSON API on
 `\\.\pipe\<name>` on Windows, or a Unix-domain socket at the specified path on Linux, no TCP. Linux requires a
 private socket directory owned by the user. `HOS_CONTROL_MEM=ro` / `rw` opens guest memory reads / writes
 (Longshot warns that writes can corrupt the game: throwaway save). Client: `ootrr/longshot_control.py` (its
