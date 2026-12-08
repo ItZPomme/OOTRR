@@ -3197,6 +3197,45 @@ class ModBuilder:
     # jetons « SELF » : fichiers ajoutés à chaque archive de jeton (modèles des objets possibles, sous
     # leur chemin d'origine) ; le module natif redirige le modèle du jeton vers celui de l'objet placé
     token_model_files: dict[str, bytes] | None = None
+    _ap_model = None  # ap_model.ApModel, built the first time another game's item needs it
+
+    def _has_actor(self, actor: str) -> bool:
+        return (self.romfs / "Pack" / "Actor" / f"{actor}.pack.zs").exists()
+
+    _ootrr_items: set[str] | None = None
+
+    def _look(self, item: str) -> str:
+        """Actor whose model shows `item`: itself, or the Archipelago logo for another game's item (named by its
+        Archipelago name, ap_slot: neither an actor of the game nor an OoTRR item). OoTRR's dungeon keys
+        (`OoTRR_SmallKey_*` / `OoTRR_BossKey_*`, keys.py) have no actor of their own: the game's key items' look
+        (on the ground they showed the pickup base's heart container, Longshot 2026-12-07)."""
+        from . import ap_logic, ap_model, keys
+        for kind, prefix in keys.ITEM_PREFIX.items():
+            if item.startswith(prefix):
+                return keys.GAME_ITEM[kind]
+        if self._ootrr_items is None:
+            self._ootrr_items = set(ap_logic.load_table().actors.values())
+        return item if item in self._ootrr_items or self._has_actor(item) else ap_model.ACTOR
+
+    def _ap_model_pack(self) -> dict[str, bytes]:
+        from . import ap_model
+        if self._ap_model is None:
+            self._ap_model = ap_model.build(self.romfs, self.codec)
+        return self._ap_model.pack
+
+    def _write_ap_model(self, out_romfs: Path) -> list[str]:
+        """Model and textures of the Archipelago logo (ap_model), when an item used it. RESTBL: the donor's entry,
+        plus the size the model gained and 4 KB (the textures keep their size)."""
+        if self._ap_model is None:
+            return []
+        for rel, data in self._ap_model.files.items():
+            donor, donor_size = self._ap_model.donor_sizes[rel]
+            grown = len(data) - donor_size
+            self.restbl.set(rel, self.restbl.get(donor) + (grown + 0x1000 if grown > 0 else 0))
+            dest = out_romfs / (rel + ".zs")
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(self.codec.compress(dest.name, data))
+        return [f"Archipelago model: {', '.join(sorted(self._ap_model.files))}"]
 
     def _use_item_model(self, sarc, param_path: str, name: str, item: str, pouch_params: bool = True,
                         rupee: bool = False, model_item: str | None = None) -> bool:
@@ -3206,10 +3245,14 @@ class ModBuilder:
         chemin doit avoir le même contenu dans toutes les archives du jeu).
         Rien n'est changé si l'objet n'a pas son propre modèle (chants : rubis).
         model_item: the model and animation of another item (the pouch parameters stay those of `item`)."""
+        from . import ap_model
         from .formats.sarc import read_sarc
 
         packs = {}
         for actor in {item, model_item or item}:
+            if actor == ap_model.ACTOR:  # another game's item: the Archipelago logo (ap_model)
+                packs[actor] = self._ap_model_pack()
+                continue
             item_pack = self.romfs / "Pack" / "Actor" / f"{actor}.pack.zs"
             if not item_pack.exists():
                 return False
@@ -3382,7 +3425,8 @@ class ModBuilder:
         "NotPushToPouch": nothing goes to the pouch), one per chest so that each one has its own texts (the get
         window reads `<actor>_GetMessage` / `_GetCaption`; GAME_KNOWLEDGE: a missing text blocks the game).
         Each copy also takes the model and animation of the owner's item (`_use_item_model`, as the ground items;
-        unchanged when the item has no model of its own, e.g. rupees). Writes the archives, returns the RSDB rows."""
+        unchanged when the item has no model of its own, e.g. rupees; the Archipelago logo for another game's item,
+        `_look`). Writes the archives, returns the RSDB rows."""
         from .formats.sarc import Sarc
         from .multiworld import REMOTE_PLACEHOLDER as base
         from .mw_log import _ALIASES, _RELATED
@@ -3398,7 +3442,10 @@ class ModBuilder:
             sarc.files[new_param] = sarc.files.pop(old_param)
             sarc.align[new_param] = sarc.align.pop(old_param)
             item = _ALIASES.get(mw_actors[name]["item"], mw_actors[name]["item"])
-            for actor in [item] + [item.replace(a, b, 1) for a, b in _RELATED if item.startswith(a)]:
+            candidates = [item] + [item.replace(a, b, 1) for a, b in _RELATED if item.startswith(a)]
+            if not any(self._has_actor(a) for a in candidates):
+                candidates = [self._look(item)]  # another game's item: the Archipelago logo; a dungeon key: a key
+            for actor in candidates:
                 if self._use_item_model(sarc, new_param, name, actor, pouch_params=False, rupee=True):
                     models[name] = actor
                     break
@@ -3616,6 +3663,8 @@ class ModBuilder:
             own = item == "OWN"  # OWN%ITEM: ITEM's look and pouch row, but the pickup is named after itself, so the
             if own:              # pickup script can tell this pickup (patch.pot_own_pickups); OWN%ITEM%MODEL:
                 item, _, model_item = model_item.partition("%")  # MODEL's look (patch.remote_pickup)
+                if model_item:  # another game's item: the Archipelago logo; an OoTRR dungeon key: a key (_look)
+                    model_item = self._look(model_item)
             base = base or self.PICKUP_BASE
             pouch_from = item
             if item == "SELF":
@@ -4009,6 +4058,7 @@ class ModBuilder:
         report += requiem_report
         for table, rows in requiem_rows.items():
             rsdb_all.setdefault(table, {}).update(rows)
+        report += self._write_ap_model(out_romfs)
         if rsdb_all:
             report += self._write_rsdb(rsdb_all, out_romfs)
         report += self._write_pouch_table(out_romfs)

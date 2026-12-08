@@ -237,11 +237,12 @@ on Ganon's final blow is read in the files only), reporting every found location
 trackers), the Archipelago model for other games' items, Archipelago in the app's Multiworld window.
 
 **Archipelago item model**: `tools/make_ap_model.py` builds a 3D model of the Archipelago logo (six rounded pieces,
-the logo's colours, ~17k triangles, 0.5 m tall) into `ootrr/assets/archipelago/` (glTF `.glb`, OBJ + MTL, preview
-PNG): the item shown for another game's item once Archipelago works. **To do**: convert it to the game's format
-(BFRES model + BNTX textures, e.g. with Switch Toolbox from the `.glb` / OBJ, materials copied from an existing item
-such as `Obj_Heart_Piece`), give it a ModelInfo / AnimationParam pair like the items in `ground_models.hpp`, and add
-the RESTBL entries; nothing of this is tested in game yet.
+the logo's colours, ~17k triangles) into `ootrr/assets/archipelago/` (glTF `.glb`, OBJ + MTL, preview PNG), and
+`ootrr/ap_model.py` turns it into the game's format at mod build time (the Claim Check's BFRES and textures, from the
+RomFS, refilled; docs/ARCHIPELAGO.md): another game's item shows it in chests and on the ground. **Done, validated
+in game** (2026-12-07, Longshot test mod from a synthetic `.apootrr`: Kokiri Sword chest, KF Pots, KF GS 1, Deku Tree
+chests). Another OoTRR player's dungeon key now shows a key (`Obj_Dungeon_SmallKey` / `Item_Dungeon_BossKey` models,
+`ModBuilder._look`) instead of the pickup base's heart container, also validated.
 
 ## Deku Scrub salesmen (scrubsanity)
 - Mechanism validated in game (a Deku Scrub sells any item, message in the game's language).

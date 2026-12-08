@@ -8,7 +8,7 @@ Mapping (docs/ARCHIPELAGO.md):
 - players: Archipelago's slots 1..N are the multiworld's indices 0..N-1 (`names`);
 - own items: by actor, as in a solo seed; another OoTRR player's item: by actor too (its model and the game's
   name for it); another game's item: by its Archipelago name, cleaned of the characters the mod's own formats use
-  (`clean_name`), shown with the placeholder's look (the Archipelago model is still to convert, ROADMAP);
+  (`clean_name`), shown with the Archipelago logo (`ModBuilder._look`, `ap_model`);
 - `incoming`: the items of this player found in other worlds, for Navi's balloons, as `mw_navi.incoming` gives them.
 """
 

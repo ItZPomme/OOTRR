@@ -9,8 +9,8 @@ Writes into ootrr/assets/archipelago/:
   archipelago.obj/.mtl the same as Wavefront OBJ (for tools without glTF import)
   archipelago.png      a preview render
 
-This is a source asset: the game needs it converted to its own model format (BFRES + textures) before an actor
-can use it; that step is not done yet (see docs/ROADMAP.md).
+These files are the source asset (for viewing and other tools); the mod builder converts the same mesh (`build`)
+to the game's format itself: `ootrr/ap_model.py` (docs/ARCHIPELAGO.md).
 
     python -m ootrr.tools.make_ap_model [--height 0.5] [--out DIR]
 """

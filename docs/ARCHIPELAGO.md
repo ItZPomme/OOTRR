@@ -6,7 +6,7 @@ pieces, the same as OoTRR's own multiworld (`MULTIWORLD.md`), but with Archipela
 | Piece | State |
 |---|---|
 | **APWorld**: OoTRR's logic in Archipelago's generator (`apworld/ootrr_remake/`, `ootrr/ap_logic.py`, `tools/build_apworld.py`) | done: generates with Archipelago 0.6.8, alone and with other games; **verified by tests and by OoTRR's own checkers**, not played |
-| **Mod from Archipelago's output** (`.apootrr` -> the player's mod, `ootrr/ap_slot.py`, `tools.mw_mod`) | done: built from a real Archipelago output with other games and **verified in the files** (`tools.verify`: 0 errors; texts "You found Hiker's Golden Feather!"); another game's item still has the placeholder key's look (Archipelago model: ROADMAP); not played |
+| **Mod from Archipelago's output** (`.apootrr` -> the player's mod, `ootrr/ap_slot.py`, `tools.mw_mod`) | done: built from a real Archipelago output with other games and **verified in the files** (`tools.verify`: 0 errors; texts "You found Hiker's Golden Feather!"); another game's item shows the Archipelago logo (`ootrr/ap_model.py`, **validated in game** 2026-12-07, Longshot test mod: chests and ground); not played |
 | **Client**: the Longshot bridge (`tools/mw_longshot.Bridge`) talking to an Archipelago server (`ootrr/ap_client.py`, `ootrr/websocket_client.py`) | done: items sent and received between two bridges through a real Archipelago 0.6.8 server (fake games); goal on Ganon's final blow; **not played** in Longshot |
 
 ## Building and installing the APWorld
@@ -52,7 +52,21 @@ player index n - 1, the seed name is the room hash), so the mod is built exactly
 location for the bridge, "You found Bob's X!" texts, Navi's "You received X from Y!" balloons. Another OoTRR
 player's item keeps its model and the game's name for it; another game's item is shown by its Archipelago name
 (characters the mod's formats use, such as `%`, `@` and path separators, are replaced by spaces) with the
-placeholder key's look until the Archipelago model is converted.
+**Archipelago logo** as its model, in chests and on the ground (`ootrr/ap_model.py`, below).
+
+### The Archipelago model
+
+`ModBuilder._look`: a remote item that is neither an actor of the game nor an OoTRR item (`ap_logic` table; OoTRR's
+dungeon keys `OoTRR_SmallKey_*` have no actor and keep the key's look) is another game's item, shown with the
+pseudo actor `Obj_Archipelago`. `ootrr/ap_model.py` builds it from the player's RomFS when the mod is built (no game
+file in the repository): the Claim Check's model (`Item_ClaimCheck`: one shape, one material) renamed to
+`Obj_Archipelago` and its mesh replaced by the logo of `tools/make_ap_model.py` (0.42 m tall), its four textures
+refilled with solid colours (albedo: one stripe per logo colour), the Claim Check's `ModelInfo` (renamed) and
+`AnimationParam` (common item animations: spin, get demo; the Claim Check's own pose). **Validated in game**
+(2026-12-07, Longshot). Another OoTRR player's dungeon keys get the game's key models (`_look`). Written once per mod:
+`Model/Obj_Archipelago.Obj_Archipelago.bfres.zs`, `Tex/Mt_Obj_Archipelago_{Alb,Nrm,Rgh,AO}.bntx.zs`, RESTBL entries
+from the Claim Check's (+ the model's growth). Format notes: `docs/FORMATS.md` (BFRES / BNTX). Tests:
+`tests/test_ap_model.py` (`OOTRR_ROMFS` set: the built files read back, dictionaries checked against the game's).
 
 Checked on 2026-12-07 with a real output (two OoTRR players, A Short Hike, ChecksFinder): Bob's mod (230 locations
 holding other players' items, 102 of other games) built with the RomFS, `tools.verify` 0 errors, texts read back

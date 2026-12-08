@@ -292,6 +292,11 @@ confirmed.
   resource loader `0xa57350`. The token references `Component/ModelInfo/<token>…`; the lookup is redirected to the
   item's `ModelInfo` / `AnimationParam`, copied into the token's archive under their original path. Songs: rupee
   model without animation, they keep the heart's.
+- **Item models [files]** (2026-12-07): `ModelInfo` names `ModelProjectName` + `FmdbName`, the file is
+  `Model/<project>.<fmdb>.bfres.zs`; its textures are separate files `Tex/<texture>.bntx.zs`, named by the material's
+  texture list (no texture inside the BFRES). RESTBL entry of a simple item model: file size + ~20 KB. A new model is
+  possible without new engine data: `ootrr/ap_model.py` copies the Claim Check's model and textures under new names
+  (Archipelago logo; layout in docs/FORMATS.md). **[game]** 2026-12-07: shown in chests and on the ground.
 - Chest rupees `TBox_Rupee_*` do not have these texts (`Obj_Rupee_*` do). Rupees do not go through the inventory:
   adding them has no effect, money is the integer `PlayerStatus.CurrentRupee` **[game]**.
 - Inventory: binary block of the save, no per-item flags (except `PouchData.<item>.StockNum`).

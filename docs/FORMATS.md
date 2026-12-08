@@ -13,6 +13,8 @@ All readers/writers are in `ootrr/formats/` and rewrite the original files **byt
 | BFEVFL | `Event/EventFlow/*.bfevfl.zs` | `evfl.py` | see below |
 | MSBT | in `Mals/<language>.*.sarc.zs` | `msbt.py` | UTF-8; LBL1 (hash ×0x492) + TXT2 |
 | AINB | `Logic/*.logic.module.ainb` | `modbuild._write_logic` | uncompressed; only same-length string replacement is supported |
+| BFRES v10 | `Model/<project>.<fmdb>.bfres.zs` | `nx_res.py`, `ap_model.py` | relocation table, string pool, dictionaries; see below |
+| BNTX | `Tex/<name>.bntx.zs` (one texture each) | `nx_res.py`, `bntx.py` | layout and solid-colour fill; see below |
 
 ## BFEVFL (event scripts)
 
@@ -33,6 +35,36 @@ All readers/writers are in `ootrr/formats/` and rewrite the original files **byt
   new elements (existing indices do not change).
 
 Tool: `python -m ootrr.tools.events --romfs ROMFS <script> [--entry E | --find TEXT]`.
+
+## BFRES (models) and BNTX (textures) **[files]** (2026-12-07)
+
+What `ootrr/formats/nx_res.py`, `bntx.py` and `ap_model.py` rely on (checked on the game's files; the edited model
+is validated in game, 2026-12-07):
+- Both share the Switch header (relocation table offset u32 @0x18, file size @0x1C, first block u16 @0x16) and the
+  relocation table `_RLT`: sections (u64, offset u32, size u32, first entry u32, entry count u32), entries (offset
+  u32, struct count u16, pointers per struct u8, gap u8 in 8-byte units). Every pointer is an absolute u64 file
+  offset listed there, so a region can grow: pointers after it, later sections and entries, the `_STR` block size
+  (it spans to the relocation table) and the header move (`NxRes.insert`).
+- Strings: `_STR` block, u32 count @+0x10, then u16 length, characters, NUL, aligned on 2 (the first is empty).
+  Name dictionaries (magic 0 in BFRES, `_DIC` in BNTX): u32 count, then root + one 16-byte node per key (u32
+  reference bit, u16 left, u16 right, u64 key): a Patricia tree on the key's bits, bytes counted from the end of
+  the string (`build_dict`, identical to every dictionary of the files tried). A same-length rename rewrites the
+  string and rebuilds the dictionaries that hold it.
+- BFRES v10 (version bytes `00 04 0a 00`): model array @0x28, model dict @0x30, GPU memory pool info pointer @0xB0
+  (u32 flags, u32 size, u64 offset of the buffer region: index buffers then vertex buffers; offsets in the meshes and
+  vertex buffers are relative to it). FMDL: name @0x08, skeleton @0x18, vertex buffers @0x20, shapes @0x28,
+  materials @0x38, u16 counts @0x68. FVTX: attributes @0x08 (16 bytes each: name, u16 format, u16 offset, u16
+  buffer), buffer sizes @0x30, strides @0x38, region offset u32 @0x48, attribute / buffer count u8 @0x4C / 0x4D,
+  vertex count u32 @0x50. FSHP (0x60): meshes @0x18 (one per LOD, 0x38 each: sub-meshes, index buffer size
+  pointer @0x18, region offset u32 @0x20, primitive 3 = triangles, index format 1 = u16, count, first vertex, u16
+  sub-mesh count), bounding boxes @0x38 (centre + extent, sub-meshes + 1 per LOD), bounding sphere @0x40, u8 mesh
+  count @0x5B. FMAT: textures (names) @0x20, u8 texture count @0xA3. Item models' vertices: `_p0` half x4,
+  `_n0` / `_t0` 10-10-10-2 SNORM, `_u0` UNORM16 x2, `_i0` u8 x4, stride 24; textures are separate files named by
+  the material (`Mt_<item>_Alb` / `_Nrm` / `_Rgh` / `_AO`).
+- BNTX texture info `BRTI`: mip count u16 @0x16, format u32 @0x1C (kind << 8 | 1 UNORM / 2 SNORM / 6 SRGB: 0x34 ASTC
+  8x8 albedo, 0x2F ASTC 5x5 normal, 0x1D BC4 roughness / AO), width / height @0x24 / 0x28, block height log2 in GOBs
+  @0x34 (0 for the item textures), name @0x60, mip offsets @0x70. Block linear (Tegra GOBs), each mip on its own:
+  decoding a BC4 texture with that layout gives the right picture. A solid colour is one ASTC void-extent block.
 
 ## Maps (Banc)
 
