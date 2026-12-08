@@ -224,6 +224,12 @@ class ApModel:
     donor_sizes: dict[str, tuple[str, int]] = field(default_factory=dict)  # path -> (donor path, donor size)
 
 
+def romfs_files() -> set[str]:
+    """The RomFS files `build` reads outside the actor packs (a Longshot 4 RomFS cache must keep them,
+    `longshot_profile.extract`)."""
+    return {f"{model_path(DONOR)}.zs"} | {f"{texture_path(kind, DONOR)}.zs" for kind in TEXTURES}
+
+
 def actor_param_path(name: str = ACTOR) -> str:
     return f"Actor/{name}.engine__actor__ActorParam.bgyml"
 

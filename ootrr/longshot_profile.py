@@ -260,6 +260,12 @@ def _tint_assets() -> set[str]:
     return names
 
 
+def extra_assets() -> set[str]:
+    """Files kept despite their folders: the pot tint's models and textures, the Archipelago model's donor."""
+    from . import ap_model
+    return _tint_assets() | ap_model.romfs_files()
+
+
 def keep_file(name: str, extra: set[str] = frozenset()) -> bool:
     if name in extra:
         return True
@@ -303,23 +309,43 @@ def extract(index_path: Path, log: Callable[[str], None] = print) -> Path:
     index = RomfsIndex(index_path)
     root = cache_root()
     dest = root / index.key
+    extra = extra_assets()
     if _cache_ready(dest, index.key):
+        missing = {name for name in extra if not (dest / name).is_file()}
+        if missing:  # a cache made before these files were kept: add them only
+            index.check_nup()
+            _copy_files(index, sorted(index.files(lambda n: n in missing), key=lambda f: f[1]), dest)
         return dest
     index.check_nup()
-    extra = _tint_assets()
     files = sorted(index.files(lambda n: keep_file(n, extra)), key=lambda f: f[1])  # in .nup order: fewer seeks
     total = sum(f[3] for f in files)
     log(f"Reading the game's files from {index.nup.name} (first time only, {total / 1e6:.0f} MB)...")
     tmp = root / f"{index.key}.part"
     if tmp.exists():
         shutil.rmtree(tmp)
+    _copy_files(index, files, tmp, log, total)
+    (tmp / CACHE_MARK).write_text(json.dumps({"format": CACHE_FORMAT, "key": index.key, "files": len(files),
+                                              "nup": str(index.nup)}), encoding="utf-8")
+    if dest.exists():
+        shutil.rmtree(dest)
+    os.replace(tmp, dest)
+    for old in root.iterdir():  # earlier game builds: not needed any more
+        if old != dest and old.is_dir():
+            shutil.rmtree(old, ignore_errors=True)
+    log(f"Game files ready: {dest}")
+    return dest
+
+
+def _copy_files(index: RomfsIndex, files: list, out_root: Path, log: Callable[[str], None] | None = None,
+                total: int = 0) -> None:
+    """Copies `files` (`RomfsIndex.files` entries) out of the .nup into `out_root`; progress to `log`."""
     done = 0
     step = max(total // 10, 1)
     shown = step
     unzstd = None
     with open(index.nup, "rb") as nup:
         for name, offset, size, stored, zstd in files:
-            out = tmp / name
+            out = out_root / name
             out.parent.mkdir(parents=True, exist_ok=True)
             nup.seek(offset)
             data = nup.read(stored)
@@ -334,20 +360,10 @@ def extract(index_path: Path, log: Callable[[str], None] = print) -> Path:
                     raise ValueError(f"{name}: unpacked to {len(data)} bytes, the index says {size}")
             out.write_bytes(data)
             done += stored
-            if done >= shown:
+            if log is not None and total and done >= shown:
                 log(f"  {done * 100 // total}%")
                 while shown <= done:
                     shown += step
-    (tmp / CACHE_MARK).write_text(json.dumps({"format": CACHE_FORMAT, "key": index.key, "files": len(files),
-                                              "nup": str(index.nup)}), encoding="utf-8")
-    if dest.exists():
-        shutil.rmtree(dest)
-    os.replace(tmp, dest)
-    for old in root.iterdir():  # earlier game builds: not needed any more
-        if old != dest and old.is_dir():
-            shutil.rmtree(old, ignore_errors=True)
-    log(f"Game files ready: {dest}")
-    return dest
 
 
 def resolve_romfs(path: Path | str, log: Callable[[str], None] = print) -> Path:
