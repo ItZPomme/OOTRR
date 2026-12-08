@@ -1530,7 +1530,7 @@ frozen with his gift, Ice Cavern reached over the kept ice sheet, lake still ful
 
 - **Killing Link from an event [game]** (Longshot v4.0.0, 2026-12-07, DeathLink): `Player_Event.EventTriggerHealLife`
   with a negative `Value` (-400 quarter hearts) takes his life to 0 and the game runs its own death (game over
-  screen, Try Again reloads the map). An `EventSystemActor.EventTransition` to `DmF_SY_GameOver` (the steps of its
+  screen, Try Again reloads the map; a bottled fairy revives him instead, the bottle then empty). An `EventSystemActor.EventTransition` to `DmF_SY_GameOver` (the steps of its
   entry `Start_Delayed`) from Navi's way back event did nothing. See docs/ARCHIPELAGO.md, "DeathLink".
 - **Quest-gated invisible walls.** The Water Temple gate switch at the bottom of Lake Hylia
   (`Obj_LakeHrl_SwitchHit_A_01` 4869016827644661009) is wrapped in a `FldObj_AirWall_All` (2935529029587700987,

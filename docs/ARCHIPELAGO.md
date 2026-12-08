@@ -194,12 +194,14 @@ the Launcher's client: `CommonContext.update_death_link`).
   dungeons, while Link is free; elsewhere the death waits; first press 1 s after the write). The way back's event
   (`ModBuilder._mw_pouch_actions`) first branches on that Int: 1 -> set it to 0, then
   `Player_Event.EventTriggerHealLife` (Dampé's race's) with `Value` -400 (`mw_items.DEATH_DAMAGE`, quarter hearts):
-  a real death, so the game's own game over, or a bottled fairy (not tried). The bridge then ignores Link's next
+  a real death, so the game's own game over, or a bottled fairy. The bridge then ignores Link's next
   death for `DEATH_ECHO` (60 s): it is not sent back. A request left at connection is cleared. Already dead when a
   death comes: dropped.
 - **[game]** (Longshot v4.0.0, 2026-12-07, multiworld test mod, `Bridge` on the real game with a fake server): a
   received death killed Link 1.5 s later (life 12 -> 0, "Game Over", Try Again reloads the map with full life), not
-  sent back; a death the bridge did not ask for was sent once, after Try Again. Tried first and dropped: an
+  sent back; a death the bridge did not ask for was sent once, after Try Again. With a fairy in bottle A
+  (`BottleItem` = `Fairy` written through the pipe): the fairy revived Link (life 0, then 12 again 5.6 s later, no
+  loading, bottle empty), and no death was sent, for a received death or his own. Tried first and dropped: an
   `EventTransition` to `DmF_SY_GameOver` (the steps of its entry `Start_Delayed`) from the way back's event: the
   event ran (request cleared), nothing happened.
 
