@@ -7,7 +7,7 @@ pieces, the same as OoTRR's own multiworld (`MULTIWORLD.md`), but with Archipela
 |---|---|
 | **APWorld**: OoTRR's logic in Archipelago's generator (`apworld/ootrr_remake/`, `ootrr/ap_logic.py`, `tools/build_apworld.py`) | done: generates with Archipelago 0.6.8, alone and with other games; **verified by tests and by OoTRR's own checkers**, not played |
 | **Mod from Archipelago's output** (`.apootrr` -> the player's mod, `ootrr/ap_slot.py`, `tools.mw_mod`) | done: built from a real Archipelago output with other games and **verified in the files** (`tools.verify`: 0 errors; texts "You found Hiker's Golden Feather!"); another game's item shows the Archipelago logo (`ootrr/ap_model.py`, **validated in game** 2026-12-07, Longshot test mod: chests and ground); not played |
-| **Client**: the Longshot bridge (`tools/mw_longshot.Bridge`) talking to an Archipelago server (`ootrr/ap_client.py`, `ootrr/websocket_client.py`) | done: items sent and received between two bridges through a real Archipelago 0.6.8 server (fake games); goal on Ganon's final blow; **not played** in Longshot |
+| **Client**: "Ocarina of Time Remake Client" in Archipelago's Launcher (`apworld/ootrr_remake/client.py`, `ootrr/ap_play.py`): connect, the mod is built and installed, Longshot started, the bridge runs; also the bridge on its own (`ootrr/ap_client.py`) | done: in Archipelago 0.6.8 (Windows), connects, builds the mod from the slot data (`tools.verify` 0 errors) and installs it (a test Longshot folder); bridge items checked through a real server with fake games; goal on Ganon's final blow; **not played** in Longshot |
 
 ## Building and installing the APWorld
 
@@ -27,7 +27,11 @@ Ocarina of Time Remake:
   small_keys: any_dungeon
 ```
 
-The options are the randomizer's settings (`settings.SETTINGS`, same names and values; descriptions from there),
+A ready player's YAML, every option described with its values, is attached to each release
+(`OoTRR-Archipelago-template.yaml`, `python -m ootrr.tools.build_apworld --template FILE`, `ap_logic.yaml_template`).
+
+The options are the randomizer's settings (`settings.SETTINGS`, same names and values; titles and descriptions in
+English as the app shows them, `settings_ui`),
 except those in `ap_logic.NOT_OPTIONS`: `logic` (always glitchless), `accessibility` (Archipelago's own:
 full -> all, minimal -> beatable), `free_time_travel` (always on, see below), `precompleted_dungeons` and `hints`
 (not supported in a multiworld yet), and the internal ones. Archipelago's own options (`start_inventory`,
@@ -73,7 +77,34 @@ Checked on 2026-12-07 with a real output (two OoTRR players, A Short Hike, Check
 holding other players' items, 102 of other games) built with the RomFS, `tools.verify` 0 errors, texts read back
 from the mod. Not played.
 
-## Playing: the client
+## Playing: Archipelago's client
+
+Install the `.apworld` (double-click it, or copy it into Archipelago's `custom_worlds`), then in Archipelago's
+Launcher open **Ocarina of Time Remake Client** and connect (`/connect host:port`, your slot name; or the room's
+`archipelago://` link). With the connection the server sends the seed's data (`slot_data["apootrr"]`, the
+`.apootrr` file's content), and the client (`ootrr.ap_play.play`):
+
+1. finds Longshot: the folder the OoTRR app uses (`%APPDATA%/OoTRR/longshot_app.json`), else the installed one;
+   `/longshot <folder>` to choose (`OOTRR_LONGSHOT` for tests);
+2. builds the player's mod with Longshot's game files and installs it as the `OoTRR-Archipelago` mod, unless this seed's mod
+   is already there (`%APPDATA%/OoTRR/archipelago_installed.json`: OoTRR version, seed, slot, data hash); if
+   Longshot runs, it waits for it to close first;
+3. switches `OoTRR-Archipelago` on and every other `OoTRR*` mod off in the profile (`ap_play.activate`), then
+   starts Longshot with its control pipe (`HOS_CONTROL=ootrr-ap`, `HOS_CONTROL_MEM=rw`);
+4. runs the bridge (`tools.mw_longshot`) on the client's connection: `ap_play.ItemsHub` gives it the received
+   items as multiworld messages and sends its `LocationChecks` / goal through the client
+   (log: `%APPDATA%/OoTRR/archipelago/<seed>_P<slot>.log`).
+
+Commands: `/play` (install if needed, start Longshot and the bridge again), `/rebuild` (build the mod again),
+`/longshot [folder]`. The mod builder needs zstandard (and ainb, mmh3), which Archipelago does not ship: the
+`.apworld` holds their wheels (`lib/`, Windows, CPython 3.11-3.13), extracted into Archipelago's cache when the
+client first builds a mod; elsewhere the client says to build the mod with the OoTRR app and the `.apootrr`.
+
+Checked on 2026-12-07 in Archipelago 0.6.8 (frozen, Python 3.13): the Launcher's client connected (stdin and the
+`archipelago://` link), built Alice's and Bob's mods from the slot data into a test Longshot folder (`tools.verify`:
+0 errors), skipped the build when installed again, reported a Longshot that cannot start. Not played in Longshot.
+
+## Playing: the bridge on its own
 
 ```bash
 python -m ootrr.tools.mw_longshot AP_<seed>_P1_Pomme.apootrr --server archipelago.gg:38281 --password PASSWORD

@@ -418,6 +418,70 @@ in-game menu generates its own seeds: plandos only work with the PC mod.
 
 ---
 
+## 6b. Archipelago (preview)
+
+OoTRR can be one of the games of an [Archipelago](https://archipelago.gg) multiworld, with any other games. You play
+in **Longshot 4, on Windows**, and Archipelago's own client does everything: it builds your seed's mod, installs it,
+starts Longshot and sends and receives the items while you play. **Preview**: it works end to end in tests, but no
+seed has been played through yet; tell us what goes wrong.
+
+### Install (once)
+
+1. Install **Archipelago 0.6.8** or newer for Windows (the "Setup" from
+   [Archipelago's releases](https://github.com/ArchipelagoMW/Archipelago/releases)).
+2. Have **Longshot 4** working with your game (section 1). The client uses the Longshot folder set in the OoTRR app
+   if you have one, otherwise the installed Longshot.
+3. Download **`ootrr_remake.apworld`** from the [latest OoTRR release](https://github.com/ItZPomme/OOTRR/releases/latest)
+   and **double-click it**: Archipelago installs it. Or copy it by hand into Archipelago's `custom_worlds` folder
+   (`C:\ProgramData\Archipelago\custom_worlds`). Restart the Archipelago Launcher.
+
+Update OoTRR: download the new `.apworld` and install it the same way (it replaces the old one). Everyone in a room
+should use the same version: the client builds your mod with its own version.
+
+### Create a room (the host)
+
+1. Each player writes a YAML file for their game. For OoTRR, download **`OoTRR-Archipelago-template.yaml`** from the
+   same release as the `.apworld` (or, in the Launcher, **Generate Template Options** and take
+   `Ocarina of Time Remake.yaml`). Set `name:` (your slot name) and change the options you want: each one is
+   described above it, with its possible values; they are the randomizer's settings, as in the app. Time travel is
+   always free in Archipelago.
+2. Put every player's YAML in Archipelago's `Players` folder, then **Generate** in the Launcher. The game is written
+   to Archipelago's `output` folder (`AP_<number>.zip`). The host needs the `.apworld` to generate.
+3. Host the room: **Host** in the Launcher (pick the zip), or upload the zip on
+   [archipelago.gg](https://archipelago.gg/uploads) to get a room on the website. Give the players the address
+   (e.g. `archipelago.gg:38281`) and the password if there is one.
+
+### Play (each OoTRR player)
+
+1. **Close Longshot** (its mod files are locked while it runs).
+2. In the Archipelago Launcher, open **Ocarina of Time Remake Client** (in the clients list).
+3. At the top of the client, type the room's address and click **Connect**, then type your **slot name** (the
+   `name:` of your YAML) and the password if asked. A room link from the website (`archipelago://...`) also works.
+4. The client then:
+   - builds your mod with Longshot's game files (the first time takes a minute) and installs it as Longshot's
+     `OoTRR-Archipelago` mod (the app's `OoTRR` mod is kept);
+   - switches `OoTRR-Archipelago` on and the other OoTRR mods off;
+   - starts Longshot: **start a new game** (or load this seed's save).
+5. **Keep the client open while you play.** It sends the locations you find, gives you the items others find for
+   you (Navi tells you who sent them), and when you **beat Ganon** (the final blow with the Master Sword) your
+   goal is sent to the room. Other games' items in your world show the Archipelago logo.
+
+Later: open the client and connect again. If this seed's mod is still installed, it is not built again; Longshot is
+started and the items received while you were away are given.
+
+Client commands (type them in the client's bottom bar):
+
+| Command | What it does |
+|---|---|
+| `/play` | Installs the mod if needed, starts Longshot and the link with the game again (e.g. after closing Longshot). |
+| `/rebuild` | Builds and installs the mod again (close Longshot first). |
+| `/longshot <folder>` | Uses this Longshot folder (Longshot 4: its profile folder). Without a folder: shows the one used. |
+
+Limits for now: Windows only; the client leaves only `OoTRR-Archipelago` on (to play a solo seed again, install it from the app, which switches
+`OoTRR` back on);
+the room only learns about the locations of your world that hold another player's item (so `!collect` and trackers
+do not see your own items); not played through yet. More details: [`ARCHIPELAGO.md`](ARCHIPELAGO.md).
+
 ## 7. Saves
 
 Games are in the emulator's saves. To keep a copy (emulator closed):

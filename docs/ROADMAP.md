@@ -232,9 +232,12 @@ and play) is validated in game on one PC.
 **Archipelago**: see [`ARCHIPELAGO.md`](ARCHIPELAGO.md). The APWorld generates with Archipelago 0.6.8 (alone and with
 other games; checked by tests and by OoTRR's checkers, time travel always free), and a player's mod is built from its
 `.apootrr` output (`tools.mw_mod`, verified in the files); the Longshot bridge talks to an Archipelago server
-(`ap_client.py`, checked with a real server and fake games). **To do**: a game played through in Longshot (the goal
+(`ap_client.py`, checked with a real server and fake games), and Archipelago's Launcher has an "Ocarina of Time Remake
+Client" that builds, installs and starts the seed (`ap_play.py`; checked in Archipelago 0.6.8 with a test Longshot
+folder; Windows only: zstandard wheels). **To do**: a game played through in Longshot (the goal
 on Ganon's final blow is read in the files only), reporting every found location (not only other players' items: `!collect`,
-trackers), the Archipelago model for other games' items, Archipelago in the app's Multiworld window.
+trackers), the Archipelago model for other games' items, the Launcher's client on Linux, a rare generation failure seen once
+("No more spots": Deku Stick Capacity (30) left for HF Deku Scrub Heart Piece, 2026-12-07).
 
 **Archipelago item model**: `tools/make_ap_model.py` builds a 3D model of the Archipelago logo (six rounded pieces,
 the logo's colours, ~17k triangles) into `ootrr/assets/archipelago/` (glTF `.glb`, OBJ + MTL, preview PNG), and

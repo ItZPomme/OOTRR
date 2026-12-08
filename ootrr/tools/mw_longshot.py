@@ -331,11 +331,17 @@ class Retry(Exception):
     """Not ready yet (Longshot not started, server not reachable): try again a bit later."""
 
 
-def run(args, echo: Callable[[str], None] = print, stop: threading.Event | None = None) -> int:
-    """The bridge until Longshot or the server goes away (BridgeError / Retry / OSError), or `stop` is set."""
+def run(args, echo: Callable[[str], None] = print, stop: threading.Event | None = None,
+        connect: Callable[[queue.Queue], Any] | None = None) -> int:
+    """The bridge until Longshot or the server goes away (BridgeError / Retry / OSError), or `stop` is set.
+    `args.data` / `args.ap`: the player's data instead of `args.file` (Archipelago's client, `ap_play`);
+    `connect(inbox)`: the server link instead of a connection to `args.server`."""
     from ..longshot_control import Longshot
 
-    data, ap = load(args.file, args.slot)
+    if getattr(args, "data", None) is not None:
+        data, ap = args.data, getattr(args, "ap", None)
+    else:
+        data, ap = load(args.file, args.slot)
     slot = data.slot + 1
     watch = mw.remote_watch(data)
     server = args.server or (AP_DEFAULT_SERVER if ap else f"127.0.0.1:{P.DEFAULT_PORT}")
@@ -348,7 +354,9 @@ def run(args, echo: Callable[[str], None] = print, stop: threading.Event | None 
     if game.call("status").get("protocol") != 1:
         echo("warning: Longshot's control protocol is not 1: this bridge may not understand it")
     try:
-        if ap is not None:
+        if connect is not None:
+            link = connect(inbox)
+        elif ap is not None:
             from ..ap_client import ApLink
             link = ApLink(server, inbox, ap, getattr(args, "password", None))
         else:
@@ -356,8 +364,7 @@ def run(args, echo: Callable[[str], None] = print, stop: threading.Event | None 
     except OSError as exc:
         game.close()
         raise Retry(f"cannot reach the server {server}: {exc}") from None
-    path = Path(args.file)
-    log = Log(args.log or path.with_name(f"{path.stem}_p{slot}.log"), echo=echo)
+    log = Log(args.log or Path(args.file).with_name(f"{Path(args.file).stem}_p{slot}.log"), echo=echo)
     bridge = Bridge(game, watch, data.room_hash, slot, data.names, link.send, say=log, label=labeller(args.romfs),
                     fixed=mw.fixed_chains(data), incoming=data.incoming)
     echo(f"{'Archipelago' if ap else 'multiworld'} {bridge.room_hash}, player {slot} {bridge.names[slot - 1]}: {len(watch)} locations watched")
@@ -387,16 +394,18 @@ def run(args, echo: Callable[[str], None] = print, stop: threading.Event | None 
     return 0
 
 
-def run_until_stopped(file: str | Path, server: str | None, stop: threading.Event,
+def run_until_stopped(file: str | Path | None, server: str | None, stop: threading.Event,
                       echo: Callable[[str], None] = print, pipe: str = "1", every: int = 10, log: str | None = None,
-                      romfs: str | None = None, password: str | None = None) -> None:
-    """The bridge again and again (Longshot restarted, connection lost...) until `stop` is set; for the app."""
-    args = argparse.Namespace(file=str(file), slot=None, server=server, pipe=pipe, every=every, log=log, romfs=romfs,
-                              password=password)
+                      romfs: str | None = None, password: str | None = None, data: mw.SlotData | None = None,
+                      ap: Any = None, connect: Callable[[queue.Queue], Any] | None = None) -> None:
+    """The bridge again and again (Longshot restarted, connection lost...) until `stop` is set; for the app (and
+    Archipelago's client: `data`, `ap`, `connect`, see `run`)."""
+    args = argparse.Namespace(file=None if file is None else str(file), slot=None, server=server, pipe=pipe,
+                              every=every, log=log, romfs=romfs, password=password, data=data, ap=ap)
     waiting = None
     while not stop.is_set():
         try:
-            run(args, echo, stop)
+            run(args, echo, stop, connect)
         except Retry as exc:
             if str(exc) != waiting:  # say it once, not every 5 s
                 echo(str(exc))

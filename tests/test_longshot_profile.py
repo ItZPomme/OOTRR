@@ -54,6 +54,7 @@ class LongshotProfileTest(unittest.TestCase):
                       "Pack/Actor/Npc.pack.zs": b"pack",
                       "Tex/Big_Alb.bntx.zs": b"texture",
                       "Tex/Rock_Pot_A_Alb.bntx.zs": b"pot texture",
+                      "Model/Item_ClaimCheck.Item_ClaimCheck.bfres.zs": b"claim check",
                       "Event/Movie/Intro.mp4": b"movie"}
         self.nup = root / "game.nup"
         self.files["Pack/Actor/Packed.pack.zs"] = b"packed " * 100
@@ -93,12 +94,30 @@ class LongshotProfileTest(unittest.TestCase):
         self.assertEqual((romfs / "Pack" / "Actor" / "Npc.pack.zs").read_bytes(), b"pack")
         self.assertEqual((romfs / "Pack" / "Actor" / "Packed.pack.zs").read_bytes(), b"packed " * 100)  # zstd in the .nup
         self.assertTrue((romfs / "Tex" / "Rock_Pot_A_Alb.bntx.zs").is_file())  # the pot tint reads it
+        self.assertTrue((romfs / "Model" / "Item_ClaimCheck.Item_ClaimCheck.bfres.zs").is_file())  # ap_model's donor
         self.assertFalse((romfs / "Tex" / "Big_Alb.bntx.zs").exists())
         self.assertFalse((romfs / "Event" / "Movie").exists())
         self.assertEqual(lp.cached_romfs(self.profile), romfs)
         self.assertEqual(lp.resolve_romfs(self.profile, log=self.fail), romfs)  # once only
         plain = Path(self.tmp.name) / "romfs"
         self.assertEqual(lp.resolve_romfs(plain), plain)
+
+    def test_older_cache_gets_the_new_files(self):
+        """A cache made before a file was kept gets it added, without reading the .nup again."""
+        romfs = lp.resolve_romfs(self.profile, log=lambda _: None)
+        donor = romfs / "Model" / "Item_ClaimCheck.Item_ClaimCheck.bfres.zs"
+        donor.unlink()
+        self.assertEqual(lp.resolve_romfs(self.profile, log=self.fail), romfs)
+        self.assertEqual(donor.read_bytes(), b"claim check")
+
+    def test_archipelago_mod_switched_on(self):
+        """Archipelago's client: its own mod on, the other OoTRR mods (the app's, test mods) off, others untouched."""
+        from ootrr import ap_play
+        said = []
+        ap_play.activate(self.profile, said.append)
+        mods = {m["id"]: m.get("on") for m in json.loads((self.profile / "profile.json").read_text(encoding="utf-8"))["mods"]}
+        self.assertEqual(mods, {"local/OoTRR-essai": False, "someone/other": True, f"local/{ap_play.MOD_NAME}": True})
+        self.assertIn("on", said[0])
 
     def test_other_game_file(self):
         self.nup.write_bytes(b"NUP\x01" + bytes(0x200))

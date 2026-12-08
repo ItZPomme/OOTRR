@@ -56,6 +56,25 @@ class TableTest(unittest.TestCase):
 
 
 class OptionsTest(unittest.TestCase):
+    def test_yaml_template(self):
+        """Every option once, at its default, under the game's section (checked in Archipelago 0.6.8: generates
+        unchanged, and with edited values)."""
+        text = ap_logic.yaml_template()
+        lines = text.splitlines()
+        self.assertIn(f"game: {ap_logic.GAME}", lines)
+        self.assertIn(f"{ap_logic.GAME}:", lines)
+        for spec in ap_logic.option_specs():
+            value = spec["default"]
+            value = "true" if value is True else "false" if value is False else str(value)
+            self.assertEqual(lines.count(f"  {spec['name']}: {value}"), 1, spec["name"])
+        self.assertFalse([line for line in lines if "\t" in line])
+        try:
+            import yaml
+        except ImportError:
+            return
+        data = yaml.safe_load(text)
+        self.assertEqual(set(data[ap_logic.GAME]), {s["name"] for s in ap_logic.option_specs()})
+
     def test_specs(self):
         specs = ap_logic.option_specs()
         names = {s["name"] for s in specs}
@@ -149,12 +168,21 @@ class BuildTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = build_apworld.build(Path(tmp) / "ootrr_remake.apworld")
             with zipfile.ZipFile(out) as zf:
-                names = set(zf.namelist())
+                order = zf.namelist()
+                names = set(order)
                 manifest = json.loads(zf.read("ootrr_remake/archipelago.json"))
             self.assertIn("ootrr_remake/__init__.py", names)
             self.assertIn("ootrr_remake/ootrr_core/data/archipelago.json", names)
             self.assertIn("ootrr_remake/ootrr_core/data/world/chests.json", names)
-            self.assertFalse([n for n in names if n.endswith((".pyc", "modbuild.py")) or "/formats/" in n])
+            # the client: the mod builder, the bridge, the libraries Archipelago does not ship
+            for name in ("client.py", "ootrr_core/modbuild.py", "ootrr_core/ap_play.py", "ootrr_core/formats/zs.py",
+                         "ootrr_core/tools/mw_longshot.py", "ootrr_core/tools/events.py",
+                         "ootrr_core/assets/archipelago/logo_mesh.bin"):
+                self.assertIn(f"ootrr_remake/{name}", names)
+            self.assertTrue([n for n in names if n.startswith("ootrr_remake/lib/zstandard-")])
+            self.assertFalse([n for n in names if n.endswith(".pyc") or "/tools/" in n and "app" in n.rsplit("/", 1)[1]])
+            # Archipelago reads the first archipelago.json: the manifest, not the id table
+            self.assertEqual(next(n for n in order if n.endswith("archipelago.json")), "ootrr_remake/archipelago.json")
             self.assertEqual(manifest["game"], ap_logic.GAME)
 
 

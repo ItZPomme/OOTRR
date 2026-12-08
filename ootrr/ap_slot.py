@@ -42,6 +42,7 @@ class ApSlot:
     slot: int  # Archipelago slot number (from 1)
     version: str  # OoTRR version that generated it
     foreign: dict[str, dict[str, Any]] = field(default_factory=dict)  # location -> another game's item (raw)
+    raw: dict[str, Any] = field(default_factory=dict)  # the file's content
 
 
 def from_json(raw: dict[str, Any]) -> ApSlot:
@@ -69,7 +70,7 @@ def from_json(raw: dict[str, Any]) -> ApSlot:
     incoming = [(int(sender) - 1, str(item)) for sender, item in raw.get("incoming", ())]
     data = SlotData(str(raw["seed_name"]), own, names, dict(raw["settings"]), int(raw["seed"]), 1, placements,
                     incoming, None, dict(raw.get("entrances") or {}))
-    return ApSlot(data, str(raw["seed_name"]), slot, str(raw.get("ootrr_version", "")), foreign)
+    return ApSlot(data, str(raw["seed_name"]), slot, str(raw.get("ootrr_version", "")), foreign, raw)
 
 
 def load(path: str | Path) -> ApSlot:

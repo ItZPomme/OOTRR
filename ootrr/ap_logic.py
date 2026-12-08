@@ -146,12 +146,18 @@ def assign_ids(raw: dict[str, Any], data_dir: Path | str = DATA_DIR) -> list[str
 
 def option_specs() -> list[dict[str, Any]]:
     """The randomizer settings offered as Archipelago options, in `settings.SETTINGS` order:
-    {"name", "kind": "toggle" | "choice" | "range", "default", "choices" | "range", "doc"}."""
+    {"name", "kind": "toggle" | "choice" | "range", "default", "choices" | "range", "title", "doc", "labels"}:
+    title, description and value labels as the app shows them (`settings_ui`, English)."""
+    from . import settings_ui
     specs = []
     for name, (default, allowed, doc) in settings_mod.SETTINGS.items():
         if name in NOT_OPTIONS:
             continue
-        spec: dict[str, Any] = {"name": name, "default": default, "doc": doc}
+        try:
+            title, doc = settings_ui.title(name), settings_ui.caption(name)
+        except KeyError:
+            title = name.replace("_", " ").title()
+        spec: dict[str, Any] = {"name": name, "default": default, "title": title, "doc": doc}
         if allowed is bool:
             spec["kind"] = "toggle"
         elif allowed is int:
@@ -160,8 +166,43 @@ def option_specs() -> list[dict[str, Any]]:
         else:
             spec["kind"] = "choice"
             spec["choices"] = list(allowed)
+            spec["labels"] = {str(v): settings_ui.value_label(name, v) for v in allowed}
         specs.append(spec)
     return specs
+
+
+def yaml_template(player: str = "Player{number}") -> str:
+    """A player's YAML for Archipelago, every option at its default with its description and values (the
+    `.apworld`'s companion in each release: `tools.build_apworld --template`)."""
+    def scalar(value: Any) -> str:
+        return "true" if value is True else "false" if value is False else str(value)
+
+    lines = [
+        f"# {GAME}: a player's options for Archipelago. Rename the file, set your name, change what you want,",
+        "# then put it in Archipelago's Players folder. Values: the default is written; the others are listed above",
+        "# each option. Time travel is always free in Archipelago. Guide: docs/GUIDE.md, section 6b.",
+        "",
+        f"name: {player}  # your slot name (16 characters max)",
+        f"game: {GAME}",
+        "description: OoTRR (Ocarina of Time Remake randomizer)",
+        "",
+        f"{GAME}:",
+        "  # Archipelago's own options: progression_balancing, accessibility (full: all locations reachable;",
+        "  # minimal: only the goal), local_items, non_local_items, start_inventory, exclude_locations, ...",
+    ]
+    for spec in option_specs():
+        lines.append("")
+        lines.append(f"  # {spec['title']}: {spec['doc']}")
+        if spec["kind"] == "choice":
+            for value in spec["choices"]:
+                lines.append(f"  #   {value}: {spec['labels'][str(value)]}")
+        elif spec["kind"] == "range":
+            lo, hi = spec["range"]
+            lines.append(f"  #   {lo} to {hi}")
+        else:
+            lines.append("  #   true / false")
+        lines.append(f"  {spec['name']}: {scalar(spec['default'])}")
+    return "\n".join(lines) + "\n"
 
 
 def resolve_settings(values: Mapping[str, Any], seed: int, accessibility_full: bool = True) -> dict[str, Any]:

@@ -105,7 +105,7 @@ OUTPUT_FORMAT = 1  # .apootrr format: ootrr_core/ap_slot.FORMAT must match
 
 def _option_class(spec: dict[str, Any]) -> type:
     name = "".join(part.capitalize() for part in spec["name"].split("_"))
-    attrs: dict[str, Any] = {"__doc__": spec["doc"], "display_name": spec["name"].replace("_", " ").title()}
+    attrs: dict[str, Any] = {"__doc__": spec["doc"], "display_name": spec.get("title") or spec["name"]}
     if spec["kind"] == "toggle":
         return type(name, (DefaultOnToggle if spec["default"] else Toggle,), attrs)
     if spec["kind"] == "range":
@@ -314,13 +314,25 @@ class OoTRRWorld(World):
 
     # ---- output
     def fill_slot_data(self) -> dict[str, Any]:
+        """`apootrr`: the seed data the client builds the player's mod from (an `.apootrr` file's content)."""
         return {"ootrr_version": _core.__version__, "settings": self.core_settings, "seed": self.core_seed,
-                "entrances": dict(self.core.entrances)}
+                "entrances": dict(self.core.entrances), "apootrr": self.output_data()}
 
     def generate_output(self, output_directory: str) -> None:
-        """`<name>.apootrr` (read by `ootrr_core/ap_slot.py`): what the OoTRR app needs to build this player's mod.
-        Own items by actor; another player's item by slot, name, game and classification (plus its actor when it is
-        an OoTRR item); `incoming`: [sender slot, actor] of this player's items in other worlds (Navi's balloons)."""
+        """`<name>.apootrr` (read by `ootrr_core/ap_slot.py`): the same data as the client gets in its slot data,
+        for building the mod by hand (`tools.mw_mod`)."""
+        path = os.path.join(output_directory, f"{self.multiworld.get_out_file_name_base(self.player)}.apootrr")
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(self.output_data(), fh, indent=1, ensure_ascii=False)
+
+    _output: dict[str, Any] | None = None
+
+    def output_data(self) -> dict[str, Any]:
+        """What OoTRR needs to build this player's mod. Own items by actor; another player's item by slot, name,
+        game and classification (plus its actor when it is an OoTRR item); `incoming`: [sender slot, actor] of this
+        player's items in other worlds (Navi's balloons)."""
+        if self._output is not None:
+            return self._output
         mw, me = self.multiworld, self.player
         placements: dict[str, Any] = {}
         for loc in mw.get_locations(me):
@@ -358,6 +370,29 @@ class OoTRRWorld(World):
                       if not self.core.locations[name].shuffle},
             "incoming": incoming,
         }
-        path = os.path.join(output_directory, f"{mw.get_out_file_name_base(me)}.apootrr")
-        with open(path, "w", encoding="utf-8") as fh:
-            json.dump(data, fh, indent=1, ensure_ascii=False)
+        self._output = data
+        return data
+
+
+# ---- the client, in Archipelago's Launcher ---------------------------------------------------------------------------
+
+def launch_client(*args: str) -> None:
+    from .client import launch
+    try:
+        from worlds.LauncherComponents import launch as launch_component
+    except ImportError:  # older Archipelago
+        from worlds.LauncherComponents import launch_subprocess as launch_component
+    launch_component(launch, name="OoTRRClient", args=args)
+
+
+try:
+    from worlds.LauncherComponents import Component, Type, components
+    try:
+        _component = Component(f"{GAME} Client", func=launch_client, component_type=Type.CLIENT, game_name=GAME,
+                               supports_uri=True, description="Builds your mod, starts Longshot and plays OoTRR "
+                                                              "in the room.")
+    except TypeError:  # older Component
+        _component = Component(f"{GAME} Client", func=launch_client, component_type=Type.CLIENT)
+    components.append(_component)
+except ImportError:  # a test harness without the Launcher
+    pass

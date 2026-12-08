@@ -60,7 +60,7 @@ def game_item_names(romfs: Path | str | None, lang: str = "USen") -> dict[str, s
 def default_romfs() -> Path | None:
     """Longshot's own RomFS when Longshot is installed (the same texts as the update the mods are built from)."""
     try:
-        from .tools.longshot_app import find_longshot
+        from .tools.longshot_support import find_longshot
     except ImportError:
         return None
     from .longshot_profile import cached_romfs, is_profile

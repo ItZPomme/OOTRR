@@ -5,6 +5,7 @@ child / adult logic, "assumed fill" placement that guarantees beatable seeds, sp
 **LayeredFS mod** (modified files only): the original game files are never touched and are not in this repository.
 
 **To play** (installation, menu settings, spoiler, troubleshooting): [`docs/GUIDE.md`](docs/GUIDE.md).
+**On Archipelago** (install the `.apworld`, create a room, play with the client): [`docs/GUIDE.md`, section 6b](docs/GUIDE.md#6b-archipelago-preview).
 
 Contributors and AI agents: start with [`AGENTS.md`](AGENTS.md), then
 [`docs/GAME_KNOWLEDGE.md`](docs/GAME_KNOWLEDGE.md), [`docs/FORMATS.md`](docs/FORMATS.md),

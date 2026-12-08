@@ -71,13 +71,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      # the Archipelago world only needs the logic (standard library): no dependency to install
+      # the Archipelago world: no dependency to install (pip downloads the client's wheels); a player's YAML template
       - name: Build the Archipelago world
-        run: python -m ootrr.tools.build_apworld --out output/apworld/ootrr_remake.apworld
+        run: python -m ootrr.tools.build_apworld --out output/apworld/ootrr_remake.apworld --template output/apworld/OoTRR-Archipelago-template.yaml
       - uses: actions/upload-artifact@v4
         with:
           name: apworld-assets
-          path: output/apworld/*.apworld
+          path: |
+            output/apworld/*.apworld
+            output/apworld/*.yaml
           if-no-files-found: error
 
   upload:
