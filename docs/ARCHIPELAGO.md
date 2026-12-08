@@ -57,7 +57,7 @@ player's item keeps its model and the game's name for it; another game's item is
 ### The Archipelago model
 
 `ModBuilder._look`: a remote item that is neither an actor of the game nor an OoTRR item (`ap_logic` table; OoTRR's
-dungeon keys `OoTRR_SmallKey_*` have no actor and keep the key's look) is another game's item, shown with the
+dungeon keys `OoTRR_SmallKey_*` / `OoTRR_BossKey_*` have no actor: the game's key models) is another game's item, shown with the
 pseudo actor `Obj_Archipelago`. `ootrr/ap_model.py` builds it from the player's RomFS when the mod is built (no game
 file in the repository): the Claim Check's model (`Item_ClaimCheck`: one shape, one material) renamed to
 `Obj_Archipelago` and its mesh replaced by the logo of `tools/make_ap_model.py` (0.42 m tall), its four textures
