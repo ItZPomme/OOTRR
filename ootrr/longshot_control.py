@@ -187,6 +187,64 @@ class Longshot:
         addr = self.bool_address(name_or_hash)
         return None if addr is None else bool(self.read(addr, 1)[0])
 
+    # ---- many values at once: the reads of one step in one `mem_read_many` (one game frame), not one frame each ----
+    # Longshot v4.0.0 (2026-12-07): at most 64 ranges per mem_read_many; pipelined mem_reads fail past ~7 in flight
+    # ("busy: too many memory requests")
+    READ_MANY = 64
+
+    def _batch_reads(self, reads: list[tuple[int, int]]) -> list[bytes]:
+        out: list[bytes] = []
+        for i in range(0, len(reads), self.READ_MANY):
+            ranges = [{"addr": a, "size": n} for a, n in reads[i:i + self.READ_MANY]]
+            reply = self.call("mem_read_many", ranges=ranges)
+            # one range: answered as a mem_read (addr, size, data at the top level)
+            out += [bytes.fromhex(r["data"]) for r in reply.get("ranges", [reply])]
+        return out
+
+    def _lookup_many(self, hashes: list[int], mgr: int, table_off: int, size_off: int) -> dict[int, int | None]:
+        """`_lookup` for many hashes, probing them all together, one batch per probe step."""
+        table, size = self.u64(mgr + table_off), self.u32(mgr + size_off)
+        found: dict[int, int | None] = {h: None for h in hashes}
+        if not table or not size:
+            return found
+        pending = {h: h % size for h in dict.fromkeys(hashes)}
+        for _ in range(size):
+            if not pending:
+                break
+            order = list(pending)
+            slots = self._batch_reads([(table + pending[h] * 8, 8) for h in order])
+            for h, slot in zip(order, slots):
+                at = int.from_bytes(slot[:4], "little")
+                if at == h:
+                    found[h] = int.from_bytes(slot[4:], "little")
+                    del pending[h]
+                elif at == 0:
+                    del pending[h]
+                else:
+                    pending[h] = pending[h] + 1 if pending[h] + 1 < size else 0
+        return found
+
+    def _get_many(self, names: list[str], table_off: int, size_off: int, entries_off: int, entry_size: int,
+                  value_off: int, width: int) -> dict[str, bytes | None]:
+        mgr = self.gamedata_manager()
+        hashes = {name: flag_hash(name) for name in names}
+        index = self._lookup_many(list(hashes.values()), mgr, table_off, size_off)
+        known = [name for name in names if index[hashes[name]] is not None]
+        entries = self.u64(mgr + entries_off) if known else 0
+        data = self._batch_reads([(entries + index[hashes[n]] * entry_size + value_off, width) for n in known])
+        out: dict[str, bytes | None] = dict.fromkeys(names)
+        out.update(zip(known, data))
+        return out
+
+    def get_ints(self, names: list[str]) -> dict[str, int | None]:
+        """`get_int` of many names, in a few batches (a scan of every watched Int: ~30 s one by one)."""
+        raw = self._get_many(names, INT_TABLE, INT_TABLE_SIZE, INT_ENTRIES, INT_ENTRY_SIZE, INT_VALUE, 4)
+        return {n: None if v is None else int.from_bytes(v, "little", signed=True) for n, v in raw.items()}
+
+    def get_bools(self, names: list[str]) -> dict[str, bool | None]:
+        raw = self._get_many(names, BOOL_TABLE, BOOL_TABLE_SIZE, BOOL_ENTRIES, BOOL_ENTRY_SIZE, BOOL_VALUE, 1)
+        return {n: None if v is None else bool(v[0]) for n, v in raw.items()}
+
     def get_enum(self, name_or_hash: str | int, values: tuple[str, ...]) -> str | None:
         """Current raw name of an Enum among `values` (entries at manager + 0x258, 0x38 bytes: default at +0x18,
         current at +0x1c, saved copy at +0x20) [game: LiftGrade Low after a write, 2026-11-26]; None if it is none

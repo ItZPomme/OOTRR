@@ -79,9 +79,11 @@ POUCH_ACTION_TIMEOUT = 300.0
 # The bridge calls Navi itself (pipe `press`, D-pad right) on the maps that have a way-back event, while Link is free,
 # again after this many seconds without an acknowledgement
 POUCH_ACTION_PRESS_EVERY = 10.0
-# seconds between two rounds of the work that reads the game (received items, Navi, DeathLink): a GameData read takes
-# ~100 ms (7-8 pipe calls, one game frame each) and the events come every 10 frames, so doing it on every event left
-# the bridge minutes behind the game (seen 2026-12-07: deaths and items given ~5 minutes late)
+# seconds between two rounds of the work that reads the game (received items, Navi, DeathLink). A GameData read takes
+# ~100 ms (7-8 pipe calls, one game frame each). Seen 2026-12-07 (Archipelago, Longshot v4.0.0): deaths sent ~5
+# minutes late. The scan after each loading read every watched value one by one (15-40 s, events piling up), then
+# every queued event cost a read again: the bridge fell further behind with each map change. Now the scan is
+# batched (`Longshot.get_ints`, 0.3 s for ~200 values) and a backlog of events is gone through without reads.
 APPLY_EVERY = 0.5
 # DeathLink: seconds Link's life stays at 0 before it is a death (a fairy brings him back sooner; Retry is a loading)
 DEATH_CONFIRM = 12.0
