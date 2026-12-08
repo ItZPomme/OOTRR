@@ -282,9 +282,9 @@ class ModBuilder:
             if flow == self.ESCAPE_FLOW and "Dm_Kakariko_0025" in timeline_skips.get(flow, ()):
                 new, escape_report = self._fire_warp(new)
                 report += escape_report
-            if self.given_flags and flow == self.DAMPE_FLOW:
-                new, given_report = self._given_flag(new, flow, *self.DAMPE_GIVEN)
-                report += given_report
+            if flow == self.DAMPE_FLOW:
+                new, dampe_report = self._dampe_edits(new)
+                report += dampe_report
             if self.given_flags and flow == self.WINDMILL_FLOW:
                 new, given_report = self._given_flag(new, flow, *self.WINDMILL_GIVEN)
                 report += given_report
@@ -294,9 +294,6 @@ class ModBuilder:
             if (self.ground_chains or self.pot_own or self.pot_generic) and flow in self.GROUND_FLOWS:
                 new, ground_report = self._progressive_ground(new, self.GROUND_FLOWS[flow])
                 report += [f"{flow}: {r}" for r in ground_report]
-            if flow == self.DAMPE_FLOW:
-                new, dampe_report = self._dampe_exit(new)
-                report += dampe_report
             if self.skip_collapse and flow == self.COLLAPSE_FLOW:
                 new, collapse_report = self._skip_tower_collapse(new)
                 report += collapse_report
@@ -1196,7 +1193,10 @@ class ModBuilder:
         for event, (_row, flow_name, entry, counter) in sorted(self.mw_keep_copies.items()):
             src = folder / f"{flow_name}.bfevfl.zs"
             raw = self.codec.decompress(src)
-            flow = rename_flow(raw, flow_name, event)  # its own name first (the copy must name itself)
+            flow = raw
+            if flow_name == self.DAMPE_FLOW:  # the same script as the race's own, edits included
+                flow, _ = self._dampe_edits(flow)
+            flow = rename_flow(flow, flow_name, event)  # its own name first (the copy must name itself)
             flow, set_int = self._gift_int_nodes(flow)
             new, _ = insert_flow(flow, entry, [dict(set_int, set={"GameDataName": counter, "Value": 1}, next="old")])
             src_rel = src.relative_to(self.romfs).as_posix()[:-3]
@@ -2739,6 +2739,16 @@ class ModBuilder:
     # ramène Link dehors : copie du changement de zone de la chute (étape 70 : Graveyard_Adult, point 4)
     DAMPE_FLOW = "MiniGame_DampeRace"
     DAMPE_SUGGEST_EXIT, DAMPE_WARP = 260, 70
+
+    def _dampe_edits(self, flow: bytes) -> tuple[bytes, list[str]]:
+        """Every change made to Dampé's race script: the "Hookshot given" flag (given_flags), then the exit without
+        the Hookshot. Also applied to the Archipelago copies of its chest event (`_write_keep_copies`): a copy made
+        from the vanilla file never set OoTRR.DampeHookshot, so the race stayed at its first prize (no Heart Piece)."""
+        report: list[str] = []
+        if self.given_flags:
+            flow, report = self._given_flag(flow, self.DAMPE_FLOW, *self.DAMPE_GIVEN)
+        flow, exit_report = self._dampe_exit(flow)
+        return flow, report + exit_report
 
     def _dampe_exit(self, flow: bytes) -> tuple[bytes, list[str]]:
         from .formats.evfl import find_query, insert_flow
