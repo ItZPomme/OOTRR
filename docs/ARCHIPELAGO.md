@@ -8,7 +8,7 @@ pieces, the same as OoTRR's own multiworld (`MULTIWORLD.md`), but with Archipela
 | **APWorld**: OoTRR's logic in Archipelago's generator (`apworld/ootrr_remake/`, `ootrr/ap_logic.py`, `tools/build_apworld.py`) | done: generates with Archipelago 0.6.8, alone and with other games; **verified by tests and by OoTRR's own checkers**, not played |
 | **Mod from Archipelago's output** (`.apootrr` -> the player's mod, `ootrr/ap_slot.py`, `tools.mw_mod`) | done: built from a real Archipelago output with other games and **verified in the files** (`tools.verify`: 0 errors; texts "You found Hiker's Golden Feather!"); another game's item shows the Archipelago logo (`ootrr/ap_model.py`, **validated in game** 2026-12-07, Longshot test mod: chests and ground); not played |
 | **Client**: "Ocarina of Time Remake Client" in Archipelago's Launcher (`apworld/ootrr_remake/client.py`, `ootrr/ap_play.py`): connect, the mod is built and installed, Longshot started, the bridge runs; also the bridge on its own (`ootrr/ap_client.py`) | done: in Archipelago 0.6.8 (Windows), connects, builds the mod from the slot data (`tools.verify` 0 errors) and installs it (a test Longshot folder); bridge items checked through a real server with fake games; goal on Ganon's final blow; **not played** in Longshot |
-| **DeathLink** (YAML `death_link`): Link's deaths sent to the room, the others' deaths kill Link | done: bridge and both clients covered by tests with fake games and fake servers, **validated in game** (Longshot, 2026-12-07, the bridge's logic on a test mod: a received death kills Link, the game over and Try Again; Link's own death sent once, the received one not sent back); not yet through a real Archipelago room |
+| **DeathLink** (YAML `death_link`): Link's deaths sent to the room, the others' deaths kill Link | done: bridge and both clients covered by tests with fake games and fake servers, **validated in game** (Longshot, 2026-12-07, the bridge's logic on a test mod: a received death kills Link, the game over and Try Again; Link's own death sent once, the received one not sent back); **validated in a real room** (archipelago.gg, two OoTRR players, 0.32.0: deaths and items arrive at once) |
 
 ## Building and installing the APWorld
 
@@ -214,6 +214,10 @@ the Launcher's client: `CommonContext.update_death_link`).
   loading, bottle empty), and no death was sent, for a received death or his own. Tried first and dropped: an
   `EventTransition` to `DmF_SY_GameOver` (the steps of its entry `Start_Delayed`) from the way back's event: the
   event ran (request cleared), nothing happened.
+- **[game]** in a real room (archipelago.gg, two OoTRR players on the Launcher's client, 2026-12-07): with 0.30.0 the
+  deaths reached the room ~5 minutes late (the bridge behind the game after map changes, see
+  `mw_longshot.APPLY_EVERY`); with 0.32.0 (batched scan, `Longshot.get_ints`) deaths and received items arrive at
+  once.
 
 ## How it works
 

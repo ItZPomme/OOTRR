@@ -234,7 +234,7 @@ other games; checked by tests and by OoTRR's checkers, time travel always free),
 `.apootrr` output (`tools.mw_mod`, verified in the files); the Longshot bridge talks to an Archipelago server
 (`ap_client.py`, checked with a real server and fake games), and Archipelago's Launcher has an "Ocarina of Time Remake
 Client" that builds, installs and starts the seed (`ap_play.py`; checked in Archipelago 0.6.8 with a test Longshot
-folder; Windows only: zstandard wheels). DeathLink (YAML `death_link`; validated in game with the bridge and a fake server, not yet through a real room).
+folder; Windows only: zstandard wheels). DeathLink (YAML `death_link`; validated in game, in a real room with 0.32.0).
 **To do**: a game played through in Longshot (the goal
 on Ganon's final blow is read in the files only), the own-item locations reported to the room (every location but the start items: chests, story chests,
 gifts, ocarinas, ground items and keys, Gold Skulltulas, songs, shops, scrubs; to validate in game), the Archipelago model for other games' items, the Launcher's client on Linux, a rare generation failure seen once
