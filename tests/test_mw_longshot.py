@@ -16,6 +16,18 @@ from ootrr.mw_items import (BOTTLE_SLOTS, POUCH_ACTION_ACK, POUCH_ACTION_CODES, 
 from ootrr.patch import chest_changes, progressive_chains, progressive_location, progressive_scrubs
 from ootrr.tools.mw_longshot import Bridge, BridgeError
 from ootrr.tools.mw_server import Room
+
+from ootrr.tools import mw_longshot as _mw_longshot
+
+_APPLY_EVERY = _mw_longshot.APPLY_EVERY
+
+
+def setUpModule() -> None:
+    _mw_longshot.APPLY_EVERY = 0.0  # the tests look at the game several times in the same instant
+
+
+def tearDownModule() -> None:
+    _mw_longshot.APPLY_EVERY = _APPLY_EVERY
 from ootrr.world import World
 
 
@@ -844,3 +856,27 @@ class DeathLinkTest(unittest.TestCase):
         bridge.reloaded()
         self.assertEqual(self.deaths(), [])
         self.assertIsNone(bridge.death_in)
+
+
+class ThrottleTest(unittest.TestCase):
+    def test_game_read_at_most_every_apply_every(self) -> None:
+        from unittest import mock
+        now = [100.0]
+        reads: list[str] = []
+
+        class Counting(FakeGame):
+            def get_int(self, name):
+                reads.append(name)
+                return super().get_int(name)
+
+        game = Counting({mw.RECEIVED_COUNTER: 0}, {})
+        bridge = Bridge(game, {}, "H", 1, ["A", "B"], lambda *f: None, say=lambda line: None)
+        bridge.on_server([P.WELCOME, "1", "2", "A", "B"])
+        reads.clear()
+        with mock.patch.object(_mw_longshot, "APPLY_EVERY", _APPLY_EVERY),                 mock.patch.object(_mw_longshot.time, "monotonic", lambda: now[0]):
+            for _ in range(10):  # ten events in the same half second: one round of reads
+                bridge.on_game({"event": False, "loading": False})
+            self.assertEqual(reads, [mw.RECEIVED_COUNTER])
+            now[0] += _APPLY_EVERY
+            bridge.on_game({"event": False, "loading": False})
+            self.assertEqual(len(reads), 2)

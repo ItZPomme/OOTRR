@@ -79,6 +79,10 @@ POUCH_ACTION_TIMEOUT = 300.0
 # The bridge calls Navi itself (pipe `press`, D-pad right) on the maps that have a way-back event, while Link is free,
 # again after this many seconds without an acknowledgement
 POUCH_ACTION_PRESS_EVERY = 10.0
+# seconds between two rounds of the work that reads the game (received items, Navi, DeathLink): a GameData read takes
+# ~100 ms (7-8 pipe calls, one game frame each) and the events come every 10 frames, so doing it on every event left
+# the bridge minutes behind the game (seen 2026-12-07: deaths and items given ~5 minutes late)
+APPLY_EVERY = 0.5
 # DeathLink: seconds Link's life stays at 0 before it is a death (a fairy brings him back sooner; Retry is a loading)
 DEATH_CONFIRM = 12.0
 # DeathLink: seconds after a received death during which Link's own death is that one (not sent back)
@@ -125,6 +129,7 @@ class Bridge:
         self.written: int | None = None
         self.map, self.age = "", ""  # Longshot's `map` and `age` at the last look at the game
         self.navi_maps = navi_maps()
+        self.next_apply = 0.0  # APPLY_EVERY
         # DeathLink
         self.death_link = death_link
         self.life: int | None = None  # last life seen (quarter hearts)
@@ -146,16 +151,26 @@ class Bridge:
 
     def scan(self) -> None:
         """Reads every watched Int (bridge started late, save reloaded): CHECK for the found ones."""
+        names = list(self.watch)
+        ints = self._read_many(names, "get_int")
+        # a Bool (a song's HavePlayedEvent, a pickup's or shop place's flag), the goal and the boss rewards
+        bools = self._read_many([n for n in names if ints[n] is None] + [GOAL_FLAG, *self.reward_flags], "get_bool")
         for name, loc in self.watch.items():
-            value = self.game.get_int(name)
-            if value is None:  # a Bool (a song's HavePlayedEvent, a pickup's or shop place's flag)
-                value = int(bool(self.game.get_bool(name)))
-            self._found(loc, value)
-        if self.game.get_bool(GOAL_FLAG):
+            value = ints[name]
+            self._found(loc, int(bool(bools.get(name))) if value is None else value)
+        if bools[GOAL_FLAG]:
             self._goal()
         for flag, actor in self.reward_flags.items():
-            if self.game.get_bool(flag):
+            if bools[flag]:
                 self._reward(actor)
+
+    def _read_many(self, names: list[str], getter: str) -> dict[str, Any]:
+        """`get_int` / `get_bool` of many names: the game's batched reads (`Longshot.get_ints`), else one by one."""
+        many = getattr(self.game, getter + "s", None)
+        if many is not None:
+            return many(names)
+        one = getattr(self.game, getter)
+        return {name: one(name) for name in names}
 
     def _reward(self, actor: str) -> None:
         if actor not in self.rewards_sent:
@@ -223,6 +238,10 @@ class Bridge:
             if loc is not None and isinstance(value, int):  # a Bool is a bool, an int
                 self._found(loc, int(value))
         if self.ready and not game.get("event") and not game.get("loading"):
+            now = time.monotonic()
+            if now < self.next_apply:
+                return
+            self.next_apply = now + APPLY_EVERY
             # write queue busy: the next look at the game tries again (not a reconnection: seen 2026-11-25, the
             # bridge reconnected every 12 s for minutes and the item never came)
             try:
