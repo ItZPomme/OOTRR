@@ -9,11 +9,13 @@ Bridge -> Archipelago
     CHECK <loc>    -> LocationChecks
     SYNC <count>   -> the received items from <count> are sent again to the bridge (ITEM)
     GOAL           -> StatusUpdate (goal)
+    DEATH <cause>  -> Bounce (DeathLink), when the player's YAML turned `death_link` on (tag DeathLink at Connect)
 Archipelago -> bridge
     Connected          -> WELCOME
     ConnectionRefused  -> ERROR
     ReceivedItems      -> ITEM <index> <from slot> <actor> <location> (from slot 0, the server: our own slot)
     PrintJSON          -> INFO <text>
+    Bounced DeathLink  -> DEATH <source> <cause> (not our own: its time is the last one we sent)
 
 Only the locations holding another player's item are watched by the bridge (`multiworld.remote_watch`): the server
 learns of our own items' locations only through the other players' needs (no release / collect of our world yet).
@@ -24,6 +26,7 @@ from __future__ import annotations
 import json
 import queue
 import threading
+import time
 import uuid
 from typing import Any, Callable, Iterable
 
@@ -32,9 +35,20 @@ from . import mw_protocol as P
 from .ap_slot import ApSlot
 
 ITEMS_HANDLING = 0b101  # items from other worlds + the start inventory
+DEATH_LINK = "DeathLink"
 CLIENT_VERSION = {"major": 0, "minor": 6, "build": 0, "class": "Version"}
 CLIENT_GOAL = 30
 SPECIAL_LOCATIONS = {-1: "Cheat Console", -2: "Starting Inventory"}
+
+
+def death_link(ap: ApSlot) -> bool:
+    """The player's YAML turned DeathLink on (the APWorld's `death_link` option, in the .apootrr / slot data)."""
+    return bool(ap.raw.get("death_link"))
+
+
+def clean_text(text: Any) -> str:
+    """One protocol field: no tab or line break."""
+    return " ".join(str(text or "").split())
 
 
 class ApSession:
@@ -55,6 +69,8 @@ class ApSession:
         self.games: dict[int, str] = {}  # slot -> game
         self.players: dict[int, str] = {}  # slot -> alias
         self.items: list[dict[str, Any]] = []  # every ReceivedItems item, by index
+        self.death_link = death_link(ap)
+        self.last_death: float | None = None  # time of the last DeathLink we sent (the server bounces it back too)
 
     # ---- names ----
     def _names(self, game: str, kind: str) -> dict[int, str]:
@@ -117,7 +133,8 @@ class ApSession:
         self.hello = False
         self.to_server({"cmd": "Connect", "password": self.password or "", "game": ap_logic.GAME,
                         "name": self.ap.data.names[self.ap.slot - 1], "uuid": self.uuid, "version": CLIENT_VERSION,
-                        "items_handling": ITEMS_HANDLING, "tags": [], "slot_data": False})
+                        "items_handling": ITEMS_HANDLING, "tags": [DEATH_LINK] if self.death_link else [],
+                        "slot_data": False})
 
     def _on_Connected(self, packet: dict[str, Any]) -> None:
         if int(packet.get("slot", -1)) != self.ap.slot:
@@ -168,6 +185,12 @@ class ApSession:
         if text.strip():
             self.to_bridge([P.INFO, text.replace("\t", " ").replace("\n", " ")])
 
+    def _on_Bounced(self, packet: dict[str, Any]) -> None:
+        data = packet.get("data") or {}
+        if not self.death_link or DEATH_LINK not in (packet.get("tags") or []) or data.get("time") == self.last_death:
+            return
+        self.to_bridge([P.DEATH, str(data.get("source") or "Someone"), clean_text(data.get("cause"))])
+
     def render(self, parts: Iterable[dict[str, Any]]) -> str:
         out = []
         for part in parts:
@@ -198,6 +221,12 @@ class ApSession:
             self._send_items(int(args[0]))
         elif cmd == P.GOAL:
             self.to_server({"cmd": "StatusUpdate", "status": CLIENT_GOAL})
+        elif cmd == P.DEATH and self.death_link:
+            self.last_death = time.time()
+            name = self.ap.data.names[self.ap.slot - 1]
+            self.to_server({"cmd": "Bounce", "tags": [DEATH_LINK],
+                            "data": {"time": self.last_death, "source": name,
+                                     "cause": f"{name} {args[0]}" if args and args[0] else f"{name} died."}})
         elif cmd == P.PING:
             self.to_bridge([P.PONG])
 

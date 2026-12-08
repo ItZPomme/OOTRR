@@ -702,7 +702,8 @@ class ModBuilder:
             ])
 
     def _mw_pouch_actions(self, flow: bytes, entry: str) -> tuple[bytes, list[str]]:
-        """Multiworld items given by the game's pouch action (ocarinas, strength, bags; mw_items.POUCH_ACTIONS), at
+        """An Archipelago DeathLink death (mw_items.DEATH_REQUEST), then multiworld items given by the game's pouch
+        action (ocarinas, strength, bags; mw_items.POUCH_ACTIONS), at
         the start of `entry` of the way back's script (asked for when Navi is called, D-pad right): while a saved
         request Int (mw_items.pouch_request) holds an item's code, the event clears it, adds the item as Saria's scene does
         (Dm_Kokiri_0155: EventTriggerAddOrRemovePouchContent, no get window) and writes the code to POUCH_ACTION_ACK
@@ -710,8 +711,8 @@ class ModBuilder:
         evaluated after the first frame), then in his walk module, where the event file loaded but the event never
         ran (Longshot, 2026-11-30, as a copy of Dm_MelodyGet_Time and of WarpEvent alike)."""
         from .formats.evfl import ensure_actor_member, find_action, find_query, insert_flow
-        from .mw_items import (POUCH_ACTION_ACK, POUCH_ACTION_GROUP, POUCH_ACTION_ITEMS, POUCH_ACTION_REQUESTS,
-                               POUCH_ACTIONS, pouch_request)
+        from .mw_items import (DEATH_DAMAGE, DEATH_REQUEST, POUCH_ACTION_ACK, POUCH_ACTION_GROUP, POUCH_ACTION_ITEMS,
+                               POUCH_ACTION_REQUESTS, POUCH_ACTIONS, pouch_request)
 
         folder = self.romfs / "Event" / "EventFlow"
         for actor, kind, member in (("GameDataActor", "action", "EventTriggerSetGameDataInt"),
@@ -728,7 +729,23 @@ class ModBuilder:
             raise KeyError("missing vanilla template for the multiworld pouch action")
         # one Int branch per request Int (16 cases at most, 0 = nothing asked: the next branch, then the usual
         # question); per item: clear the request, add its actors, write the acknowledgement
-        nodes: list[dict] = []
+        # first, an Archipelago DeathLink death (mw_items.DEATH_REQUEST = 1): clear it, then Link loses DEATH_DAMAGE
+        # quarter hearts (Dampé's race's EventTriggerHealLife, negative): a real death, so the game's own game over or
+        # a bottled fairy. Validated in game (Longshot, 2026-12-07); an EventTransition to DmF_SY_GameOver (as its
+        # entry Start_Delayed does) ran but did nothing
+        dampe_src = self.codec.decompress(folder / "MiniGame_DampeRace.bfevfl.zs")
+        heal = find_action(dampe_src, "Player_Event", "EventTriggerHealLife")
+        if heal is None:
+            raise KeyError("missing vanilla template for DeathLink (EventTriggerHealLife)")
+        flow = ensure_actor_member(flow, "Player_Event", "action", "EventTriggerHealLife")
+        nodes: list[dict] = [{"actor": "GameDataActor", "query": "EventQueryGameDataIntBranch",
+                              "template": (branch_flow, branch), "set": {"GameDataName": DEATH_REQUEST},
+                              "cases": {0: 3, 1: 1}},
+                             {"actor": "GameDataActor", "action": "EventTriggerSetGameDataInt",
+                              "template": (set_flow, set_int), "set": {"GameDataName": DEATH_REQUEST, "Value": 0},
+                              "next": 2},
+                             {"actor": "Player_Event", "action": "EventTriggerHealLife", "template": (dampe_src, heal),
+                              "set": {"Value": -DEATH_DAMAGE}, "next": None}]
         groups = [list(enumerate(POUCH_ACTION_ITEMS, 1))[i:i + POUCH_ACTION_GROUP]
                   for i in range(0, len(POUCH_ACTION_ITEMS), POUCH_ACTION_GROUP)]
         branches = []
@@ -4069,8 +4086,8 @@ class ModBuilder:
             from .multiworld import RECEIVED_COUNTER
             saved_ints.append(RECEIVED_COUNTER)
         if mw_item_actions:
-            from .mw_items import POUCH_ACTION_ACK, POUCH_ACTION_REQUESTS
-            saved_ints += [*POUCH_ACTION_REQUESTS, POUCH_ACTION_ACK]
+            from .mw_items import DEATH_REQUEST, POUCH_ACTION_ACK, POUCH_ACTION_REQUESTS
+            saved_ints += [*POUCH_ACTION_REQUESTS, POUCH_ACTION_ACK, DEATH_REQUEST]
         if mw_navi:
             saved_ints.append(mw_navi["mark"])
         if any(self._silent_gift(old, steps) for entries in self.gift_progressive.values()

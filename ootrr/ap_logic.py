@@ -202,6 +202,9 @@ def yaml_template(player: str = "Player{number}") -> str:
         else:
             lines.append("  #   true / false")
         lines.append(f"  {spec['name']}: {scalar(spec['default'])}")
+    lines += ["", "  # DeathLink: when another DeathLink player dies, Link dies too (a fairy in a bottle saves him), and",
+              "  # Link's deaths kill them. A received death waits until Link is on a map where Navi",
+              "  # offers the way back (outside, the dungeons).", "  #   true / false", "  death_link: false"]
     return "\n".join(lines) + "\n"
 
 

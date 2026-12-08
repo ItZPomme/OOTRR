@@ -74,6 +74,16 @@ class HubTest(unittest.TestCase):
                                      {"cmd": "StatusUpdate", "status": ap_play.CLIENT_GOAL}])
         self.assertTrue(self.hub.goal)
 
+    def test_death_link(self) -> None:
+        deaths: list[str] = []
+        self.hub.send_death = deaths.append
+        self.hub.death("Hiker", "lost")  # no bridge running: dropped
+        link = self.hub.new_link(self.inbox)
+        link.send(P.DEATH, "died.")
+        self.hub.death("Hiker", "Hiker	fell down.")
+        self.assertEqual(deaths, ["died."])
+        self.assertEqual(self._drain(), [[P.DEATH, "Hiker", "Hiker fell down."]])
+
     def test_stamp_follows_the_seed_data(self) -> None:
         a, b = _slot(), _slot()
         self.assertEqual(ap_play.stamp(a), ap_play.stamp(b))

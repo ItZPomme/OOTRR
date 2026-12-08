@@ -311,7 +311,8 @@ class GenerateTest(unittest.TestCase):
         game = ap_logic.GAME
         heavy = {"shuffle_songs": "shuffle", "shuffle_rewards": "shuffled", "small_keys": "any_dungeon",
                  "boss_keys": "any_dungeon", "shuffle_skulltulas": "all", "shuffle_scrubs": True,
-                 "shuffle_ocarinas": True, "maps_compasses": "shuffle", "shuffle_dungeon_entrances": True}
+                 "shuffle_ocarinas": True, "maps_compasses": "shuffle", "shuffle_dungeon_entrances": True,
+                 "death_link": True}
         with tempfile.TemporaryDirectory() as tmp:
             players, out = Path(tmp) / "players", Path(tmp) / "out"
             players.mkdir()
@@ -327,6 +328,7 @@ class GenerateTest(unittest.TestCase):
                 datas = [json.loads(zf.read(n)) for n in sorted(zf.namelist()) if n.endswith(".apootrr")]
         table = ap_logic.load_table()
         names = [d["player_name"] for d in datas]
+        self.assertEqual({d["player_name"]: d["death_link"] for d in datas}, {"Alice": False, "Bob": True})
         worlds, places = [], []
         for k, data in enumerate(datas):
             world = World(data["settings"])

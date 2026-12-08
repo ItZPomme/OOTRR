@@ -15,10 +15,10 @@ TABLE = ap_logic.load_table()
 OTHER = "A Short Hike"
 
 
-def _slot() -> ap_slot.ApSlot:
+def _slot(**extra) -> ap_slot.ApSlot:
     return ap_slot.from_json({"game": ap_logic.GAME, "format": ap_slot.FORMAT, "slot": 1, "seed_name": "S1",
                               "players": {"1": "Pomme", "2": "Hiker"}, "settings": {}, "seed": 1, "fixed": {},
-                              "placements": {}})
+                              "placements": {}, **extra})
 
 
 class SessionTest(unittest.TestCase):
@@ -86,6 +86,31 @@ class SessionTest(unittest.TestCase):
             {"type": "player_id", "text": "2"}, {"text": " sent "}, {"type": "item_id", "text": "5", "player": 2},
             {"text": " ("}, {"type": "location_id", "text": "9", "player": 2}, {"text": ")"}]}])
         self.assertEqual(self.bridge, [[P.INFO, "Hiker sent Golden Feather (Beach Chest)"]])
+
+    def test_death_link_off(self) -> None:
+        self._connect()
+        self.assertEqual(self.out[1]["tags"], [])
+        self.bridge.clear()
+        self.s.on_bridge([P.DEATH, "died."])
+        self.s.on_server([{"cmd": "Bounced", "tags": ["DeathLink"], "data": {"time": 1.0, "source": "Hiker"}}])
+        self.assertEqual(self.out[2:], [])
+        self.assertEqual(self.bridge, [])
+
+    def test_death_link(self) -> None:
+        self.s = ApSession(_slot(death_link=True), self.out.append,
+                           lambda f: self.bridge.append([str(x) for x in f]), "pw", TABLE)
+        self._connect()
+        self.assertEqual(self.out[1]["tags"], ["DeathLink"])
+        self.bridge.clear()
+        self.s.on_bridge([P.DEATH, "died."])
+        bounce = self.out[-1]
+        self.assertEqual((bounce["cmd"], bounce["tags"], bounce["data"]["source"], bounce["data"]["cause"]),
+                         ("Bounce", ["DeathLink"], "Pomme", "Pomme died."))
+        self.s.on_server([{"cmd": "Bounced", "tags": ["DeathLink"], "data": bounce["data"]}])  # our own, back
+        self.s.on_server([{"cmd": "Bounced", "tags": ["DeathLink"],
+                           "data": {"time": 2.0, "source": "Hiker", "cause": "Hiker fell	down."}}])
+        self.s.on_server([{"cmd": "Bounced", "tags": ["Other"], "data": {"time": 3.0, "source": "X"}}])
+        self.assertEqual(self.bridge, [[P.DEATH, "Hiker", "Hiker fell down."]])
 
 
 class FrameTest(unittest.TestCase):

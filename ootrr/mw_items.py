@@ -133,6 +133,10 @@ def pouch_request(code: int) -> tuple[str, int]:
     group = (code - 1) // POUCH_ACTION_GROUP
     return POUCH_ACTION_REQUESTS[group], code - group * POUCH_ACTION_GROUP
 POUCH_ACTION_ACK = "OoTRR.MW.PouchActionAck"
+# Archipelago DeathLink: the bridge writes 1, the way back's event (asked for when Navi is called) clears it and takes
+# DEATH_DAMAGE quarter hearts (more than the 20 hearts' 80): a real death, the game over or a bottled fairy
+DEATH_REQUEST = "OoTRR.MW.DeathRequest"
+DEATH_DAMAGE = 400
 MAGIC = {"Item_FairyBless_MP": 240, "Item_FairyBless_MPDouble": 480}
 MAGIC.update(dict.fromkeys(("Item_DinFire", "Item_FaroreWind", "Item_NayruLove", "Item_GlassTruth", "Item_Arrow_Fire",
                             "Item_Arrow_Ice", "Item_Arrow_Light"), 240))  # they bring the first magic too

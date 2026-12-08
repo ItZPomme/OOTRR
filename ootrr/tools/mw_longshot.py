@@ -17,6 +17,11 @@
   first write is the Bool `FinalBattleField_DefeatGanonStart` (`GOAL_FLAG`), before the cutscenes and the credits:
   seen among the changed values, or read at connection and after a loading; not in the dream world (its Ganon
   rematch sets the same Bool).
+- DeathLink (Archipelago, the YAML's `death_link`): Link's life (`life` of the `oot` events) at 0 then a loading
+  (Retry / title) or `DEATH_CONFIRM` seconds still at 0 -> `DEATH` (a fairy bringing him back is no death). A
+  received `DEATH` writes `mw_items.DEATH_REQUEST` = 1; the way back's event clears it and kills Link (the bridge
+  calls Navi as for the pouch items, so only on the maps that have the way back); that death is not sent back.
+  Validated in game (Longshot, 2026-12-07): both ways, game over then Try Again.
 - Archipelago: with a player's `.apootrr` file, `--server` is the Archipelago server (`ap_client.ApLink` speaks its
   protocol to the same `Bridge`), e.g. `--server archipelago.gg:38281 --password ...`.
 """
@@ -38,7 +43,7 @@ from .. import multiworld as mw
 from .. import mw_protocol as P
 from ..formats.gamedata import flag_hash
 from ..longshot_control import ControlError
-from ..mw_items import POUCH_ACTION_ACK, ItemGiver, pouch_request
+from ..mw_items import DEATH_REQUEST, POUCH_ACTION_ACK, ItemGiver, pouch_request
 from ..mw_log import Log, labeller, plain_label
 from ..mw_navi import Announcer, layout
 
@@ -70,6 +75,10 @@ POUCH_ACTION_TIMEOUT = 300.0
 # The bridge calls Navi itself (pipe `press`, D-pad right) on the maps that have a way-back event, while Link is free,
 # again after this many seconds without an acknowledgement
 POUCH_ACTION_PRESS_EVERY = 10.0
+# DeathLink: seconds Link's life stays at 0 before it is a death (a fairy brings him back sooner; Retry is a loading)
+DEATH_CONFIRM = 12.0
+# DeathLink: seconds after a received death during which Link's own death is that one (not sent back)
+DEATH_ECHO = 60.0
 
 
 def navi_maps() -> frozenset[str]:
@@ -86,7 +95,7 @@ class Bridge:
     def __init__(self, game: Any, watch: dict[str, str | list[str]], room_hash: str, slot: int, names: list[str],
                  send: Callable[..., None], say: Callable[[str], None] = print,
                  label: Callable[[str], str] | None = None, fixed: Iterable[str] = (),
-                 incoming: Iterable[tuple[int, str]] = ()) -> None:
+                 incoming: Iterable[tuple[int, str]] = (), death_link: bool = False) -> None:
         self.game, self.send, self.say = game, send, say
         # saved Int or Bool -> location (found once it is above 0 / true); Archipelago, an Int counting the sales of
         # one item -> its locations, the first n found when it reads n (multiworld._report_own)
@@ -107,6 +116,14 @@ class Bridge:
         self.written: int | None = None
         self.map, self.age = "", ""  # Longshot's `map` and `age` at the last look at the game
         self.navi_maps = navi_maps()
+        # DeathLink
+        self.death_link = death_link
+        self.life: int | None = None  # last life seen (quarter hearts)
+        self.zero_since: float | None = None  # Link's life at 0 since then: dying, or a fairy brings him back
+        self.death_in: tuple[str, str] | None = None  # (source, cause) of a received death not applied yet
+        self.death_asked = 0.0  # DEATH_REQUEST written then (0: not written)
+        self.death_pressed = 0.0
+        self.dying_until = 0.0  # Link dies of a received death: not sent back before then
 
     # ---- connection ----
     def hello(self) -> None:
@@ -153,6 +170,8 @@ class Bridge:
             self.say(f"connected as {self.names[self.slot - 1]} (player {self.slot})")
             self.send(P.SYNC, self.received_count())
             self.scan()
+            if self.death_link:
+                self._death_start()
         elif cmd == P.ITEM:
             index, finder, item, loc = int(args[0]), int(args[1]), args[2], args[3]
             self.pending[index] = (finder, item, loc)
@@ -160,12 +179,19 @@ class Bridge:
             pass  # the server's INFO line for the same exchange is logged
         elif cmd == P.INFO:
             self.say(args[0])  # every exchange of the multiworld (mw_log.exchange), and the players' goals
+        elif cmd == P.DEATH:
+            if self.death_link:
+                source, cause = (args + ["", ""])[:2]
+                self.say(f"DeathLink: {cause or source + ' died.'} Link dies too.")
+                self.death_in = self.death_in or (source, cause)
         elif cmd == P.ERROR:
             raise BridgeError(f"server: {' '.join(args)}")
 
     def on_game(self, game: dict[str, Any]) -> None:
         """One `oot` event (its "game" object): found locations, then received items if Link is free."""
         self.map, self.age = str(game.get("map") or self.map), str(game.get("age") or self.age)
+        if self.death_link:
+            self._watch_life(game.get("life"))
         for h, value in (game.get("changed") or {}).items():
             key = int(h, 16)
             if key == self.goal_hash:
@@ -186,6 +212,11 @@ class Bridge:
                     self.say(f"  item not given yet, retrying: {exc}")
                 return
             self.apply_error = ""
+            if self.death_link:
+                try:
+                    self._apply_death()
+                except ControlError as exc:
+                    self.say(f"  DeathLink: {exc}")
             try:
                 self.navi.step()
             except ControlError as exc:
@@ -272,6 +303,64 @@ class Bridge:
         names = {base} | ({f"{base}_{self.age.capitalize()}"} if self.age else set())
         return bool(names & self.navi_maps)
 
+    # ---- DeathLink ----
+    def _death_start(self) -> None:
+        """At connection: a request left by an older session is dropped; a mod without it cannot die of one."""
+        value = self.game.get_int(DEATH_REQUEST)
+        if value is None:
+            self.say(f"DeathLink: no {DEATH_REQUEST} in the game (a mod older than DeathLink): deaths are sent, "
+                     "received ones cannot kill Link; rebuild the mod")
+        elif value:
+            self.game.set_int(DEATH_REQUEST, 0)
+        self.death_asked = 0.0
+
+    def _watch_life(self, life: Any) -> None:
+        if not isinstance(life, int) or isinstance(life, bool):
+            return
+        now = time.monotonic()
+        if life <= 0 and (self.life is None or self.life > 0):
+            self.zero_since = now
+        elif life > 0 and self.zero_since is not None:
+            self.zero_since = None  # back without a loading: a fairy
+            self.dying_until = 0.0
+        self.life = life
+        if self.zero_since is not None and now - self.zero_since >= DEATH_CONFIRM:
+            self._died()
+
+    def _died(self) -> None:
+        """Link's life went to 0 and he did not come back: a death, sent unless it was a received one."""
+        self.zero_since = None
+        if time.monotonic() < self.dying_until:
+            self.dying_until = 0.0
+            return
+        if self.ready:
+            self.say("DeathLink: Link died, sent to the others")
+            self.send(P.DEATH, "died.")
+
+    def _apply_death(self) -> None:
+        """A received death: DEATH_REQUEST = 1, then Navi called until the way back's event clears it."""
+        if self.death_in is None:
+            return
+        now = time.monotonic()
+        if not self.death_asked:
+            if self.life is not None and self.life <= 0:  # dead already
+                self.death_in = None
+                return
+            if self.game.get_int(DEATH_REQUEST) is None:
+                self.death_in = None
+                return
+            self.game.set_int(DEATH_REQUEST, 1)
+            # Navi called 1 s later: a press on the write's frame did nothing (Longshot, 2026-12-07)
+            self.death_asked, self.death_pressed = now, now - POUCH_ACTION_PRESS_EVERY + 1.0
+            return
+        if self.game.get_int(DEATH_REQUEST) == 0:  # the event ran: the game over has started
+            self.death_in, self.death_asked = None, 0.0
+            self.dying_until = now + DEATH_ECHO
+            return
+        if self._on_navi_map() and now - self.death_pressed >= POUCH_ACTION_PRESS_EVERY:
+            self.death_pressed = now
+            self.game.call("press", buttons=["right"], frames=2)
+
     def _counted(self, index: int) -> int:
         self.game.set_int(mw.RECEIVED_COUNTER, index + 1)
         self.written = index + 1
@@ -279,6 +368,9 @@ class Bridge:
 
     def reloaded(self) -> None:
         """After a loading: the save may be another one, read everything again."""
+        if self.zero_since is not None:  # Retry or back to the title after Link's life went to 0
+            self._died()
+        self.life = None
         self.sent.clear()
         self.written = None
         self.navi.reloaded()
@@ -377,9 +469,11 @@ def run(args, echo: Callable[[str], None] = print, stop: threading.Event | None 
         game.close()
         raise Retry(f"cannot reach the server {server}: {exc}") from None
     log = Log(args.log or Path(args.file).with_name(f"{Path(args.file).stem}_p{slot}.log"), echo=echo)
+    from ..ap_client import death_link
     bridge = Bridge(game, watch, data.room_hash, slot, data.names, link.send, say=log, label=labeller(args.romfs),
-                    fixed=mw.fixed_chains(data), incoming=data.incoming)
-    echo(f"{'Archipelago' if ap else 'multiworld'} {bridge.room_hash}, player {slot} {bridge.names[slot - 1]}: {len(watch)} locations watched")
+                    fixed=mw.fixed_chains(data), incoming=data.incoming, death_link=bool(ap) and death_link(ap))
+    echo(f"{'Archipelago' if ap else 'multiworld'} {bridge.room_hash}, player {slot} {bridge.names[slot - 1]}: "
+         f"{len(watch)} locations watched{', DeathLink on' if bridge.death_link else ''}")
     bridge.hello()
     game.subscribe_game(args.every, ("state",), changes=True)
     loading = False

@@ -31,7 +31,7 @@ import zipfile
 from typing import Any, ClassVar
 
 from BaseClasses import CollectionState, Item, ItemClassification, Location, LocationProgressType, Region
-from Options import Choice, DefaultOnToggle, OptionError, PerGameCommonOptions, Range, Toggle
+from Options import Choice, DeathLink, DefaultOnToggle, OptionError, PerGameCommonOptions, Range, Toggle
 from worlds.AutoWorld import WebWorld, World
 
 CORE = "ootrr_core"
@@ -121,7 +121,8 @@ def _option_class(spec: dict[str, Any]) -> type:
 
 OPTION_SPECS = ap_logic.option_specs()
 OoTRROptions = dataclasses.make_dataclass(
-    "OoTRROptions", [(spec["name"], _option_class(spec)) for spec in OPTION_SPECS], bases=(PerGameCommonOptions,))
+    "OoTRROptions", [(spec["name"], _option_class(spec)) for spec in OPTION_SPECS] + [("death_link", DeathLink)],
+    bases=(PerGameCommonOptions,))
 
 
 # ---- items and locations -------------------------------------------------------------------------------------------
@@ -377,6 +378,7 @@ class OoTRRWorld(World):
             "fixed": {name: actor for name, actor in self.locked.items()
                       if not self.core.locations[name].shuffle},
             "incoming": incoming,
+            "death_link": bool(self.options.death_link.value),  # the client's DeathLink tag (ap_client.death_link)
         }
         self._output = data
         return data

@@ -144,6 +144,18 @@ class OoTRRContext(CommonContext):
             self.finished_game = True
         asyncio.run_coroutine_threadsafe(self.send_msgs([packet]), self.loop)
 
+    def death_from_game(self, cause: str) -> None:
+        """From the bridge's thread: Link died, a DeathLink for the others (when the YAML turned it on)."""
+        if "DeathLink" in self.tags:
+            name = self.player_names.get(self.slot) or self.auth or "Link"
+            text = f"{name} {cause}" if cause else f"{name} died."
+            asyncio.run_coroutine_threadsafe(self.send_death(text), self.loop)
+
+    def on_deathlink(self, data: dict[str, Any]) -> None:
+        super().on_deathlink(data)  # logs it
+        if self.hub is not None:
+            self.hub.death(str(data.get("source") or "Someone"), str(data.get("cause") or ""))
+
     def location_name(self, location: int, finder: int) -> str:
         try:
             return self.location_names.lookup_in_slot(location, finder)
@@ -176,8 +188,9 @@ class OoTRRContext(CommonContext):
         if same and self.play_thread is not None and self.play_thread.is_alive():
             self.hub.set_items(list(self.items_received))  # reconnected: the bridge keeps going
             return
-        self.hub = ap_play.ItemsHub(ap, self.to_server, self.location_name)
+        self.hub = ap_play.ItemsHub(ap, self.to_server, self.location_name, send_death=self.death_from_game)
         self.hub.set_items(list(self.items_received))
+        self.loop.create_task(self.update_death_link(bool(ap.raw.get("death_link"))))
         self.start_play(rebuild=False)
 
     # ---- the game ----

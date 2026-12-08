@@ -465,6 +465,9 @@ should use the same version: the client builds your mod with its own version.
 5. **Keep the client open while you play.** It sends the locations you find, gives you the items others find for
    you (Navi tells you who sent them), and when you **beat Ganon** (the final blow with the Master Sword) your
    goal is sent to the room. Other games' items in your world show the Archipelago logo.
+6. **DeathLink** (`death_link: true` in your YAML, off by default): when another DeathLink player dies, Link dies
+   too (a fairy in a bottle saves him, as usual), and when Link dies, they die. A death received while Link is
+   inside a house, a shop or a cutscene waits until he is outside or in a dungeon.
 
 Later: open the client and connect again. If this seed's mod is still installed, it is not built again; Longshot is
 started and the items received while you were away are given.

@@ -31,8 +31,9 @@ from . import mw_protocol as P
 from .ap_slot import ApSlot
 
 MOD_NAME = "OoTRR-Archipelago"  # beside the app's "OoTRR": one of them switched on at a time (`activate`)
-# bump when the mod built from the same slot changes, to rebuild it (4: every own location reported, ground keys and weapon steps too)
-MOD_FORMAT = 4
+# bump when the mod built from the same slot changes, to rebuild it (4: every own location reported, ground keys and
+# weapon steps too; 5: DeathLink's game over in Navi's way back)
+MOD_FORMAT = 5
 PIPE = "ootrr-ap"  # Longshot's HOS_CONTROL value
 CLIENT_GOAL = 30
 
@@ -64,11 +65,12 @@ def find_longshot(path: str | Path | None = None) -> Path | None:
 class ItemsHub:
     """Received items and the way back to the server, shared by the client (asyncio) and the bridge (a thread).
     `to_server(packet)` must be callable from any thread; `location_name(location id, finder slot)` names a
-    location in its game."""
+    location in its game; `send_death(cause)` (any thread) sends a DeathLink when the bridge saw Link die."""
 
     def __init__(self, ap: ApSlot, to_server: Callable[[dict[str, Any]], None],
-                 location_name: Callable[[int, int], str] | None = None, table: ap_logic.Table | None = None) -> None:
-        self.ap, self.to_server = ap, to_server
+                 location_name: Callable[[int, int], str] | None = None, table: ap_logic.Table | None = None,
+                 send_death: Callable[[str], None] | None = None) -> None:
+        self.ap, self.to_server, self.send_death = ap, to_server, send_death
         self.location_name = location_name or (lambda loc, finder: f"Location {loc}")
         self.table = table or ap_logic.load_table()
         self.item_names = {i: n for n, i in self.table.item_ids.items()}
@@ -103,6 +105,13 @@ class ItemsHub:
             return [P.ERROR, "item", f"unknown item {name or item}: this OoTRR is older than the .apworld"]
         finder = finder or self.ap.slot  # the server's (start inventory, !getitem): our own
         return [P.ITEM, str(index), str(finder), actor, self.location_name(location, finder)]
+
+    def death(self, source: str, cause: str) -> None:
+        """Another DeathLink player died (the client's on_deathlink): Link dies too."""
+        with self.lock:
+            link = self.link
+        if link is not None and not link.closed:
+            link.inbox.put([P.DEATH, " ".join(source.split()) or "Someone", " ".join((cause or "").split())])
 
     def count(self) -> int:
         with self.lock:
@@ -148,6 +157,8 @@ class HubLink:
         elif cmd == P.GOAL:
             hub.goal = True
             hub.to_server({"cmd": "StatusUpdate", "status": CLIENT_GOAL})
+        elif cmd == P.DEATH and hub.send_death is not None:
+            hub.send_death(args[0] if args else "")
 
     def close(self) -> None:
         self.closed = True

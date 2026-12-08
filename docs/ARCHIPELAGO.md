@@ -8,6 +8,7 @@ pieces, the same as OoTRR's own multiworld (`MULTIWORLD.md`), but with Archipela
 | **APWorld**: OoTRR's logic in Archipelago's generator (`apworld/ootrr_remake/`, `ootrr/ap_logic.py`, `tools/build_apworld.py`) | done: generates with Archipelago 0.6.8, alone and with other games; **verified by tests and by OoTRR's own checkers**, not played |
 | **Mod from Archipelago's output** (`.apootrr` -> the player's mod, `ootrr/ap_slot.py`, `tools.mw_mod`) | done: built from a real Archipelago output with other games and **verified in the files** (`tools.verify`: 0 errors; texts "You found Hiker's Golden Feather!"); another game's item shows the Archipelago logo (`ootrr/ap_model.py`, **validated in game** 2026-12-07, Longshot test mod: chests and ground); not played |
 | **Client**: "Ocarina of Time Remake Client" in Archipelago's Launcher (`apworld/ootrr_remake/client.py`, `ootrr/ap_play.py`): connect, the mod is built and installed, Longshot started, the bridge runs; also the bridge on its own (`ootrr/ap_client.py`) | done: in Archipelago 0.6.8 (Windows), connects, builds the mod from the slot data (`tools.verify` 0 errors) and installs it (a test Longshot folder); bridge items checked through a real server with fake games; goal on Ganon's final blow; **not played** in Longshot |
+| **DeathLink** (YAML `death_link`): Link's deaths sent to the room, the others' deaths kill Link | done: bridge and both clients covered by tests with fake games and fake servers, **validated in game** (Longshot, 2026-12-07, the bridge's logic on a test mod: a received death kills Link, the game over and Try Again; Link's own death sent once, the received one not sent back); not yet through a real Archipelago room |
 
 ## Building and installing the APWorld
 
@@ -176,6 +177,31 @@ ignored on the `Banc/DreamWorld` maps. Read in the files, not yet seen in game.
 Checked on 2026-12-07: `ArchipelagoServer.exe` hosting a two-OoTRR-players output with a password; two bridges on
 fake games found each other's items, received them (`ITEM`, the received counter at 2 each) with the server's
 `ItemSend` lines as INFO; a wrong password is refused (`InvalidPassword`). Not played in Longshot.
+
+### DeathLink
+
+Archipelago's `death_link` option (the YAML, off by default) is written to the `.apootrr` / slot data
+(`"death_link": true`); the client then connects with the `DeathLink` tag (the bridge on its own: `ap_client.ApSession`;
+the Launcher's client: `CommonContext.update_death_link`).
+
+- **Sending** (`mw_longshot.Bridge._watch_life`): Link's life (`life` of Longshot's `oot` events, quarter hearts)
+  falls to 0, then either a loading follows (Retry, back to the title) or it stays at 0 for `DEATH_CONFIRM` (12 s):
+  the bridge sends `DEATH`, the client a `Bounce` (`"<name> died."`). Back above 0 without a loading (a fairy in a
+  bottle) is no death.
+- **Receiving**: a `Bounced` with the `DeathLink` tag (not our own: same `time` as the last one sent) becomes
+  `DEATH <source> <cause>` for the bridge, which writes the saved Int `OoTRR.MW.DeathRequest` (`mw_items.DEATH_REQUEST`)
+  = 1 and calls Navi (D-pad right, as for the pouch items: only on the maps with Navi's way back, outside and the
+  dungeons, while Link is free; elsewhere the death waits; first press 1 s after the write). The way back's event
+  (`ModBuilder._mw_pouch_actions`) first branches on that Int: 1 -> set it to 0, then
+  `Player_Event.EventTriggerHealLife` (Dampé's race's) with `Value` -400 (`mw_items.DEATH_DAMAGE`, quarter hearts):
+  a real death, so the game's own game over, or a bottled fairy (not tried). The bridge then ignores Link's next
+  death for `DEATH_ECHO` (60 s): it is not sent back. A request left at connection is cleared. Already dead when a
+  death comes: dropped.
+- **[game]** (Longshot v4.0.0, 2026-12-07, multiworld test mod, `Bridge` on the real game with a fake server): a
+  received death killed Link 1.5 s later (life 12 -> 0, "Game Over", Try Again reloads the map with full life), not
+  sent back; a death the bridge did not ask for was sent once, after Try Again. Tried first and dropped: an
+  `EventTransition` to `DmF_SY_GameOver` (the steps of its entry `Start_Delayed`) from the way back's event: the
+  event ran (request cleared), nothing happened.
 
 ## How it works
 

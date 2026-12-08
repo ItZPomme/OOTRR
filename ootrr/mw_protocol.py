@@ -8,6 +8,7 @@ Game -> server
     CHECK   <location name>                          a location of this world was found
     SYNC    <count>                                  the game has applied <count> received items (saved in the game)
     GOAL                                             this player has beaten the game
+    DEATH   <cause>                                  Link died (Archipelago DeathLink only)
     PING
 Server -> game
     WELCOME <slot> <players> <name 1> ... <name N>  after HELLO
@@ -17,6 +18,7 @@ Server -> game
     SENT    <to slot> <item> <location>              the item found at our location went to that player
     INFO    <text>                                   a line to show (another player found something, finished...)
     ERROR   <code> <text>                            then the server closes the connection
+    DEATH   <source> <cause>                         another DeathLink player died: Link dies too (Archipelago only)
     PONG
 
 Joining (the desktop app, before any game; a room code gives the address and the room id, `ootrr.mw_code`: the
@@ -39,6 +41,7 @@ DEFAULT_PORT = 38300
 MAX_LINE = 1024
 
 HELLO, CHECK, SYNC, GOAL, PING = "HELLO", "CHECK", "SYNC", "GOAL", "PING"
+DEATH = "DEATH"  # both ways, Archipelago DeathLink
 ROOM, GETSLOT, PLAYERS, DATA = "ROOM", "GETSLOT", "PLAYERS", "DATA"
 JOIN, WAITING, HASH = "JOIN", "WAITING", "HASH"
 MAX_PLAYERS = 16  # players in a waiting room

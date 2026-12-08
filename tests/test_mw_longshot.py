@@ -744,3 +744,85 @@ class LogTest(unittest.TestCase):
         bridge.apply()
         self.assertIn(ev.info[0], said)
         self.assertTrue(any(s.startswith(f"  given in game: <{item}> (from A, {loc}") for s in said), said)
+
+
+class DeathLinkTest(unittest.TestCase):
+    """Archipelago DeathLink in the bridge: Link's life watched, a received death written for the way back's event."""
+
+    def setUp(self) -> None:
+        from unittest import mock
+
+        from ootrr.mw_items import DEATH_REQUEST
+        from ootrr.tools import mw_longshot
+        self.request = DEATH_REQUEST
+        self.now = 1000.0
+        patcher = mock.patch.object(mw_longshot.time, "monotonic", lambda: self.now)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.game = FakeGame({mw.RECEIVED_COUNTER: 0, DEATH_REQUEST: 1}, {})
+        self.out: list[tuple[str, ...]] = []
+        self.bridge = Bridge(self.game, {}, "H", 1, ["A", "B"], lambda *f: self.out.append(tuple(map(str, f))),
+                             say=lambda line: None, death_link=True)
+        self.bridge.on_server([P.WELCOME, "1", "2", "A", "B"])
+        self.map = "Banc/" + sorted(mw_longshot.navi_maps())[0]
+
+    def _look(self, life: int, **extra) -> None:
+        self.bridge.on_game({"map": self.map, "life": life, **extra})
+
+    def deaths(self) -> list[tuple[str, ...]]:
+        return [m for m in self.out if m[0] == P.DEATH]
+
+    def test_stale_request_cleared_at_connection(self) -> None:
+        self.assertEqual(self.game.ints[self.request], 0)
+
+    def test_death_sent_after_a_while_at_zero(self) -> None:
+        self._look(12)
+        self._look(0)
+        self.assertEqual(self.deaths(), [])
+        self.now += 20
+        self._look(0)
+        self._look(0)
+        self.assertEqual(self.deaths(), [(P.DEATH, "died.")])
+
+    def test_death_sent_on_retry(self) -> None:
+        self._look(12)
+        self._look(0)
+        self.bridge.reloaded()
+        self.assertEqual(len(self.deaths()), 1)
+
+    def test_fairy_is_no_death(self) -> None:
+        self._look(12)
+        self._look(0)
+        self.now += 3
+        self._look(8)
+        self.now += 20
+        self._look(8)
+        self.bridge.reloaded()
+        self.assertEqual(self.deaths(), [])
+
+    def test_received_death(self) -> None:
+        self._look(12)
+        self.bridge.on_server([P.DEATH, "B", "B fell in lava."])
+        self._look(12)  # request written
+        self.assertEqual(self.game.ints[self.request], 1)
+        self._look(12)
+        self.assertEqual(self.game.calls, [])  # not on the write's frame
+        self.now += 1
+        self._look(12)  # Navi called (D-pad right)
+        self.assertIn(("press", {"buttons": ["right"], "frames": 2}), self.game.calls)
+        self.game.ints[self.request] = 0  # the way back's event ran
+        self._look(12)
+        self.assertIsNone(self.bridge.death_in)
+        # Link's own death that follows is not sent back
+        self._look(0)
+        self.bridge.reloaded()
+        self.assertEqual(self.deaths(), [])
+
+    def test_off_by_default(self) -> None:
+        bridge = Bridge(self.game, {}, "H", 1, ["A", "B"], lambda *f: self.out.append(f), say=lambda line: None)
+        bridge.on_server([P.WELCOME, "1", "2", "A", "B"])
+        bridge.on_server([P.DEATH, "B", ""])
+        bridge.on_game({"map": self.map, "life": 0})
+        bridge.reloaded()
+        self.assertEqual(self.deaths(), [])
+        self.assertIsNone(bridge.death_in)
