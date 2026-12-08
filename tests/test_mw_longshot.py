@@ -848,6 +848,40 @@ class DeathLinkTest(unittest.TestCase):
         self.bridge.reloaded()
         self.assertEqual(self.deaths(), [])
 
+    def test_received_death_not_sent_back_without_a_free_look(self) -> None:
+        # the real order: the way back's event, Link's death and the game over follow each other without Link free
+        # in between, so the bridge never sees the request cleared before Try Again
+        self._look(12)
+        self.bridge.on_server([P.DEATH, "B", ""])
+        self._look(12)  # request written
+        self.now += 1
+        self._look(12)  # Navi called
+        self.game.ints[self.request] = 0
+        self._look(12, event=True)  # the way back's event
+        self._look(0, event=True)  # dying
+        self.now += 20
+        self._look(0, event=True)  # game over screen
+        self.bridge.reloaded()  # Try Again
+        self._look(12)
+        self.assertEqual(self.deaths(), [])
+        self.assertIsNone(self.bridge.death_in)
+        self.assertFalse(self.bridge.death_asked)
+        # a later death of his own is sent
+        self.now += 100
+        self._look(0)
+        self.bridge.reloaded()
+        self.assertEqual(self.deaths(), [(P.DEATH, "died.")])
+
+    def test_own_death_while_a_received_one_waits(self) -> None:
+        self._look(12)
+        self.bridge.on_server([P.DEATH, "B", ""])
+        self._look(12)  # request written, Navi not called yet (a house: no way back)
+        self._look(0)  # an enemy kills Link first: that is the received death, the request is cleared
+        self.bridge.reloaded()
+        self._look(12)
+        self.assertEqual(self.game.ints[self.request], 0)
+        self.assertEqual(self.deaths(), [])
+
     def test_off_by_default(self) -> None:
         bridge = Bridge(self.game, {}, "H", 1, ["A", "B"], lambda *f: self.out.append(f), say=lambda line: None)
         bridge.on_server([P.WELCOME, "1", "2", "A", "B"])

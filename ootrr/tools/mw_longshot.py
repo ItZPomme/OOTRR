@@ -140,6 +140,7 @@ class Bridge:
         self.death_asked = 0.0  # DEATH_REQUEST written then (0: not written)
         self.death_pressed = 0.0
         self.dying_until = 0.0  # Link dies of a received death: not sent back before then
+        self.death_clear = False  # a received death took Link before its request was seen cleared: clear it if left
 
     # ---- connection ----
     def hello(self) -> None:
@@ -362,6 +363,13 @@ class Bridge:
         now = time.monotonic()
         if life <= 0 and (self.life is None or self.life > 0):
             self.zero_since = now
+            if self.death_asked:
+                # a received death being applied: this is it. The game goes from the way back's event straight to
+                # the death and the game over, so the free look that sees the request cleared (_apply_death) may
+                # never come before Try Again: the death was sent back (seen in a real room, 2026-12-07)
+                self.death_in, self.death_asked = None, 0.0
+                self.dying_until = now + DEATH_ECHO
+                self.death_clear = True
         elif life > 0 and self.zero_since is not None:
             self.zero_since = None  # back without a loading: a fairy
             self.dying_until = 0.0
@@ -381,6 +389,10 @@ class Bridge:
 
     def _apply_death(self) -> None:
         """A received death: DEATH_REQUEST = 1, then Navi called until the way back's event clears it."""
+        if self.death_clear:
+            self.death_clear = False
+            if self.game.get_int(DEATH_REQUEST):  # Link died another way first: no second death later
+                self.game.set_int(DEATH_REQUEST, 0)
         if self.death_in is None:
             return
         now = time.monotonic()
