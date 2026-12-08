@@ -158,10 +158,13 @@ def game_running(target: str = "longshot", proc_root: Path = Path("/proc")) -> b
     names = GAME_PROCESSES[target]
     if os.name == "nt":
         try:
-            out = subprocess.run(["tasklist", "/fo", "csv", "/nh"], capture_output=True, text=True,
-                                 creationflags=0x08000000).stdout.lower()
+            # Bytes, decoded here: with text=True a process name outside the decoding code page
+            # kills Windows' reader thread and stdout comes back None (seen under Archipelago).
+            raw = subprocess.run(["tasklist", "/fo", "csv", "/nh"], capture_output=True,
+                                 creationflags=0x08000000).stdout
         except OSError:
             return False
+        out = (raw or b"").decode("utf-8", errors="replace").lower()
         return any(line.split(",", 1)[0].strip('"') in names for line in out.splitlines())
     if sys.platform == "darwin":
         try:

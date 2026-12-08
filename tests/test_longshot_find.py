@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import tempfile
 import os
+import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from ootrr.tools.longshot_support import (_version_key, find_longshot, game_running, longshot_binary,
                                          longshot_game_binary, saved_longshot)
@@ -77,6 +79,15 @@ class FindLongshotTest(unittest.TestCase):
         self.assertTrue(game_running(proc_root=proc_root))
         (process / "comm").write_text("OoTRR-App\n", encoding="utf-8")
         self.assertFalse(game_running(proc_root=proc_root))
+
+    @unittest.skipUnless(os.name == "nt", "Windows tasklist process detection")
+    def test_tasklist_output_that_is_not_utf8(self):
+        # Seen under Archipelago: text=True decoding failed and stdout came back None.
+        listing = b'"caf\xe9.exe","12","Console","1","1 024 Ko"\r\n"Longshot.exe","34","Console","1","9 Ko"\r\n'
+        for stdout, running in ((listing, True), (None, False), (b"", False)):
+            with mock.patch("ootrr.tools.longshot_support.subprocess.run",
+                            return_value=subprocess.CompletedProcess([], 0, stdout, b"")):
+                self.assertEqual(game_running(), running)
 
     def test_saved_path_deleted_by_the_launcher(self):
         kept = _install(self.base, "rc", "v3.0.0-rc.7")

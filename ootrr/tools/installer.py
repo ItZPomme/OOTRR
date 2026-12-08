@@ -38,9 +38,10 @@ def ask_romfs() -> Path | None:
 
 def running_emulator() -> str | None:
     try:
-        out = subprocess.run(["tasklist"], capture_output=True, text=True).stdout.lower()
+        raw = subprocess.run(["tasklist"], capture_output=True).stdout
     except OSError:
         return None
+    out = (raw or b"").decode("utf-8", errors="replace").lower()
     return next((e for e in EMULATORS if e in out), None)
 
 
