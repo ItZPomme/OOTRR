@@ -704,6 +704,32 @@ class BridgeTest(unittest.TestCase):
             self.assertEqual(self.bridge.apply(), 1)
             self.assertEqual(len(self.game.calls), 3)  # acknowledged: no more presses
 
+    def test_lost_pouch_request_is_written_again(self):
+        """The request Int lost without an acknowledgement (a chest opened as it was written): Navi would only ask
+        "What do you need?", so the bridge writes it again before calling her."""
+        from unittest import mock
+        from ootrr.tools import mw_longshot
+        self.bridge.on_server([P.ITEM, "0", "1", "Item_Ocarina_Fairy", "Ocarina Check"])
+        code = POUCH_ACTION_CODES["Item_Ocarina_Fairy"]
+        press = ("press", {"buttons": ["right"], "frames": 2})
+        clock = [100.0]
+        with mock.patch.object(mw_longshot.time, "monotonic", lambda: clock[0]):
+            self.bridge.map, self.bridge.age = "Banc/HyruleField", "child"
+            self.bridge.apply()
+            self.bridge.apply()
+            self.assertEqual(self.game.ints[POUCH_ACTION_REQUEST], code)
+            self.game.ints[POUCH_ACTION_REQUEST] = 0  # lost
+            clock[0] += 1.0
+            self.bridge.apply()
+            self.assertEqual(self.game.ints[POUCH_ACTION_REQUEST], code)
+            self.assertEqual(self.game.calls, [])  # not on the write's frame
+            clock[0] += 1.0
+            self.bridge.apply()
+            self.assertEqual(self.game.calls, [press])
+            self.game.ints[POUCH_ACTION_REQUEST] = 0
+            self.game.ints[POUCH_ACTION_ACK] = code
+            self.assertEqual(self.bridge.apply(), 1)
+
     def test_busy_write_queue_keeps_the_item(self):
         """A failed queued write (ControlError) is not a reconnection: the item stays pending, given later."""
         self.bridge.on_server([P.WELCOME, "2", "2", "A", "B"])

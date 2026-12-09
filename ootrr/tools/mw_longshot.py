@@ -292,6 +292,14 @@ class Bridge:
                                  for w in action.writes]
             else:
                 if time.monotonic() - action.started < POUCH_ACTION_TIMEOUT:
+                    name, value = pouch_request(action.code)
+                    if self.game.get_int(name) != value:
+                        # the request is gone without an acknowledgement: a chest opened as it was written (seen in
+                        # an Archipelago room, 2026-12-08) and Navi only asked "What do you need?". Written again,
+                        # Navi called 1 s later (a press on the write's frame does nothing)
+                        self.game.set_int(name, value)
+                        action.pressed = time.monotonic() - POUCH_ACTION_PRESS_EVERY + 1.0
+                        return 0
                     self._call_navi(action)
                     return 0
                 # the game never ran the action (seen 2026-11-26): without this the queue stays blocked
