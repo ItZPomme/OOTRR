@@ -165,6 +165,10 @@ class OoTRRWorld(World):
 
     # ---- settings and the randomizer's pre-fill
     def generate_early(self) -> None:
+        replay = getattr(self.multiworld, "re_gen_passthrough", {}).get(GAME)
+        if replay is not None:
+            self._replay(replay)
+            return
         values = {}
         for spec in OPTION_SPECS:
             option = getattr(self.options, spec["name"])
@@ -189,6 +193,36 @@ class OoTRRWorld(World):
             self.levels = ap_logic.Levels(self.core)
             return
         raise OptionError(f"{self.player_name}: OoTRR could not pre-fill this world ({last})")
+
+    @staticmethod
+    def interpret_slot_data(slot_data: dict[str, Any]) -> dict[str, Any]:
+        """Universal Tracker: the slot data comes back in `multiworld.re_gen_passthrough[GAME]` when it generates
+        this world again, so that `_replay` rebuilds the real seed rather than a new one from the YAML."""
+        return slot_data
+
+    def _replay(self, slot_data: dict[str, Any]) -> None:
+        """Universal Tracker's world: the real seed's settings (random ones already drawn), dungeon entrances and
+        fixed locations (songs, rewards, ocarinas...: some are events the tracker counts as found once reached).
+        The prefill's other placements (keys, maps...) are real checks: the tracker only counts their items when
+        the server sends them, so redrawing them does not matter."""
+        self.core_settings = dict(slot_data["settings"])
+        self.core_seed = slot_data["seed"]
+        rng = random.Random(self.core_seed)
+        last: Exception | None = None
+        for _ in range(core_fill.ENTRANCE_ATTEMPTS):
+            self.core = CoreWorld(self.core_settings, DATA_DIR)
+            try:
+                placements, _shuffled, self.free_pool = core_fill.prefill(
+                    self.core, rng, entrances=dict(slot_data.get("entrances") or {}))
+                break
+            except core_fill.FillError as exc:
+                last = exc
+        else:
+            raise OptionError(f"{self.player_name}: OoTRR could not rebuild this world ({last})")
+        fixed = slot_data["apootrr"]["fixed"]
+        placements.update({name: actor for name, actor in fixed.items() if name in placements})
+        self.locked = dict(placements)
+        self.levels = ap_logic.Levels(self.core)
 
     # ---- regions, locations and rules
     def _entrance_rule(self, rule, age: str):

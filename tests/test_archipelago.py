@@ -213,6 +213,16 @@ class ApSlotTest(unittest.TestCase):
                 "fixed": {n: a for n, a in result.placements.items() if not world.locations[n].shuffle},
                 "incoming": [[2, "Item_Hookshot"]]}, remote
 
+    def test_prefill_replays_entrances(self):
+        """Universal Tracker (APWorld `_replay`): the prefill keeps the real seed's dungeon entrances."""
+        from ootrr import entrances as entrances_mod
+        conf = settings.build({"shuffle_dungeon_entrances": True})
+        drawn = entrances_mod.draw(random.Random(5))
+        for seed in range(3):
+            world = World(conf)
+            fill.prefill(world, random.Random(seed), entrances=drawn)
+            self.assertEqual(world.entrances, drawn)
+
     def test_slot_data_and_patch(self):
         from ootrr import ap_slot, multiworld
 

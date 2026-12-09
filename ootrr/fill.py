@@ -200,14 +200,18 @@ def _attempt(world: World, rng: random.Random, starting_items: list[str] = ()) -
     return placements
 
 
-def prefill(world: World, rng: random.Random, starting_items: list[str] = ()) \
-        -> tuple[dict[str, str], list[Location], list[str]]:
+def prefill(world: World, rng: random.Random, starting_items: list[str] = (),
+            entrances: dict[str, str] | None = None) -> tuple[dict[str, str], list[Location], list[str]]:
     """Everything placed before the free pool: fixed locations, shuffled rewards and songs, plando, dungeon keys,
     maps and compasses. Returns (placements, shuffled locations, items of the pool left to place). Also used per
-    world by the multiworld fill (`ootrr.multiworld`): these items always stay in their own world."""
+    world by the multiworld fill (`ootrr.multiworld`): these items always stay in their own world. `entrances`: a
+    dungeon entrance mapping already drawn (Archipelago's Universal Tracker replays the real seed's), not drawn again."""
     no_logic = world.settings.get("logic") == "none"
     starting_items = list(starting_items)
-    _draw_entrances(world, rng, starting_items)
+    if entrances is None:
+        _draw_entrances(world, rng, starting_items)
+    else:
+        world.set_entrances(entrances)
     plando = getattr(world, "plando", None) or {}  # location -> item chosen by the player (ootrr/plando.py)
     placements = {l.name: l.vanilla for l in world.fixed_locations()}
     pool = _pool_with_start_items(world, starting_items)

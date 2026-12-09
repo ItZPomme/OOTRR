@@ -35,7 +35,10 @@
     },
     "Death Mountain Trail": {
       "locations": {
-        "DMT Freestanding PoH": {"rule": "True", "vanilla": "Obj_Heart_Piece", "hashes": [715147239509454487], "pickup": "freestanding"}
+        "DMT Freestanding PoH": {"rule": "is_adult and DMT_Bean_Planted", "vanilla": "Obj_Heart_Piece", "hashes": [715147239509454487], "pickup": "freestanding"}
+      },
+      "events": {
+        "DMT_Bean_Planted": "is_child and Magic_Bean"
       },
       "exits": {
         "Kakariko Village": "True",
@@ -179,6 +182,9 @@
         "HF Deku Scrub Heart Piece": {"rule": "is_child and can_open_grotto", "vanilla": "Obj_Heart_Piece", "hashes": [10364468093017215295, 1888007325063123154], "scrub": true, "price": 40, "_note": "Peste Mojo vendeuse (objet unique) ; règle à confirmer en jeu"},
         "Song from Ocarina of Time": {"kind": "song", "rule": "is_child and has_all_stones", "vanilla": "Item_Melody_TimeSong"}
       },
+      "events": {
+        "HF_Chest_Seen": "is_adult"
+      },
       "exits": {
         "Lost Woods Bridge": "True",
         "Market": "True",
@@ -194,11 +200,11 @@
         "Kak Anju as Child":             {"rule": "is_child", "vanilla": "Item_Bottle", "gift": true},
         "Kak Anju as Adult":             {"rule": "is_adult", "vanilla": "Item_PocketEgg", "gift": true, "_note": "Pocket Egg (Npc_Hylia_049_Adult, event 223), start of the Biggoron trade quest; the script moves SubEvent_GetSwordBigGoron to StartSubEvent whatever item is given. The rest of the quest stays vanilla; with adult_trade_sequence the logic follows it (events Trade_*, needs the Pocket_Egg item and this talk, both in Kakariko)"},
         "Kak Man on Roof":               {"rule": "is_child or can_use(Progressive_Hookshot)", "vanilla": "Obj_Heart_Piece", "gift": true},
-        "Kak Windmill Freestanding PoH": {"rule": "is_adult or can_use(Boomerang)", "vanilla": "Obj_Heart_Piece", "hashes": [13389209437182306002], "pickup": "freestanding"},
+        "Kak Windmill Freestanding PoH": {"rule": "is_adult and can_use(Progressive_Hookshot)", "vanilla": "Obj_Heart_Piece", "hashes": [13389209437182306002], "pickup": "freestanding"},
         "Song from Windmill":            {"kind": "song", "rule": "is_adult and Ocarina", "vanilla": "Item_Melody_StormSong"},
         "Sheik in Kakariko":             {"kind": "song", "rule": "is_adult and Forest_Medallion and Fire_Medallion and Water_Medallion", "vanilla": "Item_Melody_ShadowNocturne"},
         "Kak Shooting Gallery Reward":   {"rule": "can_use(Bow)", "vanilla": "Item_Quiver_Medium", "gift": true},
-        "Kak Second Freestanding PoH":   {"rule": "True", "vanilla": "Obj_Heart_Piece", "hashes": [17926402522258180222], "pickup": "freestanding"},
+        "Kak Second Freestanding PoH":   {"rule": "has_explosives or can_use(Progressive_Hookshot)", "vanilla": "Obj_Heart_Piece", "hashes": [17926402522258180222], "pickup": "freestanding"},
         "Kak 10 Gold Skulltula Reward":  {"rule": "has(Gold_Skulltula_Token, 10)", "vanilla": "Item_Wallet_Medium", "gift": true, "_note": "House of Skulltula, script GatheringTokenGold (TokenCheck_Reward)"},
         "Kak 20 Gold Skulltula Reward":  {"rule": "has(Gold_Skulltula_Token, 20)", "vanilla": "Item_AgonyStone", "gift": true},
         "Kak 30 Gold Skulltula Reward":  {"rule": "has(Gold_Skulltula_Token, 30)", "vanilla": "Item_Wallet_Large", "gift": true},
