@@ -238,10 +238,18 @@ confirmed.
   (`_LocalModule_ff99ea2070f1.module`). Both where Navi can be called (`QueryNaviIsNaviFlag`, the module does nothing
   itself) and where it showed "cannot call Navi", it now asks for the event named after the current map (`QueryGetCurrentNormalizedBancName` -> `QueryGetFileName` ->
   `OneShotEventPerformerRequestEventByEventName`, the node the game uses for `NaviTips_Gauntlet_01`). The events are one
-  script (`OoTRR_Return`, renamed copy of `WarpEvent`, whose 14 entry points become 12 dungeons + child / adult
-  outside): question, then `EventReserveBancChange` to the entrance (`StartPos` of the map) or to the starting point.
+  script (`OoTRR_Return`, renamed copy of `WarpEvent`, whose entry points become 12 dungeons + one outside question
+  for both ages, see below): question, then `EventReserveBancChange` to the entrance (`StartPos` of the map) or to the starting point.
   RomFS only: every platform. Tested: question in a dungeon and outside, cancel, entrance, starting point of both ages,
   during a fight. Navi's own hints may no longer be heard (the question comes first).
+  **Deku Tree [game]** (2026-12-08, Longshot, reported by the player, reproduced): Navi did nothing in the Deku Tree (the
+  HUD blinked, no question). `WarpEvent`'s first entry point, `FaroreWind`, never runs from our event row, whatever the
+  graph: the Deku Tree (the first map) was given it; with the entry points shifted by one the Deku Tree worked and the
+  adult outside maps (then on `FaroreWind`) did not. The other 13 entry points work. So `FaroreWind` is left unused
+  (`ModBuilder.UNUSABLE_ENTRY`) and the two outside questions are one script that branches on `EventQueryPlayerIsChild`
+  (13 entry points left for 12 dungeons + outside). Validated in game: the Deku Tree, Forest Temple, Dodongo's Cavern and
+  both ages outside ask the question; "Stuck? / Starting point" goes to the child (Kokiri Forest) or adult (Temple of
+  Time) start. Cause of the entry's failure unknown.
   **Bottom of the Well escape [files]** (2026-12-03): leaving Dead Hand with Navi left
   `SubEvent_GetStormSong` at `step04` (a minigame), including after returning to Goron City; saving and warp songs
   were unavailable in the reported game. The well's room 6 logic advances `BeforeBossRoom` to `step04`, then

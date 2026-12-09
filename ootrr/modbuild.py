@@ -520,8 +520,11 @@ class ModBuilder:
         return report
 
     # Way back: one event per map, named after the map (asked for by Link's AI), all in one script, a renamed copy of
-    # WarpEvent (it has the actors needed and 14 entry points: 12 dungeons, child outside, adult outside).
+    # WarpEvent (it has the actors needed and 14 entry points, one unusable: 12 dungeons, outside).
     RETURN_FLOW, RETURN_BASE = "OoTRR_Return", "WarpEvent"
+    # WarpEvent's first entry point: an event whose row names it never runs (the Deku Tree, the first map, showed
+    # nothing; the same graph on another entry point worked, Longshot 2026-12-08)
+    UNUSABLE_ENTRY = "FaroreWind"
     RETURN_ROW = "NaviTips_Gauntlet_00"  # plain FlowchartEvent asked for by Link's AI
     RETURN_FILE = "EventFlowMsg/Enemy_Event"
     RETURN_LABELS = {"entrance": 9111, "start": 9112, "cancel": 9113, "rewards": 9114, "stuck": 9115}
@@ -644,12 +647,16 @@ class ModBuilder:
                 {"actor": "Player_Event", "query": "EventQueryPlayerIsChild", "template": (flow, 0),
                  "cases": {0: offset + 5, 1: offset + 6}},
                 go(edit["points"]["child"]), go(edit["points"]["adult"])]))
-        for age, maps in edit["outside"].items():
-            graphs.append((maps, menu() + [
-                ask("outside", "start", "cancel", after=offset + 2),
-                {"actor": "GameSystemActor", "query": "EventQueryTalkChoice2", "template": (flow, 0),
-                 "cases": {0: offset + 3, 1: None}},
-                go(edit["points"][age])]))
+        # one question for both ages: the entry points are scarce (see UNUSABLE_ENTRY)
+        outside = [m for maps in edit["outside"].values() for m in maps]
+        graphs.append((outside, menu() + [
+            ask("outside", "start", "cancel", after=offset + 2),
+            {"actor": "GameSystemActor", "query": "EventQueryTalkChoice2", "template": (flow, 0),
+             "cases": {0: offset + 3, 1: None}},
+            {"actor": "Player_Event", "query": "EventQueryPlayerIsChild", "template": (flow, 0),
+             "cases": {0: offset + 4, 1: offset + 5}},
+            go(edit["points"]["child"]), go(edit["points"]["adult"])]))
+        entries = [e for e in entries if e != self.UNUSABLE_ENTRY]
         if len(graphs) > len(entries):
             raise ValueError(f"{self.RETURN_BASE}: {len(entries)} entry points for {len(graphs)} questions")
         setting, analyzed = {}, {}

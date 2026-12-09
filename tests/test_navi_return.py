@@ -13,7 +13,8 @@ class NaviReturnTest(unittest.TestCase):
     def test_every_dungeon_has_its_entrance(self):
         edit = World(settings.build({})).ainb_edits()["navi_return"]
         self.assertLessEqual(set(GAME_DUNGEONS.values()), set(edit["dungeons"]))
-        self.assertLessEqual(len(edit["dungeons"]) + len(edit["outside"]), 14)  # entry points of WarpEvent
+        # entry points of WarpEvent: 14, one unusable (the Deku Tree showed nothing on it), one question outside
+        self.assertLessEqual(len(edit["dungeons"]) + 1, 14 - 1)
         maps = list(edit["dungeons"]) + [m for maps in edit["outside"].values() for m in maps]
         self.assertEqual(len(maps), len(set(maps)))
 
