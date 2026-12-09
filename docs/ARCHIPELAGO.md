@@ -34,8 +34,8 @@ A ready player's YAML, every option described with its values, is attached to ea
 The options are the randomizer's settings (`settings.SETTINGS`, same names and values; titles and descriptions in
 English as the app shows them, `settings_ui`),
 except those in `ap_logic.NOT_OPTIONS`: `logic` (always glitchless), `accessibility` (Archipelago's own:
-full -> all, minimal -> beatable), `free_time_travel` (always on, see below), `precompleted_dungeons`
-(not supported in a multiworld yet), and the internal ones. Archipelago's own options (`start_inventory`,
+full -> all, minimal -> beatable), `free_time_travel` (always on, see below), and the internal ones (`precompleted_mask`: `precompleted_dungeons`
+is an option, the seed draws which dungeons; their locations hold locked junk and are always in logic). Archipelago's own options (`start_inventory`,
 `local_items`, `exclude_locations`...) work as for any game.
 
 Output: Archipelago's zip holds a `<seed>_P<n>_<name>.apootrr` per OoTRR player (JSON, `format` 1): the
@@ -118,7 +118,7 @@ protocol and gives the bridge the multiworld protocol's messages, so `Bridge` is
 
 | Bridge | Archipelago |
 |---|---|
-| `HELLO` | `Connect` (after `RoomInfo`, whose seed name must be the file's, and the data package), `items_handling` 0b101: other worlds' items and the start inventory; the game gives its own items itself |
+| `HELLO` | `Connect` (after `RoomInfo`, whose seed name must be the file's, and the data package), `items_handling` 0b111: every item; the bridge skips the player's own items whose location the game already reported (it gave them itself), so an item sent from the console (`/send_location`, release) is given |
 | `WELCOME` | `Connected` (the slot must be the file's) |
 | `ERROR` | `ConnectionRefused` (wrong password, name...), another seed or slot |
 | `CHECK <location>` | `LocationChecks` |

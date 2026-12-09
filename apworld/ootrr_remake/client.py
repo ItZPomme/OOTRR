@@ -118,7 +118,7 @@ class OoTRRCommandProcessor(ClientCommandProcessor):
 
 class OoTRRContext(CommonContext):
     game = GAME
-    items_handling = 0b101  # other worlds' items and the start inventory: the game gives its own items itself
+    items_handling = 0b111  # every item: the bridge skips our own whose location the game already gave
     command_processor = OoTRRCommandProcessor
     want_slot_data = True
 

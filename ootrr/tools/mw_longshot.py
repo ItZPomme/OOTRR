@@ -317,6 +317,14 @@ class Bridge:
             self.pouch_action = None
         while count in self.pending:
             finder, item, loc = self.pending[count]
+            if finder == self.slot and loc in self.sent:
+                # Archipelago: an item of this world the game already gave when the location was found (the server
+                # sends our own items too, so that a console `/send_location` or a release gives them)
+                self._counted(count)
+                del self.pending[count]
+                count += 1
+                given += 1
+                continue
             received = self.giver.adjusted(item)
             action_code = self.giver.pouch_action_code(received)
             if action_code is not None:

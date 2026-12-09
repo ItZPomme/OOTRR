@@ -644,6 +644,19 @@ class BridgeTest(unittest.TestCase):
             self.bridge.on_server(m)
         self.assertEqual(self.bridge.apply(), len(items))
 
+    def test_own_items_given_unless_the_game_gave_them(self):
+        # Archipelago sends our own items too (console /send_location, release): given when the location was not
+        # found in the game, skipped (counted only) when it was
+        name, found = sorted(self.watch.items())[-1]
+        self.game.ints[name] = 1
+        self.bridge.on_server([P.WELCOME, "2", "2", "A", "B"])
+        self.assertIn(found, self.bridge.sent)
+        self.bridge.on_server([P.ITEM, "0", "2", "Item_Ocarina_Fairy", found])  # ours, found in the game
+        self.bridge.on_server([P.ITEM, "1", "2", "Item_Ocarina_Fairy", "Cheat Console"])  # ours, not found
+        self.assertEqual(self.bridge.apply(), 1)  # the skipped one; the other waits for the pouch action
+        self.assertEqual(self.game.ints[mw.RECEIVED_COUNTER], 1)  # the first only counted, the second staged
+        self.assertEqual(self.bridge.pouch_action.index, 1)
+
     def test_pouch_actions_wait_for_ack_and_clear_stale_ack(self):
         self.bridge.on_server([P.ITEM, "0", "1", "Item_Gauntlet_Silver", "Silver Check"])
         self.bridge.on_server([P.ITEM, "1", "1", "Item_Ocarina_Fairy", "Ocarina Check"])

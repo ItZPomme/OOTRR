@@ -4,8 +4,8 @@ protocol (`mw_protocol`), so `tools.mw_longshot.Bridge` runs unchanged (docs/ARC
     python -m ootrr.tools.mw_longshot AP_<seed>_P1_Pomme.apootrr --server archipelago.gg:38281
 
 Bridge -> Archipelago
-    HELLO          -> Connect (after RoomInfo and the data package; items_handling 0b101: other worlds' items and the
-                      start inventory, never our own: the game gives those itself)
+    HELLO          -> Connect (after RoomInfo and the data package; items_handling 0b111: every item, see below; the
+                      bridge skips our own items whose location the game already reported: it gave them itself)
     CHECK <loc>    -> LocationChecks
     SYNC <count>   -> the received items from <count> are sent again to the bridge (ITEM)
     GOAL           -> StatusUpdate (goal)
@@ -35,7 +35,7 @@ from . import ap_logic
 from . import mw_protocol as P
 from .ap_slot import ApSlot
 
-ITEMS_HANDLING = 0b101  # items from other worlds + the start inventory
+ITEMS_HANDLING = 0b111  # items from other worlds, our own (given by the bridge unless the game gave them) + the start inventory
 DEATH_LINK = "DeathLink"
 CLIENT_VERSION = {"major": 0, "minor": 6, "build": 0, "class": "Version"}
 CLIENT_GOAL = 30

@@ -272,11 +272,19 @@ class OoTRRWorld(World):
         # left out; they could never count in the logic
         everything = State(self.core, list(self.free_pool) + list(self.locked.values())).sweep(self.locked)
         start = set(self.core.start_location_names())  # given by the intro: never checked in game
+        done = {l.name for l in self.core.precompleted_locations()}  # pre-completed dungeons: junk, never logic
         for loc in self.core.locations.values():
             hub = regions[loc.region]
             if loc.shuffle:
                 if loc.name not in self.location_name_to_id:
                     raise KeyError(f"OoTRR: {loc.name!r} has no Archipelago id (tools.build_apworld --ids)")
+                if loc.name in done:
+                    # always reachable: the dungeon may be unreachable in the logic (no keys), and "full"
+                    # accessibility wants every location; these hold locked junk, so nothing depends on them
+                    ap_loc = OoTRRLocation(self.player, loc.name, self.location_name_to_id[loc.name], menu)
+                    menu.locations.append(ap_loc)
+                    ap_loc.item_rule = self._item_rule(loc)
+                    continue
                 ap_loc = self._add_location(hub, loc.name, self.location_name_to_id[loc.name], loc.rule)
                 ap_loc.item_rule = self._item_rule(loc)
                 if loc.no_progression:

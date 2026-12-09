@@ -271,7 +271,9 @@ def _attempt(worlds: list[World], rng: random.Random) -> list[dict[str, Placed]]
 
 def check(worlds: list[World], placements: list[dict[str, Placed]]) -> tuple[bool, list[list[str]]]:
     state = MultiState(worlds).sweep(placements)
-    unreachable = [sorted(set(w.locations) - s.collected) for w, s in zip(worlds, state.states)]
+    # a pre-completed dungeon's locations are never asked for (junk, no keys), as in `fill.check`
+    unreachable = [sorted(set(w.locations) - s.collected - {l.name for l in w.precompleted_locations()})
+                   for w, s in zip(worlds, state.states)]
     return state.beaten(), unreachable
 
 
@@ -285,8 +287,10 @@ def build_worlds(players: list[Player], data_dir: Path | str = DATA_DIR) -> list
     for p in players:
         if p.settings.get("logic") == "none":
             raise ValueError(f"{p.name}: logic = none is not supported in a multiworld")
-        if p.settings.get("precompleted_dungeons", "0") != "0":
-            raise ValueError(f"{p.name}: pre-completed dungeons are not supported in a multiworld yet")
+        if p.settings.get("precompleted_dungeons", "0") != "0" and not p.settings.get("precompleted_mask"):
+            # the choice is drawn by the seed (`precompleted.resolve`): the Archipelago world does it, this file's
+            # generator takes settings as they are
+            raise ValueError(f"{p.name}: pre-completed dungeons are not supported in this multiworld generator yet")
         worlds.append(World(p.settings, data_dir))
     return worlds
 

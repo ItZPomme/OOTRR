@@ -47,8 +47,7 @@ NOT_OPTIONS = {
     "accessibility": None,  # Archipelago's accessibility option (full -> all, minimal -> beatable)
     "open_kakariko": False,  # settings.GAME_LOCKED
     "spawn_point": 0,  # internal, drawn by starting.resolve
-    "precompleted_dungeons": "0",  # not supported in a multiworld yet
-    "precompleted_mask": 0,  # internal
+    "precompleted_mask": 0,  # internal, drawn by starting.resolve from precompleted_dungeons
     "free_time_travel": True,  # see "Time travel" above
 }
 # integer settings without a fixed range: the count of a condition (its upper limit depends on the condition)
