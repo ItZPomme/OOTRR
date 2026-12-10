@@ -18,13 +18,14 @@ PAGES: list[tuple[str, list[str]]] = [
     ("World", ["starting_age", "open_forest", "open_door_of_time", "free_time_travel",
                "bridge", "bridge_count", "skip_trials", "gerudo_fortress"]),
     ("Shuffle", ["shuffle_rewards", "shuffle_songs", "shuffle_ocarinas", "shuffle_skulltulas",
-                 "adult_trade_sequence", "gerudo_card", "skulltula_reward_100", "precompleted_dungeons"]),
+                 "adult_trade_sequence", "gerudo_card", "precompleted_dungeons"]),
     ("Shops", ["shuffle_shops", "shop_prices", "shuffle_scrubs", "scrub_prices"]),
     ("Dungeons", ["shuffle_dungeon_entrances", "maps_compasses", "small_keys", "boss_keys", "key_locations", "ganon_boss_key",
                   "ganon_boss_key_count", "skip_tower_collapse"]),
     ("Comfort", ["skip_cutscenes", "skip_child_zelda", "fast_songs", "start_with_consumables", "complete_mask_quest",
                  "fast_bunny_hood", "blue_fire_arrows", "free_scarecrow"]),
-    ("Minigames", ["cucco_count", "big_poe_count", "short_memory_game"]),
+    ("Minigames", ["cucco_count", "big_poe_count", "short_memory_game", "skulltula_max_reward",
+                  "skulltula_reward_100"]),
     ("Logic", ["logic", "logic_lens_required", "accessibility", "hints"]),
 ]
 MAX_ROWS = 8
@@ -111,7 +112,10 @@ APP_TEXTS: dict[str, tuple[str, str, dict[str, str]]] = {
                     {"random": "Random", "vanilla": "Vanilla"}),
     # PC-only: a gift of the House of Skulltula script (the native menu's mod is built once and has no row)
     "skulltula_reward_100": ("100 Skulltulas", "House of Skulltula: the 100-token reward gives a seed item instead "
-                             "of 200 rupees. The 10 to 50-token rewards are always shuffled.", {}),
+                             "of 200 rupees. The 10 to 50-token rewards follow Max Skulltula Reward.", {}),
+    "skulltula_max_reward": ("Max Skulltula Reward", "Highest House of Skulltula reward (10 to 50 tokens) that gives a "
+                             "seed item. None: no token reward is shuffled. Lower rewards are shuffled, higher ones "
+                             "stay vanilla.", {"none": "None"}),
     # PC-only: start flags (the native menu's mod is built once and has no row)
     "gerudo_fortress": ("Carpenters", "Gerudo Fortress. Normal: free the 4 carpenters to get the Gerudo Membership "
                         "Card check. Fast: the first carpenter you free is enough.",

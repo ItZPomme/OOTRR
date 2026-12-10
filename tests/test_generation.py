@@ -356,6 +356,16 @@ class GenerationTests(unittest.TestCase):
                 shown = [10, 20, 30, 40, 50] + ([100] if opts.get("skulltula_reward_100") else [])
                 self.assertEqual(rewards, {str(n): result.placements[names[n]] for n in shown})
 
+    def test_skulltula_max_reward(self):
+        """skulltula_max_reward: only the rewards up to that count are shuffled; the others stay vanilla."""
+        for top, shuffled in (("none", []), ("10", [10]), ("30", [10, 20, 30]), ("50", [10, 20, 30, 40, 50])):
+            world = World(settings_mod.build({"skulltula_max_reward": top}))
+            for n in (10, 20, 30, 40, 50):
+                self.assertEqual(world.locations[f"Kak {n} Gold Skulltula Reward"].shuffle, n in shuffled, (top, n))
+            result = generate(world, 1)
+            rewards = build_patch(world, result, "test")["skulltula_rewards"]
+            self.assertEqual(sorted(map(int, rewards)), shuffled, top)
+
     def test_shuffled_hc_fairy_skips_magic_guide(self):
         world = World(settings_mod.build())
         placements = {name: loc.vanilla for name, loc in world.locations.items()}

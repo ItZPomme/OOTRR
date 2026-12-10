@@ -26,35 +26,43 @@ class SettingsStringTest(unittest.TestCase):
             self.assertLessEqual(lo, settings.defaults()[name])
             self.assertGreaterEqual(hi, settings.defaults()[name])
 
-    def test_format_18_is_frozen(self):
+    def test_format_19_is_frozen(self):
         # changing FIELDS, a setting's values or a range breaks shared strings: bump race.FORMAT instead
-        self.assertEqual(race.FORMAT, 18)
-        self.assertEqual(race.encode(settings.defaults()), "R18-109D8ABXRG2MC000JG")
-        self.assertEqual(race.encode(settings.defaults(), 727557), "R18-109D8ABXRG2MC000Q9-727557")
-        self.assertEqual(race.encode({"small_keys": "random", "boss_keys": "own_dungeon"}), "R18-109D8ABYGQ8WC000QK")
-        self.assertEqual(race.encode({"gerudo_card": "vanilla"}), "R18-109D8ABXS2H8C000S8")
-        self.assertEqual(race.encode({"gerudo_fortress": "fast"}), "R18-109D8ABXRS9YC000SS")
-        self.assertEqual(race.encode({"key_locations": "ground"}), "R18-109D8ABXRMP9C000PY")
-        self.assertEqual(race.encode({"skip_trials": True}), "R18-109D8ABXRJCEW000YW")
-        self.assertEqual(race.encode({"ganon_boss_key": "stones", "ganon_boss_key_count": 3}), "R18-109D8ABXRH67E000MN")
-        self.assertEqual(race.encode({"skip_tower_collapse": True}), "R18-109D8ABXRG2VD000JK")
-        self.assertEqual(race.encode({"fast_songs": True}), "R18-109D8ABXRG2QWG00KC")
-        self.assertEqual(race.encode({"shuffle_shops": "4", "shop_prices": "affordable"}), "R18-109D8ABXRG2QDG00DG")
-        self.assertEqual(race.encode({"hints": "items"}), "R18-109D8ABXRG2MEG00E0")
-        self.assertEqual(race.encode({"skulltula_reward_100": True}), "R18-109D8ABXRG2MCM00GE")
-        self.assertEqual(race.encode({"free_scarecrow": True}), "R18-109D8ABXRG2MD800R7")
-        self.assertEqual(race.encode({"shuffle_dungeon_entrances": True}), "R18-109D8ABXRG2MCA00G4")
-        self.assertEqual(race.encode({"shuffle_skulltulas": "dungeons"}), "R18-109D8AJ0DR0MC000BX")
-        self.assertEqual(race.encode({"short_memory_game": True}), "R18-109D8ABXRG2MC500M2")
-        self.assertEqual(race.encode({"shuffle_pots": "all"}), "R18-109D8ABXRG2MC3R0RK")
-        self.assertEqual(race.encode({"unchecked_tint": True}), "R18-109D8ABXRG2MC0M070")
-        self.assertEqual(race.encode({"shuffle_crates": "all"}), "R18-109D8ABXRG2MC0F0BT")
-        self.assertEqual(race.encode({"shuffle_grass": "overworld"}), "R18-109D8ABXRG2MC01885")
-        self.assertEqual(race.encode({"shuffle_rocks": "dungeons"}), "R18-109D8ABXRG2MC00M4N")
-        self.assertEqual(race.encode({"hints": "items_foolish"}), "R18-109D8ABXRG2MH000Y7")
+        self.assertEqual(race.FORMAT, 19)
+        self.assertEqual(race.encode(settings.defaults()), "R19-61RFHY7JK0FT8005MH")
+        self.assertEqual(race.encode(settings.defaults(), 727557), "R19-61RFHY7JK0FT8005JS-727557")
+        self.assertEqual(race.encode({"small_keys": "random", "boss_keys": "own_dungeon"}), "R19-61RFHY7Q4BNA8005ZW")
+        self.assertEqual(race.encode({"gerudo_card": "vanilla"}), "R19-61RFHY7JPF7J8005BV")
+        self.assertEqual(race.encode({"gerudo_fortress": "fast"}), "R19-61RFHY7JMQVP8005YT")
+        self.assertEqual(race.encode({"key_locations": "ground"}), "R19-61RFHY7JKW5R8005MB")
+        self.assertEqual(race.encode({"skip_trials": True}), "R19-61RFHY7JKEAS80056K")
+        self.assertEqual(race.encode({"ganon_boss_key": "stones", "ganon_boss_key_count": 3}), "R19-61RFHY7JK75CM005DE")
+        self.assertEqual(race.encode({"skip_tower_collapse": True}), "R19-61RFHY7JK0H4E0059D")
+        self.assertEqual(race.encode({"fast_songs": True}), "R19-61RFHY7JK0GFB005CN")
+        self.assertEqual(race.encode({"shuffle_shops": "4", "shop_prices": "affordable"}), "R19-61RFHY7JK0GCH005DV")
+        self.assertEqual(race.encode({"hints": "items"}), "R19-61RFHY7JK0FTQ005G1")
+        self.assertEqual(race.encode({"skulltula_reward_100": True}), "R19-61RFHY7JK0FTBR05FF")
+        self.assertEqual(race.encode({"free_scarecrow": True}), "R19-61RFHY7JK0FTFG057R")
+        self.assertEqual(race.encode({"shuffle_dungeon_entrances": True}), "R19-61RFHY7JK0FT9W05HT")
+        self.assertEqual(race.encode({"shuffle_skulltulas": "dungeons"}), "R19-61RFHZC2JG3T80056K")
+        self.assertEqual(race.encode({"short_memory_game": True}), "R19-61RFHY7JK0FT8Y05P5")
+        self.assertEqual(race.encode({"shuffle_pots": "all"}), "R19-61RFHY7JK0FT8PG528")
+        self.assertEqual(race.encode({"unchecked_tint": True}), "R19-61RFHY7JK0FT83R5S5")
+        self.assertEqual(race.encode({"shuffle_crates": "all"}), "R19-61RFHY7JK0FT82T5VT")
+        self.assertEqual(race.encode({"shuffle_grass": "overworld"}), "R19-61RFHY7JK0FT807N1S")
+        self.assertEqual(race.encode({"shuffle_rocks": "dungeons"}), "R19-61RFHY7JK0FT803XHN")
+        self.assertEqual(race.encode({"hints": "items_foolish"}), "R19-61RFHY7JK0FV60053M")
 
-        self.assertEqual(race.encode({"precompleted_dungeons": "random"}), "R18-109D8ABXRG2MC0098G")
+        self.assertEqual(race.encode({"precompleted_dungeons": "random"}), "R19-61RFHY7JK0FT801VSN")
         self.assertEqual(race.decode(race.encode({"precompleted_dungeons": "3"}))[0]["precompleted_dungeons"], "3")
+
+    def test_skulltula_max_reward(self):
+        self.assertEqual(race.decode(race.encode({"skulltula_max_reward": "20"}))[0]["skulltula_max_reward"], "20")
+        self.assertEqual(race.decode(race.encode({"skulltula_max_reward": "none"}))[0]["skulltula_max_reward"], "none")
+
+    def test_format_18_still_read(self):
+        # strings of format 18: same settings, skulltula_max_reward at its default
+        self.assertEqual(race.decode("R18-109D8ABXRG2MC000Q9-727557"), (settings.defaults(), "727557"))
 
     def test_format_17_still_read(self):
         # strings of format 17: same settings, precompleted_dungeons at its default
@@ -210,7 +218,7 @@ class SettingsStringTest(unittest.TestCase):
     def test_host_seed_hash(self):
         # optional -H<hash> after the seed: covered by the check letters, strings without it are unchanged
         s = race.encode(settings.defaults(), 727557, "e668cbe6f0")
-        self.assertEqual(s, "R18-109D8ABXRG2MC000PK-727557-HE668CBE6F0")
+        self.assertEqual(s, "R19-61RFHY7JK0FT80059H-727557-HE668CBE6F0")
         self.assertEqual(race.decode_full(s), (settings.defaults(), "727557", "E668CBE6F0"))
         self.assertEqual(race.decode(s), (settings.defaults(), "727557"))
         self.assertEqual(race.decode_full(race.encode({}, 5)).seed_hash, None)
@@ -248,8 +256,8 @@ class SettingsStringTest(unittest.TestCase):
         for s in bad:
             with self.assertRaises(race.SettingsStringError, msg=s):
                 race.decode(s)
-        with self.assertRaisesRegex(race.SettingsStringError,         "format 19"):
-                    race.decode("R19-4JZ5W28G00CZT")  # a string of a newer OoTRR version
+        with self.assertRaisesRegex(race.SettingsStringError,         "format 20"):
+                    race.decode("R20-4JZ5W28G00CZT")  # a string of a newer OoTRR version
         for s in bad:
             with self.assertRaises(race.SettingsStringError, msg=s):
                 race.decode(s)

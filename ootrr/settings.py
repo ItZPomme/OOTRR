@@ -166,7 +166,13 @@ SETTINGS: dict[str, tuple[Any, Any, str]] = {
     "skulltula_reward_100": (False, bool,
                              "House of Skulltula 100-token reward in the item pool: the father's first reward "
                              "(200 rupees in the original game) gives a seed item; off: 200 rupees, as in the "
-                             "original game. The 10 to 50-token rewards are always in the pool (with the gifts)"),
+                             "original game. The 10 to 50-token rewards follow skulltula_max_reward"),
+    # PC-built mod only (the House of Skulltula script); added last, see small_keys
+    "skulltula_max_reward": ("50", ("none", "10", "20", "30", "40", "50"),
+                             "Highest House of Skulltula token reward (10 to 50 tokens) that is in the item pool: "
+                             "none = no token reward is shuffled (the father gives his vanilla rewards); 20 = the "
+                             "10 and 20-token rewards are shuffled, the others stay vanilla. Gold Skulltula tokens "
+                             "above that count are never needed by the logic"),
     # PC-built mod only (destinations of the maps' entrance actors, data/entrances.json); added last, see small_keys
     "shuffle_dungeon_entrances": (False, bool,
                                   "Dungeon entrances shuffled between the eight dungeons, Bottom of the Well, the "

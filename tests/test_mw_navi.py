@@ -7,7 +7,18 @@ import unittest
 from ootrr import multiworld as mw
 from ootrr import mw_navi, settings
 from ootrr import mw_protocol as P
+from ootrr.tools import mw_longshot as _mw_longshot
 from ootrr.tools.mw_longshot import Bridge
+
+_APPLY_EVERY = _mw_longshot.APPLY_EVERY
+
+
+def setUpModule() -> None:
+    _mw_longshot.APPLY_EVERY = 0.0  # the tests look at the game several times in the same instant
+
+
+def tearDownModule() -> None:
+    _mw_longshot.APPLY_EVERY = _APPLY_EVERY
 
 NAMES = ["A", "B"]
 
