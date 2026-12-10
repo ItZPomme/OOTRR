@@ -776,7 +776,7 @@ The five bottles that exist in the game files (scan of every `Event/EventFlow` s
   chain's sets its place's saved flag `OoTRR.ShopSold.<place>` after a purchase (the script edit of
   `ModBuilder._shop_sold_flags`, `__main__._shop_changes`), and its `GoodsList` entry has a
   `ConditionalPriceOffsetList` (the Hylian Shield's mechanism) adding 99999 once the flag is set (`shops.set_article`):
-  it stays on the shelf, unpayable. Files only; to check in game (flag set, price shown, other slot of the same item).
+  it stays on the shelf, unpayable. **Validated in game** (2026-12-10, Longshot, new game): rupees and hearts bought once.
 - Shop item = actor `Shop_*`; `ActorInfo.ActorName` = item sold; price in the archive's `PriceParam`. Copy of an item
   = another item sold **[game]**; `ActorGameDataSetting` = `NoRespawn` for a single sale **[game]**.
 - Deku Scrub salesmen (`Enemy_Scrub_Business`): `Dynamic.ScrubBusiness_ShopItemActorName0..2`, `TalkEventName`. The
