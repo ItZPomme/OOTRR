@@ -40,11 +40,16 @@ def actor_path(actor: str) -> str:
     return f"Work/Actor/{actor}.engine__actor__ActorParam.gyml"
 
 
-def set_article(good: dict, article: str) -> None:
+def set_article(good: dict, article: str, once: bool = True) -> None:
     """Puts a shuffled article in a GoodsList entry. The vanilla entry may carry a price offset (Zora fish -20,
     Goron bombs -10, Hylian Shield -20 once the castle gate is open); added to a 10-rupee price it gave a negative
-    price, so the shop paid Link. The offsets belong to the vanilla article: drop them."""
+    price, so the shop paid Link. The offsets belong to the vanilla article: drop them.
+    once: a stock of 1 (as the Kokiri shop's nuts), counted by the shop script (AddShopItemSoldNum): an item Link
+    owns is "sold out" anyway, but a rupee, a heart, ammunition... never is and could be bought again and again.
+    Not for the per-level articles of a progressive chain, which share their place's slot."""
     good["Actor"] = actor_path(article)
+    if once:
+        good["StockNum"] = 1
     if "PriceOffset" in good:
         good["PriceOffset"] = 0
     if "ConditionalPriceOffsetList" in good:

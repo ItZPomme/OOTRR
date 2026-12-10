@@ -205,9 +205,11 @@ def plan(romfs: Path, codec, places: list[dict], slots: dict[str, dict[int, str]
             g = dict(g)
             if "Release" in g:
                 g["Release"] = dict(NO_RELEASE)
-            article = v["goods"].get(i) or slots.get(v["shop"], {}).get(i)
-            if article:
-                set_article(g, article)
+            article = v["goods"].get(i)
+            if article:  # a step of a chain: its place is sold by flag (OoTRR.ShopSold), not by stock
+                set_article(g, article, once=False)
+            elif slots.get(v["shop"], {}).get(i):
+                set_article(g, slots[v["shop"]][i])
             goods.append(g)
         v["file"] = name
         v["list"] = {**{k: val for k, val in data.items() if k != "$parent"}, "GoodsList": goods}
