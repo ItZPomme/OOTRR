@@ -29,7 +29,7 @@ from pathlib import Path
 
 from .formats.byml import read_byml
 from .formats.sarc import Sarc
-from .shops import NO_RELEASE, SHOP_PARAM_DIR, SHOPKEEPERS, actor_path
+from .shops import NO_RELEASE, SHOP_PARAM_DIR, SHOPKEEPERS, set_article
 
 # the flag each merchant's script passes to DisplayShop, true during a purchase (Npc_*_Shop_*.bfevfl)
 TALKING = {
@@ -207,7 +207,7 @@ def plan(romfs: Path, codec, places: list[dict], slots: dict[str, dict[int, str]
                 g["Release"] = dict(NO_RELEASE)
             article = v["goods"].get(i) or slots.get(v["shop"], {}).get(i)
             if article:
-                g["Actor"] = actor_path(article)
+                set_article(g, article)
             goods.append(g)
         v["file"] = name
         v["list"] = {**{k: val for k, val in data.items() if k != "$parent"}, "GoodsList": goods}

@@ -765,6 +765,10 @@ The five bottles that exist in the game files (scan of every `Event/EventFlow` s
   `NpcThroughGround`) the copy stayed in place: talk, browse, goodbye, talk again (nothing bought). Earlier "only
   `ActorInfo` / `GameActorInfo` have its rows" is wrong: `Tag` has them too. Other copied actors (pickups, shop
   articles, chests) get no `Tag` row yet.
+- **Shop price offsets turn a 10-rupee price negative [files]** (2026-12-10, reported by a player: a Boomerang "at -10
+  rupees" in the Zora shop paid Link): a merchant's `GoodsList` entry may carry `PriceOffset` (Zora `Shop_Bottle_Fish`
+  -20, Goron `Shop_BombBundle_01` -10) or `ConditionalPriceOffsetList` (Hylian Shield -20 once the castle gate is open),
+  added to the article's `BuyingPrice`. A shuffled slot now has them cleared (`shops.set_article`). Not yet tested in game.
 - Shop item = actor `Shop_*`; `ActorInfo.ActorName` = item sold; price in the archive's `PriceParam`. Copy of an item
   = another item sold **[game]**; `ActorGameDataSetting` = `NoRespawn` for a single sale **[game]**.
 - Deku Scrub salesmen (`Enemy_Scrub_Business`): `Dynamic.ScrubBusiness_ShopItemActorName0..2`, `TalkEventName`. The

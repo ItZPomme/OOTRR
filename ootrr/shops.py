@@ -40,6 +40,17 @@ def actor_path(actor: str) -> str:
     return f"Work/Actor/{actor}.engine__actor__ActorParam.gyml"
 
 
+def set_article(good: dict, article: str) -> None:
+    """Puts a shuffled article in a GoodsList entry. The vanilla entry may carry a price offset (Zora fish -20,
+    Goron bombs -10, Hylian Shield -20 once the castle gate is open); added to a 10-rupee price it gave a negative
+    price, so the shop paid Link. The offsets belong to the vanilla article: drop them."""
+    good["Actor"] = actor_path(article)
+    if "PriceOffset" in good:
+        good["PriceOffset"] = 0
+    if "ConditionalPriceOffsetList" in good:
+        good["ConditionalPriceOffsetList"] = []
+
+
 MAX_RANK = 4  # articles mélangeables par boutique (réglage shuffle_shops : off, 1 à 4)
 SHOP_FLAG = "OoTRR.Shop{}"  # vrai si shuffle_shops >= N : le jeton de rang N remplace l'article
 SHOP_COUNT_FLAG = "OoTRR.ShopCount{}"  # vrai si shuffle_shops == N (1 à 4) : marchand de cette variante
@@ -211,7 +222,7 @@ def pc_shopkeeper_changes(romfs: Path, codec, slots: dict[str, dict[int, str]]) 
                 if "Release" in g:  # only where it exists (see shopkeeper_changes)
                     g["Release"] = dict(NO_RELEASE)
                 if i in slots.get(shop, {}):
-                    g["Actor"] = actor_path(slots[shop][i])
+                    set_article(g, slots[shop][i])
                 new.append(g)
             changes.setdefault(keeper, {})[name] = {"GoodsList": new}
     return changes
