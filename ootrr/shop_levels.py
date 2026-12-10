@@ -107,7 +107,8 @@ def _shop_param(sarc: Sarc, keeper: str) -> tuple[str, dict]:
     return name, data
 
 
-def plan(romfs: Path, codec, places: list[dict], slots: dict[str, dict[int, str]]) -> dict:
+def plan(romfs: Path, codec, places: list[dict], slots: dict[str, dict[int, str]],
+         sold_flags: dict[str, str] | None = None) -> dict:
     """places: [{"place": n, "location", "shop", "slot", "hashes", "chain": [[step, pouch]], "price"}];
     slots: the PC shop articles of the other shuffled places ({shop: {index: article}}).
     Returns {"pickups": {article: spec}, "prices", "bool_exps", "saved_bools", "changes": {hash: map change},
@@ -207,9 +208,9 @@ def plan(romfs: Path, codec, places: list[dict], slots: dict[str, dict[int, str]
                 g["Release"] = dict(NO_RELEASE)
             article = v["goods"].get(i)
             if article:  # a step of a chain: its place is sold by flag (OoTRR.ShopSold), not by stock
-                set_article(g, article, once=False)
+                set_article(g, article)
             elif slots.get(v["shop"], {}).get(i):
-                set_article(g, slots[v["shop"]][i])
+                set_article(g, slots[v["shop"]][i], (sold_flags or {}).get(slots[v["shop"]][i]))
             goods.append(g)
         v["file"] = name
         v["list"] = {**{k: val for k, val in data.items() if k != "$parent"}, "GoodsList": goods}

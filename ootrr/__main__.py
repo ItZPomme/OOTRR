@@ -99,7 +99,8 @@ def _shop_changes(patch: dict, romfs: Path, changes: dict[int, dict], pickups: d
     slots: dict[str, dict[int, str]] = {}
     prices: dict[str, int] = {}
     places: list[dict] = []
-    own_sold: list[dict] = []  # Archipelago: the other places of the player's own items, marked sold as well
+    own_sold: list[dict] = []  # the places that are not a chain's: marked sold after a purchase
+    sold_flags: dict[str, str] = {}
     for k, loc in enumerate(locs):
         shop = loc["location"].rsplit(" Item ", 1)[0]
         price = shop_price(settings, int(patch.get("seed", 0)), loc["index"], loc["price"])
@@ -111,9 +112,11 @@ def _shop_changes(patch: dict, romfs: Path, changes: dict[int, dict], pickups: d
             continue
         name = f"{shops_mod.PC_TOKEN_PREFIX}{k:02d}"
         pickups[name] = f"{loc['item']}@{shops_mod.PC_TOKEN_BASE}"
-        if loc.get("own_sold"):  # multiworld._report_own: the bridge watches the flag (the item bought, or the article)
-            own_sold.append({"talking": shop_levels.TALKING[shop], "steps": [loc["item"], name],
-                             "flag": shop_levels.SOLD_FLAG.format(k)})
+        # every other article: the place's saved flag "sold" is set after a purchase (the item bought, or the article),
+        # and the article then costs an unpayable price (shops.set_article); multiworld._report_own: the bridge
+        # watches the flag of the player's own items
+        sold_flags[name] = shop_levels.SOLD_FLAG.format(k)
+        own_sold.append({"talking": shop_levels.TALKING[shop], "steps": [loc["item"], name], "flag": sold_flags[name]})
         prices[name] = price
         slots.setdefault(shop, {})[slot_of[loc["location"]]] = name
         for h in hashes:
@@ -122,7 +125,7 @@ def _shop_changes(patch: dict, romfs: Path, changes: dict[int, dict], pickups: d
         changes.setdefault(h, {}).update(change)
     levels: dict = {}
     if places:
-        levels = shop_levels.plan(romfs, codec, places, slots)
+        levels = shop_levels.plan(romfs, codec, places, slots, sold_flags)
         pickups.update(levels["pickups"])
         prices.update(levels["prices"])
         for h, change in levels["changes"].items():
@@ -134,7 +137,7 @@ def _shop_changes(patch: dict, romfs: Path, changes: dict[int, dict], pickups: d
         levels["saved_bools"] += [p["flag"] for p in own_sold]
     print(f"Boutiques mélangées : {len(locs)} articles ({len(places)} par niveau, "
           f"{len(levels.get('variants', []))} copies de marchands)")
-    return shops_mod.pc_shopkeeper_changes(romfs, codec, slots), prices, levels
+    return shops_mod.pc_shopkeeper_changes(romfs, codec, slots, sold_flags), prices, levels
 
 
 def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: Path | None,

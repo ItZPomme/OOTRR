@@ -40,20 +40,22 @@ def actor_path(actor: str) -> str:
     return f"Work/Actor/{actor}.engine__actor__ActorParam.gyml"
 
 
-def set_article(good: dict, article: str, once: bool = True) -> None:
+SOLD_PRICE_OFFSET = 99999  # added to the price of an article once its place is sold: nobody can pay it
+
+
+def set_article(good: dict, article: str, sold_flag: str | None = None) -> None:
     """Puts a shuffled article in a GoodsList entry. The vanilla entry may carry a price offset (Zora fish -20,
     Goron bombs -10, Hylian Shield -20 once the castle gate is open); added to a 10-rupee price it gave a negative
     price, so the shop paid Link. The offsets belong to the vanilla article: drop them.
-    once: a stock of 1 (as the Kokiri shop's nuts), counted by the shop script (AddShopItemSoldNum): an item Link
-    owns is "sold out" anyway, but a rupee, a heart, ammunition... never is and could be bought again and again.
-    Not for the per-level articles of a progressive chain, which share their place's slot."""
+    sold_flag: the saved flag the shop script sets after a purchase here (`shop_levels.SOLD_FLAG`). An item Link owns
+    is "sold out" by the shop's own check, but a rupee, a heart or ammunition never is (StockNum 1 did not stop them
+    [game]): once the flag is set, a conditional offset (as the Hylian Shield's) makes the price unpayable."""
     good["Actor"] = actor_path(article)
-    if once:
-        good["StockNum"] = 1
     if "PriceOffset" in good:
         good["PriceOffset"] = 0
-    if "ConditionalPriceOffsetList" in good:
-        good["ConditionalPriceOffsetList"] = []
+    if "ConditionalPriceOffsetList" in good or sold_flag:
+        good["ConditionalPriceOffsetList"] = (
+            [{"GameDataFlag": sold_flag, "PriceOffset": SOLD_PRICE_OFFSET}] if sold_flag else [])
 
 
 MAX_RANK = 4  # articles mélangeables par boutique (réglage shuffle_shops : off, 1 à 4)
@@ -207,9 +209,11 @@ PC_TOKEN_BASE = "Shop_Weapon_Shield_Deku"  # always shown, sold one at a time (a
 PC_TOKEN_PREFIX = "Shop_OoTRR_"
 
 
-def pc_shopkeeper_changes(romfs: Path, codec, slots: dict[str, dict[int, str]]) -> dict[str, dict[str, dict]]:
+def pc_shopkeeper_changes(romfs: Path, codec, slots: dict[str, dict[int, str]],
+                          sold_flags: dict[str, str] | None = None) -> dict[str, dict[str, dict]]:
     """pack_changes for the merchants of a PC-built mod: every item unlocked (no "Coming Soon" nor sold-out
-    condition, as shopkeeper_changes), and the shuffled slots name their article. slots: {shop: {index: article}}."""
+    condition, as shopkeeper_changes), and the shuffled slots name their article. slots: {shop: {index: article}};
+    sold_flags: {article: the saved flag set once it is bought}."""
     changes: dict[str, dict[str, dict]] = {}
     for keeper, shop in SHOPKEEPERS.items():
         sarc = Sarc(codec.decompress(romfs / "Pack" / "Actor" / f"{keeper}.pack.zs"))
@@ -227,7 +231,7 @@ def pc_shopkeeper_changes(romfs: Path, codec, slots: dict[str, dict[int, str]]) 
                 if "Release" in g:  # only where it exists (see shopkeeper_changes)
                     g["Release"] = dict(NO_RELEASE)
                 if i in slots.get(shop, {}):
-                    set_article(g, slots[shop][i])
+                    set_article(g, slots[shop][i], (sold_flags or {}).get(slots[shop][i]))
                 new.append(g)
             changes.setdefault(keeper, {})[name] = {"GoodsList": new}
     return changes
