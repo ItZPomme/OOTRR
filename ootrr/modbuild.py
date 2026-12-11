@@ -18,7 +18,7 @@ from .formats.zs import ZsCodec, zstandard  # vérifie la présence de zstandard
 from .formats.byml import byml_version, read_byml, write_byml
 from .formats.gamedata import flag_hash
 from .formats.restbl import Restbl
-from .world import SONG_SCENES
+from .world import FAIRY_GIVEN, SONG_SCENES
 
 TITLE_ID = "0400486024DEC000"
 # A bow or slingshot added by a script (EventTriggerAddOrRemovePouchContent: gifts, progressive gifts, ground item
@@ -184,6 +184,7 @@ class ModBuilder:
         )
         if self.given_flags:
             flows.add(self.WINDMILL_FLOW)
+            flows |= set(FAIRY_GIVEN)
         if self.ground_chains or self.pot_own or self.pot_generic:
             flows |= set(self.GROUND_FLOWS)
         if self.shop_sold:
@@ -287,6 +288,9 @@ class ModBuilder:
                 report += dampe_report
             if self.given_flags and flow == self.WINDMILL_FLOW:
                 new, given_report = self._given_flag(new, flow, *self.WINDMILL_GIVEN)
+                report += given_report
+            if self.given_flags and flow in FAIRY_GIVEN:
+                new, given_report = self._given_flag(new, flow, *FAIRY_GIVEN[flow])
                 report += given_report
             if self.shop_sold and flow == self.SHOP_FLOW:
                 new, shop_report = self._shop_sold_flags(new)
@@ -2221,10 +2225,14 @@ class ModBuilder:
             cases = {int(v): {"event": int(t)} for v, t in re.findall(r"\((\d+), (\d+)\)", found.group(1))}
             flow, _ = insert_flow(flow, None, [{"actor": gd, "query": query, "template": ask,
                                                 "set": {"GameDataName": flag}, "cases": cases}], before=event)
+        node = {"actor": gd, "action": action, "template": setb, "set": {"GameDataName": flag, "Value": 1},
+                "next": "old"}
+        if isinstance(gives[0], str):  # an entry point: the flag is set when it starts (Great Fairies)
+            flow, _ = insert_flow(flow, gives[0], [node])
+            return flow, [f"{name}: {len(questions)} questions read {flag} (set at the start of {gives[0]})"]
         if gives[1] not in event_line(flow, gives[0])[0]:
             raise KeyError(f"{name}: event {gives[0]} does not name {gives[1]}")
-        flow, _ = insert_flow(flow, None, [{"actor": gd, "action": action, "template": setb,
-                                            "set": {"GameDataName": flag, "Value": 1}, "next": "old"}], before=gives[0])
+        flow, _ = insert_flow(flow, None, [node], before=gives[0])
         return flow, [f"{name}: {len(questions)} questions read {flag} (set before event {gives[0]})"]
 
     # Ground items of the progressive chains (patch.ground_chains): they give the chain's last step.
@@ -4114,7 +4122,7 @@ class ModBuilder:
         saved_bools = []
         if self.given_flags:
             from .world import DAMPE_FLAG, GIVEN_MODULES, WINDMILL_FLAG
-            saved_bools = [DAMPE_FLAG, WINDMILL_FLAG]
+            saved_bools = [DAMPE_FLAG, WINDMILL_FLAG] + [flag for flag, _, _ in FAIRY_GIVEN.values()]
             logic_patches = {**(logic_patches or {}), **GIVEN_MODULES}
         saved_bools = saved_bools + list(self.extra_saved_bools) + [f for _, f in self.pot_own.values()]
         if self.extra_bool_exps:

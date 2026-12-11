@@ -567,10 +567,13 @@ confirmed.
   `TriForcePoint` asks which fairy it is (`EventQueryFairyFountainSelectSpecialAbility`); all but Din's then test
   `IsGet.Item_DinFire` (event 3), else Navi only talks. Event 3 now reads `UI_IsFinishChallengeMenuOpenEvent` (true
   from the start; `world.GREAT_FAIRY_*`). **Not validated in game yet.**
-  - Still open: the fountain flows tell "reward taken" from the vanilla reward (`IsGet.<item>`; Din:
-    `IsGet.Item_DinFire` once `GreatFairy_MeetFirst` is set), so a shuffled reward looks repeatable, and finding the
-    vanilla item elsewhere first looks able to hide the check. The other fountains also ask for rupees (50 to 500;
-    Din 25), which the logic ignores.
+  - The fountain flows tell "reward taken" (free magic refill, `RecoverSequence`) from "visited, no reward" by the
+    vanilla reward (`IsGet.<item>`, event 4; Din: event 21, once `GreatFairy_MeetFirst` is set), so owning that item from
+    another check hid the fountain's check (reported 2026-12-10), and a shuffled reward left the fountain repeatable.
+    The test now reads our own saved flag `OoTRR.Given.Fairy.<Name>` (`world.FAIRY_GIVEN`), set at the start of the
+    reward demo (the entry named like the flow; `ModBuilder._given_flag`, as Dampé's). **[files]** (flows re-read with
+    `tools.events`; **not validated in game**). `HavePlayedEvent.Dm_FairyFountain_*` is a "visited" marker, not usable.
+    The fountains also ask for rupees (50 to 500; Din 25), which the logic ignores.
 - **Darunia's Joy after Dodongo's Cavern [files + game]** (2026-11-27): Darunia hears the ocarina once `Dm_Goron_0020` has
   played (`ReplaceEventParam` of `Npc_Goron_Darunia_Child`, `GoronCity_CanDaruniaNotHearOcarina`); the RSDB
   EventSetting `Meet_Darunia_PlayOcarina` always runs `Get_StoneOfFire:Get_StoneOfFire_PlayOcarina`. After Saria's Song

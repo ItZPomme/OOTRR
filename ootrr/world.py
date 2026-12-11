@@ -511,6 +511,20 @@ ROLLING_GORON_MODULES = {"DeathMountainCrater_Adult_Prefab_a0e2": {"MeetSheik": 
 # the giver's script (ModBuilder.GIVEN_FLAGS). Same length as the replaced name in the logic modules.
 DAMPE_FLAG = "OoTRR.DampeHookshot"
 WINDMILL_FLAG = "OoTRR.Given.Windmill.Storms"
+# Great Fairies: every fountain tells "reward already taken" (-> free magic refill) from "Link has the vanilla reward"
+# (IsGet.<item>, event 4; Din's: event 21), so owning that item from another check hid this fountain's check, and a
+# shuffled reward left the fountain repeatable [files]. The question reads a saved flag of our own instead, set when the
+# reward demo (the entry named like the flow) starts. {flow: (flag, entry, {question event: vanilla reward})}
+FAIRY_GIVEN = {
+    "Dm_FairyFountain_Power": ("OoTRR.Given.Fairy.Power", ("Dm_FairyFountain_Power", None), {4: "Item_FairyBless_MP"}),
+    "Dm_FairyFountain_Courage": ("OoTRR.Given.Fairy.Courage", ("Dm_FairyFountain_Courage", None),
+                                 {4: "Item_FairyBless_DefenseDouble"}),
+    "Dm_FairyFountain_Wisdom": ("OoTRR.Given.Fairy.Wisdom", ("Dm_FairyFountain_Wisdom", None),
+                                {4: "Item_FairyBless_MPDouble"}),
+    "Dm_FairyFountain_Frore": ("OoTRR.Given.Fairy.Frore", ("Dm_FairyFountain_Frore", None), {4: "Item_FaroreWind"}),
+    "Dm_FairyFountain_Nayru": ("OoTRR.Given.Fairy.Nayru", ("Dm_FairyFountain_Nayru", None), {4: "Item_NayruLove"}),
+    "Dm_FairyFountain_Din": ("OoTRR.Given.Fairy.Din", ("Dm_FairyFountain_Din", None), {21: "Item_DinFire"}),
+}
 GIVEN_MODULES = {"UnderTheGrave_Prefab_0a7f": {"IsGet.Item_Hookshot": DAMPE_FLAG},
                  "UnderTheGrave_Prefab_6971": {"IsGet.Item_Hookshot": DAMPE_FLAG}}
 # (windmill: only the script of the man; the modules KakarikoVillage_Adult_Common_7d34 / 3a6a read IsGet for playing

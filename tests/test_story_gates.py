@@ -13,6 +13,7 @@ from ootrr.world import (
     CHILD_BRIDGE_FLOW,
     CRATER_SHEIK_EXP,
     DARUNIA_JOY_DONE_EXP,
+    FAIRY_GIVEN,
     GERUDO_CARD_EXP,
     GERUDO_NO_CARD_EXP,
     World,
@@ -97,6 +98,19 @@ class StoryGateTests(unittest.TestCase):
         edit = (3, "GameDataName", "IsGet.Item_DinFire", "UI_IsFinishChallengeMenuOpenEvent")
         self.assertEqual(self.world.event_strings()["TriForcePoint"], [edit])
         self.assertTrue(self.world.start_flags()[edit[3]])
+
+    def test_great_fairy_rewards_use_their_own_flags(self):
+        """A fountain's "reward taken" test reads a flag of ours, not "Link owns the vanilla reward"."""
+        import json
+        gifts = json.loads((Path(__file__).resolve().parents[1] / "ootrr" / "data" / "gifts.json").read_text("utf-8"))
+        flows = {steps[0][0] for name, steps in gifts["gifts"].items() if "Great Fairy" in name}
+        self.assertEqual(len(FAIRY_GIVEN), 6)
+        self.assertEqual(len({flag for flag, _, _ in FAIRY_GIVEN.values()}), 6)
+        for flow, (flag, gives, questions) in FAIRY_GIVEN.items():
+            self.assertEqual(gives, (flow, None))
+            self.assertTrue(flag.startswith("OoTRR.Given.Fairy."))
+            self.assertTrue(all(item.startswith("Item_") for item in questions.values()))
+        self.assertEqual(flows, set(FAIRY_GIVEN))
 
     def test_ocarina_checks_use_stones(self):
         """As the moat module (world.MOAT_OCARINA_*): the ocarina is there once Link owns the three stones."""
