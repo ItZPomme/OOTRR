@@ -228,6 +228,14 @@ confirmed.
   `SageOfFire` is at `StopDaruniaJr`; entering the crater (`MeetSheik`) or the Fire Temple moves the quest past it, then
   he blocks the tunic **[game]** (2026-11-24). Scene result at the start, crater steps neutralised
   (`world.ROLLING_GORON_*`) **[files]**. Not solved: the Fire Temple's own steps (MeetDarunia, GetBossKey...).
+  After the Fire Temple the quest is `Complete`, the Goron stands still and talks as if he had been stopped (Longshot, 2026-12-08, new
+  game). Nothing sets the quest back **[game]**: flags and step written directly change nothing; the scene `SageOfFire_CityIn` (step
+  168, progress to `StopDaruniaJr`) replayed with its flag cleared made him roll, but only from some entrances; the progress action
+  alone, called from a script, leaves the step at `Complete` / `DefeatBoss` (he half-rolls); `EventExecuteRollbackChallengeStep`
+  (as the minigames) left it at `Complete` too. `ModBuilder._rolling_goron_again`: while `BombHit` is false his completed-quest
+  talk script sets it, gives the check's item with a bare pouch add (+ the item's "You got" text) and goes on with his usual lines
+  **[game]** (2026-12-09, Longshot: the item arrives, once). Calling `SageOfFire:Step02_DaruniaJr_FirstTalk` from his script as a remote subflow
+  softlocked the game **[game]** (2026-12-08).
 - **Adult Link has no map without a scene [game]** (2026-11-25, Longshot, test mod: with the flag, the minimap shows as
   adult in the Desert Colossus and the Spirit Temple): main 0x582cf0 (is the map shown?) returns "no" for an
   adult whose `HavePlayedEvent.Dm_TimeTemple_0065` (way out of the Temple of Time) is false, hidden too while

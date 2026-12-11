@@ -182,6 +182,7 @@ class ModBuilder:
             | ({self.MOAT_FLOW} if moat_gate or self._fast_moat_on() else set())
             | ({self.SCRUB_FLOW} if scrub_sales else set())
         )
+        flows.add(self.ROLLING_FLOW)
         if self.given_flags:
             flows.add(self.WINDMILL_FLOW)
             flows |= set(FAIRY_GIVEN)
@@ -280,6 +281,9 @@ class ModBuilder:
             if flow == self.DEKU_MEETING_FLOW and "Dm_Kokiri_0070" in event_skips.get(flow, ()):
                 new, deku_report = self._skip_deku_meeting(new)
                 report += [f"{flow}: {r}" for r in deku_report]
+            if flow == self.ROLLING_FLOW:
+                new, rolling_report = self._rolling_goron_again(new)
+                report += rolling_report
             if flow == self.ESCAPE_FLOW and "Dm_Kakariko_0025" in timeline_skips.get(flow, ()):
                 new, escape_report = self._fire_warp(new)
                 report += escape_report
@@ -2172,6 +2176,55 @@ class ModBuilder:
                   "set": {"GameDataName": ADULT_TIME_FREEZE_FLAG, "Value": 0}, "next": 1}]
         new, report = insert_flow(flow, self.ERA_FLOW, nodes)
         return new, report + [f"{self.ERA_FLOW}: Master Sword given on the way to adulthood"]
+
+    # The adult rolling Goron (Goron Tunic check): he rolls while the quest SageOfFire is at StopDaruniaJr and gives the
+    # tunic once stopped with a bomb (SageOfFire: Step01_..._BombHit, then Step02_DaruniaJr_FirstTalk, whose gift is
+    # step 177). The Fire Temple moves the quest on to Complete, where the Goron stands still and is no longer the
+    # check's giver (reported in game, 2026-12-08). Nothing sets the quest back: the flags and the step written directly
+    # change nothing, the progress action only moves forward and the rollback action (as the minigames use) left the
+    # step at Complete. Calling the other script froze the game (Longshot, 2026-12-08: remote subflow
+    # SageOfFire:Step02_DaruniaJr_FirstTalk from his script; see also the pouch notes at FAST_SONGS). So, while the
+    # check is not done (BombHit false), his talk script for the completed quest marks it done and gives the check's
+    # item with a bare pouch add and the item's "You got" text, then goes on with his usual lines. No rolling, no bomb. [game]
+    ROLLING_FLOW = "Npc_Goron_DaruniaJr_Adult"
+    ROLLING_ENTRY = "SageOfFire_IsCompleted_Exp_Talk"
+    ROLLING_BOMB = "SageOfFire_Step01_DaruniaJr_BombHit"
+    ROLLING_GIFT = ("SageOfFire", 177, "ActorName", "Armor_Adult_Goron")  # the scene's gift step, parameter, vanilla item
+
+    def _rolling_goron_again(self, flow: bytes) -> tuple[bytes, list[str]]:
+        from .formats.evfl import ensure_actor_member, find_action, find_query, insert_flow
+
+        scene, event, param, item = self.ROLLING_GIFT
+        item = next((new for e, p, _old, new in self.gift_edits.get(scene, ()) if (e, p) == (event, param)), item)
+        # a progressive gift (PC-built mod): the pouch name of its first step; a chain given by this talk would
+        # always give that first step (the Goron's check holds a single item in practice)
+        item = next((steps[0][1] for e, p, _old, steps in self.gift_progressive.get(scene, ())
+                     if (e, p) == (event, param) and steps), item)
+        gd = "GameDataActor"
+        ask = (flow, find_query(flow, gd, "EventQueryIsGameDataBool"))
+        setb = (flow, find_action(flow, gd, "EventTriggerSetGameDataBool"))
+        template = self.codec.decompress(self.romfs / "Event" / "EventFlow" / f"{self.POUCH_TEMPLATE}.bfevfl.zs")
+        flow = ensure_actor_member(flow, self.POUCH_ACTION[0], "action", self.POUCH_ACTION[1])
+        nodes = [{"actor": gd, "query": "EventQueryIsGameDataBool", "template": ask,
+                  "set": {"GameDataName": self.ROLLING_BOMB}, "cases": {0: "old", 1: 1}},
+                 {"actor": gd, "action": "EventTriggerSetGameDataBool", "template": setb,
+                  "set": {"GameDataName": self.ROLLING_BOMB, "Value": 1}, "next": 2}]
+        for gift, counter in self.mw_own_gifts.get(scene, ()):  # Archipelago: the bridge reports the location
+            if gift == event:
+                flow, set_int = self._gift_int_nodes(flow)
+                nodes.append(dict(set_int, set={"GameDataName": counter, "Value": 1}, next=len(nodes) + 1))
+        nodes.append({"actor": self.POUCH_ACTION[0], "action": self.POUCH_ACTION[1],
+                      "template": (template, find_action(template, *self.POUCH_ACTION)),
+                      "set": {"Actor": item}, "next": "old"})
+        try:
+            flow, say = self._navi_talk_node(flow, item)
+            nodes[-1]["next"] = len(nodes)
+            nodes.append(dict(say, next="old"))
+        except KeyError:  # an item without a "You got" text: given without one
+            pass
+        flow, _ = insert_flow(flow, self.ROLLING_ENTRY, nodes)
+        return flow, [f"{self.ROLLING_FLOW}: talking to the Goron of the completed quest gives his check ({item}) "
+                      "while it is not done"]
 
     # Blue warp after Volvagia: the script goes to Kakariko (scene Dm_Kakariko_0025), then to the Chamber of Sages. With
     # the scene skipped, Link stayed stuck in Kakariko without the reward (2026-11-24). As for the other temples, the
