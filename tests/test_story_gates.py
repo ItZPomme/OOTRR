@@ -13,6 +13,8 @@ from ootrr.world import (
     CHILD_BRIDGE_FLOW,
     CRATER_SHEIK_EXP,
     DARUNIA_JOY_DONE_EXP,
+    FAIRY_PRICE_EVENTS,
+    FAIRY_PRICE_FLAGS,
     FAIRY_GIVEN,
     GERUDO_CARD_EXP,
     GERUDO_NO_CARD_EXP,
@@ -111,6 +113,17 @@ class StoryGateTests(unittest.TestCase):
             self.assertTrue(flag.startswith("OoTRR.Given.Fairy."))
             self.assertTrue(all(item.startswith("Item_") for item in questions.values()))
         self.assertEqual(flows, set(FAIRY_GIVEN))
+
+    def test_cheap_great_fairies(self):
+        """cheap_great_fairies: every fountain tests and takes 25 rupees, and the messages show 25."""
+        self.assertNotIn("GreatFairy_Price1", self.world.start_flags())
+        self.assertFalse(any(flow in self.world.event_ints() for flow in FAIRY_PRICE_EVENTS))
+        world = World(settings_mod.build({"cheap_great_fairies": True}))
+        flags, ints = world.start_flags(), world.event_ints()
+        self.assertTrue(all(flags[name] == 25 for name in FAIRY_PRICE_FLAGS))
+        self.assertEqual(len(FAIRY_PRICE_FLAGS), 6)
+        for flow, (test, pay, price) in FAIRY_PRICE_EVENTS.items():
+            self.assertEqual(ints[flow], [(test, "Value", price, 25), (pay, "Value", -price, -25)])
 
     def test_ocarina_checks_use_stones(self):
         """As the moat module (world.MOAT_OCARINA_*): the ocarina is there once Link owns the three stones."""

@@ -173,6 +173,10 @@ SETTINGS: dict[str, tuple[Any, Any, str]] = {
                              "none = no token reward is shuffled (the father gives his vanilla rewards); 20 = the "
                              "10 and 20-token rewards are shuffled, the others stay vanilla. Gold Skulltula tokens "
                              "above that count are never needed by the logic"),
+    # PC-built mod only (price variables and rupee tests of the fountains' scripts); added last, see small_keys
+    "cheap_great_fairies": (False, bool,
+                            "Every Great Fairy asks 25 rupees instead of 25, 50, 100, 200, 300 or 500 (Din's already "
+                            "does)"),
     # PC-built mod only (destinations of the maps' entrance actors, data/entrances.json); added last, see small_keys
     "shuffle_dungeon_entrances": (False, bool,
                                   "Dungeon entrances shuffled between the eight dungeons, Bottom of the Well, the "

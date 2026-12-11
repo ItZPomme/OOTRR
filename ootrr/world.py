@@ -326,6 +326,14 @@ BED_STRINGS = [(e, "GameDataName", "HavePlayedEvent.HyruleCastle_Goto_HyruleCast
 # Din's fountain shuffled, their checks asked for Din's Fire, which the logic does not (reported by players 2026-11-30)
 # [files]. The test reads a flag that is true from the start of every game instead.
 GREAT_FAIRY_FLOW = "TriForcePoint"
+# cheap_great_fairies: the fountains' prices are the Ints GreatFairy_Price1..6 (shown in the messages: Din 25, Power 50,
+# Frore 100, Wisdom 200, Nayru 300, Courage 500) and literals in the scripts: the rupee test (EventQueryHasRuppe
+# Value) and the payment (the Pay sub-flow's Value) of each fountain. {flow: (test event, payment event, vanilla price)}
+CHEAP_FAIRY_PRICE = 25
+FAIRY_PRICE_FLAGS = tuple(f"GreatFairy_Price{i}" for i in range(1, 7))
+FAIRY_PRICE_EVENTS = {"Dm_FairyFountain_Power": (6, 16, 50), "Dm_FairyFountain_Frore": (9, 13, 100),
+                      "Dm_FairyFountain_Wisdom": (9, 14, 200), "Dm_FairyFountain_Nayru": (9, 13, 300),
+                      "Dm_FairyFountain_Courage": (9, 13, 500)}
 GREAT_FAIRY_STRINGS = [(3, "GameDataName", "IsGet.Item_DinFire", "UI_IsFinishChallengeMenuOpenEvent")]
 # Horseback archery: the Gerudo (Minigame_HorsebackArchery:Ready_Npc_Gerudo_008_Talk) only offers the game once
 # Get_Epona_IsCompleted_Exp holds (Ingo's race won), events 135 and 142; otherwise "you need a horse" (Talk_72 / 76).
@@ -1585,6 +1593,8 @@ class World:
         flags.update(EPONA_OWNED_FLAGS)
         # D-pad guide shown from the start: see NAVI_GUIDE_FLAG
         flags[NAVI_GUIDE_FLAG] = True
+        if self.settings.get("cheap_great_fairies"):  # the price shown in the fountains' messages
+            flags.update({name: CHEAP_FAIRY_PRICE for name in FAIRY_PRICE_FLAGS})
         if self.settings.get("maps_compasses") == "start_with":
             for loc in self.locations.values():
                 if loc.dungeon_item:
@@ -1827,6 +1837,9 @@ class World:
             # points before the sale that completes the count
             old, new = (BIG_POES_VANILLA - 1) * POE_POINTS, (n - 1) * POE_POINTS
             out[POE_FLOW] = [(e, "Value", old, new) for e in POE_FLOW_EVENTS]
+        if self.settings.get("cheap_great_fairies"):
+            for flow, (test, pay, price) in FAIRY_PRICE_EVENTS.items():
+                out[flow] = [(test, "Value", price, CHEAP_FAIRY_PRICE), (pay, "Value", -price, -CHEAP_FAIRY_PRICE)]
         return out
 
     def event_bools(self) -> dict[str, list[tuple[int, str, bool, bool]]]:

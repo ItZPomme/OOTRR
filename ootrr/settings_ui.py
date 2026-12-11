@@ -19,7 +19,7 @@ PAGES: list[tuple[str, list[str]]] = [
                "bridge", "bridge_count", "skip_trials", "gerudo_fortress"]),
     ("Shuffle", ["shuffle_rewards", "shuffle_songs", "shuffle_ocarinas", "shuffle_skulltulas",
                  "adult_trade_sequence", "gerudo_card", "precompleted_dungeons"]),
-    ("Shops", ["shuffle_shops", "shop_prices", "shuffle_scrubs", "scrub_prices"]),
+    ("Shops", ["shuffle_shops", "shop_prices", "shuffle_scrubs", "scrub_prices", "cheap_great_fairies"]),
     ("Dungeons", ["shuffle_dungeon_entrances", "maps_compasses", "small_keys", "boss_keys", "key_locations", "ganon_boss_key",
                   "ganon_boss_key_count", "skip_tower_collapse"]),
     ("Comfort", ["skip_cutscenes", "skip_child_zelda", "fast_songs", "start_with_consumables", "complete_mask_quest",
@@ -146,6 +146,9 @@ APP_TEXTS: dict[str, tuple[str, str, dict[str, str]]] = {
     # PC-only: the Lost Woods Skull Kids' script (the native menu's mod is built once and has no row)
     "short_memory_game": ("Short Memory Game", "Winning the first phase of the Skull Kids' ocarina game in the Lost "
                           "Woods gives the final reward at once, instead of 5 rupees and two more phases.", {}),
+    # PC-only: the fountains' scripts and price variables (the native menu's mod is built once and has no row)
+    "cheap_great_fairies": ("Cheap Great Fairies", "Every Great Fairy asks 25 rupees for her reward, instead of 25, 50, "
+                            "100, 200, 300 or 500.", {}),
     # PC-only: destinations of the maps' entrance actors (the native menu's mod is built once and has no row)
     "shuffle_dungeon_entrances": ("Dungeon Entrances", "A dungeon's door may lead to another dungeon; going back out "
                                   "returns you to that door. Each dungeon stays behind a door your age can use. "

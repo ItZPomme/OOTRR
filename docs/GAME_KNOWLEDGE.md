@@ -573,7 +573,10 @@ confirmed.
     The test now reads our own saved flag `OoTRR.Given.Fairy.<Name>` (`world.FAIRY_GIVEN`), set at the start of the
     reward demo (the entry named like the flow; `ModBuilder._given_flag`, as Dampé's). **[files]** (flows re-read with
     `tools.events`; **not validated in game**). `HavePlayedEvent.Dm_FairyFountain_*` is a "visited" marker, not usable.
-    The fountains also ask for rupees (50 to 500; Din 25), which the logic ignores.
+    The fountains also ask for rupees (Din 25, Power 50, Frore 100, Wisdom 200, Nayru 300, Courage 500), which the
+    logic ignores. The messages read the saved Ints `GreatFairy_Price1`..`6` (their defaults, Din = 1); the scripts test
+    and pay with literals (`EventQueryHasRuppe` and the `Dm_FairyFountain_Din:Pay` call's `Value`). Setting
+    `cheap_great_fairies` sets all six Ints to 25 and rewrites those literals (`world.FAIRY_PRICE_EVENTS`) **[files]**.
 - **Darunia's Joy after Dodongo's Cavern [files + game]** (2026-11-27): Darunia hears the ocarina once `Dm_Goron_0020` has
   played (`ReplaceEventParam` of `Npc_Goron_Darunia_Child`, `GoronCity_CanDaruniaNotHearOcarina`); the RSDB
   EventSetting `Meet_Darunia_PlayOcarina` always runs `Get_StoneOfFire:Get_StoneOfFire_PlayOcarina`. After Saria's Song
