@@ -12,7 +12,9 @@ Longshot cannot call game code directly. Most received items are written through
   Medium Bomb Bag (2026-11-17): the bag's ammunition is filled (`PouchData.Item_Bomb.StockNum` = 30).
 - Rupees: `PlayerStatus.CurrentRupee` + value, up to the wallet's limit. Strength: `PlayerStatus.LiftGrade`. Magic:
   `PlayerStatus.MPMax` / `MP`. Heart Container: `PlayerStatus.MaxLife` + 4 quarters and full life
-  (as `ingame::AddMaxLife`). Piece of Heart: the pieces counter, a container every 4 [hypothesis].
+  (as `ingame::AddMaxLife`). Piece of Heart: the pieces counter, a container every 4 [hypothesis]. Both written
+  values go back (see below): the bridge now has the game's pouch action give them (POUCH_ACTIONS), the writes stay as
+  the fallback when the game never answers.
 
 Validated in game (Longshot, 2026-11-20, kept after save + reload): Hookshot, progressive bomb bag + bombs, Bow +
 quiver + arrows, rupees. **Heart Containers do not work**: the game rewrites PlayerStatus.MaxLife from Link's data
@@ -117,6 +119,10 @@ POUCH_ACTIONS: dict[str, tuple[str, ...]] = {
     "Item_NutBag_Medium": ("Item_NutBag_Medium",), "Item_NutBag_Large": ("Item_NutBag_Large",),
     "Item_StickBag_Medium": ("Item_StickBag_Medium",), "Item_StickBag_Large": ("Item_StickBag_Large",),
     "Item_Wallet_Medium": ("Item_Wallet_Medium",), "Item_Wallet_Large": ("Item_Wallet_Large",),
+    # hearts (last: the codes of the others stay): PlayerStatus.MaxLife is rewritten from Link's data every frame, so a
+    # written container went back and the fourth Piece of Heart (counter reset to 0) gave no life [game, 2026-12-10];
+    # the game's own add (AddOwnToPouch, as the chests and the bosses' scripts) raises the maximum itself
+    "Obj_Heart_Container": ("Obj_Heart_Container",), "Obj_Heart_Piece": ("Obj_Heart_Piece",),
 }
 POUCH_ACTION_ITEMS = tuple(POUCH_ACTIONS)
 POUCH_ACTION_CODES = {item: code for code, item in enumerate(POUCH_ACTION_ITEMS, 1)}
@@ -147,6 +153,7 @@ WALLET_SMALL = 200
 APPLY_TRIES = 20  # reads of a queued write before giving up on seeing it applied
 MAX_LIFE, LIFE, RUPEE = "PlayerStatus.MaxLife", "PlayerStatus.Life", "PlayerStatus.CurrentRupee"
 HEART_PIECES = "PouchData.Obj_Heart_Piece.StockNum"
+HEART_ITEMS = ("Obj_Heart_Container", "Obj_Heart_Piece")
 
 
 class GameData(Protocol):
@@ -296,6 +303,9 @@ class ItemGiver:
         rest = item.removeprefix("Obj_Rupee_").removeprefix("TBox_Rupee_")
         if rest != item and rest in RUPEES:
             self._rupees(RUPEES[rest])
+            return self.log
+        if item in HEART_ITEMS and defer_pouch_action and self.pouch_action_code(item) is not None:
+            self.log.append(f"{item}: waiting for the game's pouch action")
             return self.log
         if item == "Obj_Heart_Container":
             life = (self.gd.get_int(MAX_LIFE) or 0) + 4

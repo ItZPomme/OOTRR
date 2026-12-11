@@ -215,6 +215,17 @@ class ItemGiverTest(unittest.TestCase):
             giver.give("Obj_Heart_Piece")
         self.assertEqual((g.ints["PlayerStatus.MaxLife"], g.ints["PouchData.Obj_Heart_Piece.StockNum"]), (20, 0))
 
+    def test_hearts_are_a_pouch_action(self):
+        """MaxLife written from outside goes back (the fourth piece gave no life): the game's own add gives hearts."""
+        g = _pouch("Obj_Heart_Piece")
+        g.ints["PlayerStatus.MaxLife"] = g.ints["PlayerStatus.Life"] = 12
+        giver = ItemGiver(g)
+        for item in ("Obj_Heart_Container", "Obj_Heart_Piece"):
+            self.assertIn(item, POUCH_ACTION_CODES)
+            self.assertEqual(giver.pouch_action_code(item), POUCH_ACTION_CODES[item])
+            self.assertIn("waiting for the game's pouch action", giver.give(item, defer_pouch_action=True)[0])
+        self.assertEqual((g.ints["PlayerStatus.MaxLife"], g.ints["PouchData.Obj_Heart_Piece.StockNum"]), (12, 0))
+
     def test_bottles(self):
         """No counter: the first free slot of the five (main 0x110d570)."""
         g = FakeGame(bools={f"{s}.IsValid": False for s in BOTTLE_SLOTS})

@@ -243,8 +243,12 @@ The **PC bridge** (`ootrr/tools/mw_longshot.py`): Longshot pipe <-> multiworld s
     read count / write entry / write the count's two low bytes / read back in one batch and checks them.
   - **Ammunition needs its own flag**: 20 bombs written with the bag stayed invisible until `IsGet.Item_Bomb` was set
     (the real bomb bag chest sets it, hash 0x2bb00768) **[game]**.
-  - **Heart Containers: not working**. `PlayerStatus.MaxLife` + 4 plays the sound but goes back to 12: the game
-    rewrites `Life` / `MaxLife` into GameData from Link's data every frame. The native module's note says max life
+  - **Heart Containers and Pieces of Heart** (reported 2026-12-10: the fourth piece gave no life). Written, they do
+    not work: `PlayerStatus.MaxLife` + 4 plays the sound but goes back to 12: the game
+    rewrites `Life` / `MaxLife` into GameData from Link's data every frame. Both are now given by the game's own pouch
+    action (`mw_items.POUCH_ACTIONS`, the last two codes, as the bags: the game's add raises the maximum itself, as in
+    the chests and the bosses' scripts) **[files; to validate in game]**; the writes below stay the fallback when the
+    game never answers. The native module's note says max life
     is recomputed at an age change; there is no Heart Container counter (`PouchData.Obj_Heart_Container.StockNum`
     does not exist). To find.
   - **Items logged "nothing given"** (seen in game, 2026-11-24: Deku Shield, bottle), now written as the game does,
