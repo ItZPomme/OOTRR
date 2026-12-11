@@ -289,8 +289,7 @@ Lost Woods pays its final reward (the Piece of Heart place) as soon as you win t
 and two more phases. Validated in game.
 
 Also PC-only: `cheap_great_fairies` ("Cheap Great Fairies" on the "Shops" page). On: every Great Fairy asks 25 rupees
-for her reward (Din's already does) instead of 50, 100, 200, 300 or 500. The messages show the new price. Checked in
-the files, not validated in game yet.
+for her reward (Din's already does) instead of 50, 100, 200, 300 or 500. The messages show the new price. Validated in game.
 
 **Hidden in the app for now** (pots, crates, grass and rocks, until fully tested in game: too many shuffled breakables in a map stop the Gold Skulltulas' drops; command line only). Also PC-only: `shuffle_pots`: off / overworld / dungeons / all. A shuffled pot drops
 an item of the seed instead of its usual drop (hearts, rupees...), and its vanilla drop joins the item pool. Only
