@@ -15,7 +15,7 @@ Coop (everyone on the same seed, an item found by one is given to all) comes aft
 | Per-player mod (`ootrr/tools/mw_mod.py`, `multiworld.slot_patch`) | PC-built mod. Another player's item in a plain chest: placeholder (one per chest, the item's model, "You found Bot's Hookshot!") + chest event raising `OoTRR.MW.L<n>`: **validated in game** (Longshot). In a gift or on the ground (freestanding, Gold Skulltula, pots / crates / grass / rocks): the gift or the pickup script raises `OoTRR.MW.L<n>` instead of adding an item: **validated in game** (Longshot v4.0.0, 2026-12-07: Anju's cuccos, man on the roof, windmill Piece of Heart, a Kakariko pot) |
 | Eden: native module client (socket, items given in game) | to do, **nothing validated in game** |
 | Longshot: control pipe client (`ootrr/longshot_control.py`) | events, GameData reads, queued writes: **used live** |
-| Longshot: PC bridge (`ootrr/tools/mw_longshot.py`, items: `ootrr/mw_items.py`) | **validated in game** (Longshot v3.0.0, 2026-11-20): found chest -> CHECK, 5 received items given and kept after save + reload; Heart Containers do not work yet (see below) |
+| Longshot: PC bridge (`ootrr/tools/mw_longshot.py`, items: `ootrr/mw_items.py`) | **validated in game** (Longshot v3.0.0, 2026-11-20): found chest -> CHECK, 5 received items given and kept after save + reload; Heart Containers and Pieces of Heart through the pouch action: validated 2026-12-10 (see below) |
 | Desktop app: Multiworld window (`ootrr/tools/mw_app.py`), room codes (`mw_code.py`), hosting / joining (`mw_session.py`, `upnp.py`) | **partly validated** (2026-11-21): hosting from the window, UPnP opening the port on a home router, code, joining with the code (player data fetched), items received in Longshot; waiting room with each player's settings, then *Install and play* (one PC); to validate: a player on another network |
 
 ## Joining with a room code (desktop app)
@@ -247,7 +247,8 @@ The **PC bridge** (`ootrr/tools/mw_longshot.py`): Longshot pipe <-> multiworld s
     not work: `PlayerStatus.MaxLife` + 4 plays the sound but goes back to 12: the game
     rewrites `Life` / `MaxLife` into GameData from Link's data every frame. Both are now given by the game's own pouch
     action (`mw_items.POUCH_ACTIONS`, the last two codes, as the bags: the game's add raises the maximum itself, as in
-    the chests and the bosses' scripts) **[files; to validate in game]**; the writes below stay the fallback when the
+    the chests and the bosses' scripts) **[game]** (Longshot v4.1.0, 2026-12-10: 2 containers and 5 pieces received, MaxLife 12 -> 24 = 6 hearts, piece
+    counter 1, kept; the HUD gauge and an age change not checked); the writes below stay the fallback when the
     game never answers. The native module's note says max life
     is recomputed at an age change; there is no Heart Container counter (`PouchData.Obj_Heart_Container.StockNum`
     does not exist). To find.
