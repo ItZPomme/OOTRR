@@ -18,7 +18,8 @@ PAGES: list[tuple[str, list[str]]] = [
     ("World", ["starting_age", "open_forest", "open_door_of_time", "free_time_travel",
                "bridge", "bridge_count", "skip_trials", "gerudo_fortress"]),
     ("Shuffle", ["shuffle_rewards", "shuffle_songs", "shuffle_ocarinas", "shuffle_skulltulas",
-                 "adult_trade_sequence", "gerudo_card", "precompleted_dungeons"]),
+                 "adult_trade_sequence", "gerudo_card", "precompleted_dungeons",
+                 "ice_traps"]),
     ("Shops", ["shuffle_shops", "shop_prices", "shuffle_scrubs", "scrub_prices", "cheap_great_fairies"]),
     ("Dungeons", ["shuffle_dungeon_entrances", "maps_compasses", "small_keys", "boss_keys", "key_locations", "ganon_boss_key",
                   "ganon_boss_key_count", "skip_tower_collapse"]),
@@ -149,6 +150,11 @@ APP_TEXTS: dict[str, tuple[str, str, dict[str, str]]] = {
     # PC-only: the pond keeper's script and the bass's actor pack (the native menu's mod is built once and has no row)
     "easy_fishing": ("Easy Fishing", "A bass of any size wins the fishing pond's prize, and the bass bite sooner, tire "
                      "at once and are harder to lose. Still no prize with the sinking lure.", {}),
+    # PC-only: chest actors of the maps (the native menu's mod is built once and has no row)
+    "ice_traps": ("Ice Traps", "Chests that freeze Link instead of giving an item. Normal: the six traps of the game. "
+                  "Above it: 25 to 100 % of the most traps possible, in place of green and blue rupees.",
+                  {"off": "Off", "normal": "Normal", "chilly": "Chilly (25%)", "frozen": "Frozen (50%)",
+                   "blizzard": "Blizzard (75%)", "ice_age": "Ice Age (100%)"}),
     # PC-only: the fountains' scripts and price variables (the native menu's mod is built once and has no row)
     "cheap_great_fairies": ("Cheap Great Fairies", "Every Great Fairy asks 25 rupees for her reward, instead of 25, 50, "
                             "100, 200, 300 or 500.", {}),

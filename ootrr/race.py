@@ -40,7 +40,7 @@ from typing import Any, NamedTuple
 
 from . import settings as settings_mod
 
-FORMAT = 21
+FORMAT = 22
 PREFIX = "R"
 ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"  # Crockford base 32 (no I, L, O, U)
 _READ_AS = {"I": "1", "L": "1", "O": "0"}
@@ -54,7 +54,7 @@ _READ_AS = {"I": "1", "L": "1", "O": "0"}
 # the value "dungeons" of shuffle_skulltulas; format 13 added short_memory_game; format 14 added shuffle_pots;
 # format 15 added unchecked_tint; format 16 added shuffle_crates, shuffle_grass and shuffle_rocks; format 17 added no
 # field, only the value "items_foolish" of hints; format 18 added precompleted_dungeons and removed the value "ask"
-# of open_forest (older strings read it as "closed", SHRUNK_VALUES); format 19 added skulltula_max_reward; format 20 added cheap_great_fairies; format 21 added easy_fishing
+# of open_forest (older strings read it as "closed", SHRUNK_VALUES); format 19 added skulltula_max_reward; format 20 added cheap_great_fairies; format 21 added easy_fishing; format 22 added ice_traps
 FIELDS: tuple[str, ...] = (
     "accessibility", "adult_trade_sequence", "big_poe_count", "blue_fire_arrows", "bridge", "bridge_count",
     "complete_mask_quest", "cucco_count", "fast_bunny_hood", "free_time_travel", "logic", "logic_lens_required",
@@ -81,6 +81,7 @@ FIELDS: tuple[str, ...] = (
     "skulltula_max_reward",
     "cheap_great_fairies",
     "easy_fishing",
+    "ice_traps",
 )
 # older formats still read (their missing settings keep the generator's defaults): format -> its fields
 OLD_FIELDS: dict[int, tuple[str, ...]] = {2: FIELDS[:FIELDS.index("gerudo_card")],
@@ -101,7 +102,8 @@ OLD_FIELDS: dict[int, tuple[str, ...]] = {2: FIELDS[:FIELDS.index("gerudo_card")
                                           17: FIELDS[:FIELDS.index("precompleted_dungeons")],
                                           18: FIELDS[:FIELDS.index("skulltula_max_reward")],
                                           19: FIELDS[:FIELDS.index("cheap_great_fairies")],
-                                          20: FIELDS[:FIELDS.index("easy_fishing")]}
+                                          20: FIELDS[:FIELDS.index("easy_fishing")],
+                                          21: FIELDS[:FIELDS.index("ice_traps")]}
 # a setting that gained values: field -> (first format with them, number of values in the older formats)
 GROWN_VALUES: dict[str, tuple[int, int]] = {"shuffle_skulltulas": (12, 3), "hints": (17, 2)}
 # a setting that lost values: field -> (first format without them, the older formats' values, {old value: read as})

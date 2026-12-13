@@ -38,6 +38,61 @@ def open_key_items_with_medals(table: dict) -> None:
     table["StoneArray"] = list(table["StoneArray"]) + copy.deepcopy(list(table["MedalArray"]))
 
 
+# A trap chest works through a small logic group, copied from the trap chests of Ganon's Castle: the module
+# Gimmick_TrapTreasureBox_Set and an EventRequestActor above the chest that requests TrapTreasureBoxOpen.
+ICE_TRAP_ACTOR = "Obj_TBox_A_04"
+ICE_TRAP_LOGIC = "Logic/Module/Gimmick_TrapTreasureBox_Set/Gimmick_TrapTreasureBox_Set_cbc2.logic.module.ain"
+ICE_TRAP_CHEST_ID, ICE_TRAP_EVENT_ID = "Obj_TBox_A_04_1d8f", "EventRequestActor_eb07"
+
+
+def _remove_ice_trap(root: dict, chest: dict) -> None:
+    """A game's trap chest turned into a plain one: taken out of the trap logic (left in it, the chest of the GPG
+    Like Like room could not be opened, Longshot 2026-12-12)."""
+    chest_hash = chest["Hash"]
+    events = [a for a in root["Actors"]
+              if a.get("Dynamic", {}).get("RequestEventName") == "TrapTreasureBoxOpen"
+              and any(l["Dst"] == chest_hash for l in a.get("Links", []))]
+    gone = {a["Hash"] for a in events}
+    root["Actors"][:] = [a for a in root["Actors"] if a.get("Hash") not in gone]
+    groups = []
+    for group in root.get("AiGroups", []):
+        refs = [r for r in group["References"] if r.get("Reference") not in gone | {chest_hash}]
+        if len(refs) != len(group["References"]):
+            if group.get("Logic") == ICE_TRAP_LOGIC:  # a group of its own (Ganon's Castle): the whole group goes
+                continue
+            group["References"] = refs
+        groups.append(group)
+    if "AiGroups" in root:
+        root["AiGroups"] = groups
+    for key in ("FarDeleteGroups", "SimultaneousGroups"):
+        if key in root:
+            kept = [[h for h in hashes if h not in gone] for hashes in root[key]]
+            root[key] = [hashes for hashes, old in zip(kept, root[key]) if len(hashes) > 1 or len(old) == len(hashes)]
+
+
+def _add_ice_trap(root: dict, chest: dict) -> None:
+    """The logic group of a chest turned into a trap chest, added to its map."""
+    from .formats.byml import U32, U64
+    mask = 0xFFFFFFFFFFFFFFFF
+    event, group = (U64((int(chest["Hash"]) * 0x9E3779B1 + n) & mask) for n in (991, 992))
+    if any(a.get("Hash") == event for a in root["Actors"]):
+        raise KeyError(f"hash of the ice trap actor already used: {event}")
+    position = list(chest["Translate"])
+    position[1] = type(position[1])(position[1] + 4.0)
+    actor = {"Dynamic": {"RequestEventName": "TrapTreasureBoxOpen"}, "Gyaml": "EventRequestActor", "Hash": event,
+             "Links": [{"Dst": U64(chest["Hash"]), "Gyaml": "Reference", "Name": "Reference", "Src": event}],
+             "Phive": {"Placement": {"ID": event}}, "SRTHash": U32(int(event) & 0xFFFFFFFF), "Translate": position}
+    if "Rotate" in chest:
+        actor["Rotate"] = list(chest["Rotate"])
+    root["Actors"].append(actor)
+    root.setdefault("AiGroups", []).append({"Hash": group, "Logic": ICE_TRAP_LOGIC, "References": [
+        {"Id": ICE_TRAP_CHEST_ID, "Path": ICE_TRAP_CHEST_ID, "Reference": U64(chest["Hash"])},
+        {"Id": ICE_TRAP_EVENT_ID, "Path": ICE_TRAP_EVENT_ID, "Reference": event}]})
+    # as the game's trap chests: the pair is deleted and created together
+    for key in ("FarDeleteGroups", "SimultaneousGroups"):
+        root.setdefault(key, []).append([U64(chest["Hash"]), event])
+
+
 class ModBuilder:
     def __init__(self, romfs: Path | str) -> None:
         self.romfs = Path(romfs)
@@ -481,13 +536,13 @@ class ModBuilder:
                 continue
             if kind != "fast_walk":
                 raise KeyError(f"unknown AINB edit: {kind}")
-            clash = set(edit["actors"]) & set(pack_changes or {})
-            if clash:
-                raise ValueError(f"packs edited twice: {sorted(clash)}")
             inner, new_inner = edit["file"], None
             for actor in edit["actors"]:
                 path = self.romfs / "Pack" / "Actor" / f"{actor}.pack.zs"
-                raw = self.codec.decompress(path)
+                rel = path.relative_to(self.romfs).as_posix()
+                dest = out_romfs / rel
+                # the pack may already hold a parameter change of this mod (_write_packs, e.g. ice_traps)
+                raw = self.codec.decompress(dest if dest.exists() else path)
                 sarc = Sarc(raw)
                 if new_inner is None:
                     new_inner = ainb_graph.fast_walk(sarc.files[inner], templates, edit["bool_exp"],
@@ -497,9 +552,7 @@ class ModBuilder:
                                   f"({len(sarc.files[inner])} -> {len(new_inner)} bytes)")
                 sarc.files[inner] = new_inner
                 new = sarc.to_bytes()
-                rel = path.relative_to(self.romfs).as_posix()
                 self.restbl.resize_like(rel[:-3], len(raw), len(new) + ainb_graph.INNER_MARGIN)
-                dest = out_romfs / rel
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 dest.write_bytes(self.codec.compress(path.name, new))
                 report.append(f"  pack {actor}")
@@ -4070,6 +4123,7 @@ class ModBuilder:
                     applied.add(a["Hash"])
                     report.append(f"{path.parent.name}/{path.name}: {a['Hash']} {a.get('Gyaml')} retiré")
             added = []
+            traps, untrapped = [], []
             for actor in root["Actors"]:
                 change = changes.get(actor.get("Hash"))
                 if not change:
@@ -4079,6 +4133,7 @@ class ModBuilder:
                     added.append((actor, clone))
                 dyn = actor.setdefault("Dynamic", {})
                 original_drop = dyn.get("Drop__DropActor")
+                was_trap = actor.get("Gyaml") == ICE_TRAP_ACTOR
                 for key, value in change.items():
                     if key == "__clone":
                         continue
@@ -4126,6 +4181,15 @@ class ModBuilder:
                         actor[key] = type(actor.get(key, value))(value) if key != "Presence" else dict(value)
                         report.append(f"{path.parent.name}/{path.name}: {actor['Hash']} {key}: {value}")
                         continue
+                    if key == "__ice_trap":  # patch.ICE_TRAP_CHEST: the chest becomes a trap chest (_add_ice_trap)
+                        report.append(f"{path.parent.name}/{path.name}: {actor['Hash']} Gyaml: {actor.get('Gyaml')} -> "
+                                      f"{ICE_TRAP_ACTOR} (ice trap)")
+                        actor["Gyaml"] = ICE_TRAP_ACTOR
+                        for field in ("Drop__DropActor", "Drop__DropActor_Substitute", "Drop__CheckActor",
+                                      "GetEventName"):
+                            dyn.pop(field, None)
+                        traps.append(actor)
+                        continue
                     if key == "__progressive_chest":  # progressive item: conditional chest (patch.progressive_chest)
                         from .patch import progressive_chest_gyaml
                         old = actor.get("Gyaml", "")
@@ -4147,7 +4211,13 @@ class ModBuilder:
                     else:
                         dyn[key] = value
                     report.append(f"{path.parent.name}/{path.name}: {actor['Hash']} {key}: {old} -> {value}")
+                if was_trap and actor.get("Gyaml") != ICE_TRAP_ACTOR:
+                    untrapped.append(actor)
                 applied.add(actor["Hash"])
+            for actor in untrapped:
+                _remove_ice_trap(root, actor)
+            for actor in traps:
+                _add_ice_trap(root, actor)
             for source, clone in added:
                 import copy
                 from .formats.byml import U32, U64

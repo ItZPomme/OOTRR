@@ -156,7 +156,7 @@
     "Shadow Temple Hover Boots Chest": 4, "Shadow Temple Red Rupee Chest 1": 11, "Shadow Temple Scrub Seed Chest": 15,
     "Shadow Temple Green Rupee Chest": 16, "Shadow Temple Magic Jar Chest": 19, "Shadow Temple Red Rupee Chest 2": 31,
     "Shadow Temple Red Rupee Chest 3": 31, "Shadow Temple Map Chest": 3, "Shadow Temple Compass Chest": 7,
-    "Spirit Temple Bombchu Chest": 6, "Spirit Temple Bomb Chest 1": 18, "Spirit Temple Lens Chest 1": 23,
+    "Spirit Temple Bombchu Chest": 6, "Spirit Temple Bomb Chest 1": 18, "Spirit Temple Trap Chest": 18, "Spirit Temple Lens Chest 1": 23,
     "Spirit Temple Lens Chest 2": 23, "Spirit Temple Bomb Chest 2": 31, "Spirit Temple Map Chest": 7,
     "Spirit Temple Compass Chest": 14, "Spirit Temple Deku Shield Chest": 2,
     "Bottom of the Well Red Rupee Chest 1": 1, "Bottom of the Well Red Rupee Chest 2": 1,
@@ -166,10 +166,12 @@
     "Bottom of the Well Map Chest": 9, "Bottom of the Well Compass Chest": 1, "Bottom of the Well Deku Shield Chest": 6,
     "GPG Eye Switch First Room Chest": 0, "GPG Blue Rupee Chest 2": 3, "GPG Purple Rupee Chest": 8, "GPG Red Rupee Chest 1": 8,
     "GPG Ice Arrows Chest": 8, "GPG Bombchu Chest": 8, "GPG Arrow Chest 2": 8, "GPG Scrub Seed Chest": 10,
-    "GPG Red Rupee Chest 2": 10, "GPG Bomb Chest": 10,
+    "GPG Red Rupee Chest 2": 10, "GPG Bomb Chest": 10, "GPG Like Like Trap Chest": 10,
     "Ganons Castle Golden Gauntlets Chest": 8, "Ganons Castle Arrow Chest 1": 2, "Ganons Castle Bombchu Chest": 5,
     "Ganons Castle Arrow Chest 2": 8, "Ganons Castle Rupee Chest 1": 12, "Ganons Castle Rupee Chest 2": 12,
     "Ganons Castle Rupee Chest 3": 12, "Ganons Castle Rupee Chest 4": 12, "Ganons Castle Rupee Chest 5": 13,
-    "Ganons Castle Scrub Seed Chest": 17
+    "Ganons Castle Scrub Seed Chest": 17,
+    "Ganons Castle Water Trial Trap Chest": 5, "Ganons Castle Light Trial Trap Chest 1": 12,
+    "Ganons Castle Light Trial Trap Chest 2": 12, "Ganons Castle Light Trial Trap Chest 3": 12
   }
 }

@@ -192,6 +192,16 @@ class ProgressiveChestTests(unittest.TestCase):
         change = chest_changes({"chests": [chest], "progressive": self.chains})[1]
         self.assertEqual(change, {"Drop__DropActor": "Item_Boomerang", "Drop__DropActor_Substitute": "Item_Boomerang"})
 
+    def test_trap_chest_becomes_a_plain_chest(self):
+        """An ice trap chest reads no item: it changes type even when it gets the item that stands for the trap."""
+        chest = {"location": "x", "hashes": [1], "vanilla": "TBox_Rupee_Blue", "item": "TBox_Rupee_Blue",
+                 "event": None, "trap": True}
+        change = chest_changes({"chests": [chest], "progressive": self.chains})[1]
+        self.assertEqual(change, {"Drop__DropActor": "TBox_Rupee_Blue", "Gyaml": "Obj_TBox_A_01"})
+        change = chest_changes({"chests": [dict(chest, item="Item_Longshot")], "progressive": self.chains})[1]
+        self.assertNotIn("Gyaml", change)  # the conditional chest of the chain (progressive_chest_gyaml)
+        self.assertEqual(progressive_chest_gyaml(change[PROGRESSIVE_CHEST], "Obj_TBox_A_04"), "Obj_TBox_A_06")
+
     def test_ground_items_untouched(self):
         chest = {"location": "x", "hashes": [1], "vanilla": "Obj_Heart_Piece", "item": "Item_Longshot",
                  "event": "keep", "pickup": "freestanding"}

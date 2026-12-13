@@ -5,6 +5,7 @@
   "never changed or reused."
  ],
  "item_names": {
+  "Ice_Trap": "Ice Trap",
   "Item_Hookshot": "Hookshot",
   "Item_Longshot": "Longshot",
   "Item_Gauntlet_Goron": "Goron Bracelet",
@@ -226,7 +227,8 @@
   "Zelda's Letter": 7315000103,
   "Zelda's Lullaby": 7315000104,
   "Zora Sapphire": 7315000105,
-  "Zora Tunic": 7315000106
+  "Zora Tunic": 7315000106,
+  "Ice Trap": 7315000107
  },
  "location_ids": {
   "Deku Tree Queen Gohma Heart": 7316000001,
@@ -1292,6 +1294,12 @@
   "Song from Malon": 7316001061,
   "Song from Saria": 7316001062,
   "Sheik in Forest": 7316001063,
-  "Sheik at Temple": 7316001064
+  "Sheik at Temple": 7316001064,
+  "Spirit Temple Trap Chest": 7316001065,
+  "GPG Like Like Trap Chest": 7316001066,
+  "Ganons Castle Water Trial Trap Chest": 7316001067,
+  "Ganons Castle Light Trial Trap Chest 1": 7316001068,
+  "Ganons Castle Light Trial Trap Chest 2": 7316001069,
+  "Ganons Castle Light Trial Trap Chest 3": 7316001070
  }
 }

@@ -15,7 +15,7 @@ import zstandard
 from ..formats.byml import read_byml
 from ..formats.restbl import Restbl
 from ..formats.zs import ZsCodec
-from ..patch import PROGRESSIVE_CHEST, chest_changes, pickup_changes, progressive_chest_gyaml
+from ..patch import ICE_TRAP_CHEST, PROGRESSIVE_CHEST, chest_changes, pickup_changes, progressive_chest_gyaml
 
 
 def main(argv=None) -> int:
@@ -56,6 +56,8 @@ def main(argv=None) -> int:
             for key, value in changes[h].items():
                 if key == PROGRESSIVE_CHEST:  # conditional chest type, chosen by the builder
                     key, value = "Gyaml", progressive_chest_gyaml(value, actor.get("Gyaml", ""))
+                if key == ICE_TRAP_CHEST:  # turned into a trap chest (ModBuilder)
+                    key, value = "Gyaml", "Obj_TBox_A_04"
                 got = actor.get("Gyaml") if key == "Gyaml" else dyn.get(key)
                 if got != value:
                     print(f"ERREUR {f.name} {h} {key}: {got!r} au lieu de {value!r}")

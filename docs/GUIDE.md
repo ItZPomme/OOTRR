@@ -295,6 +295,12 @@ Also PC-only: `easy_fishing` ("Easy Fishing" on the "Minigames" page). On: at th
 the prize as a child and as an adult, and the bass bite sooner, tire at once and are harder to lose. The sinking lure
 still wins nothing. Validated in game.
 
+Also PC-only: `ice_traps` ("Ice Traps" on the "Shuffle" page). Off: no chest freezes Link. Normal (default): the six
+ice traps of the game are shuffled among the chests. Chilly, Frozen, Blizzard and Ice Age: 25, 50, 75 and 100 % of the most traps possible, in place of
+green and blue rupees (about 7, 14, 21 and 28 traps with the default settings). With
+traps on, child Link can be frozen as well (the game never freezes him). Not in Archipelago. In game, a chest turned into a trap freezes Link; a former
+trap chest holding another item is not tested yet.
+
 **Hidden in the app for now** (pots, crates, grass and rocks, until fully tested in game: too many shuffled breakables in a map stop the Gold Skulltulas' drops; command line only). Also PC-only: `shuffle_pots`: off / overworld / dungeons / all. A shuffled pot drops
 an item of the seed instead of its usual drop (hearts, rupees...), and its vanilla drop joins the item pool. Only
 items that can lie on the ground go in a pot (rupees, songs, medallions, bags...). Pots of dungeons only hold junk,

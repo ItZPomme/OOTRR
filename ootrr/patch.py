@@ -8,7 +8,7 @@ from typing import Any
 from . import __version__
 from .fill import Result
 from . import keys as keys_mod
-from .world import SONG_OF_TIME_LOCATION, Location, World
+from .world import ICE_TRAP, SONG_OF_TIME_LOCATION, Location, World
 
 PATCH_FORMAT = "ootrr-patch"
 PATCH_VERSION = 4
@@ -58,6 +58,7 @@ def build_patch(world: World, result: Result, seed_hash: str, remote_chains: boo
             "item": item,
             "event": loc.event,
             "conditional": loc.conditional,
+            "trap": loc.trap,
             "pickup": loc.pickup,
             "scrub": loc.scrub,
             "skulltula": loc.skulltula,
@@ -230,6 +231,13 @@ def progressive_chest_gyaml(marker: Any, old: str) -> str:
     return base + "_NoBake" if old.endswith("NoBake") else base
 
 
+# An ice trap chest (Obj_TBox_A_04) has no item holder and never reads Drop__DropActor: its location becomes a plain
+# chest, whatever item it gets. A progressive or bomb item turns it into a conditional chest instead.
+TRAP_CHEST_ACTOR = "Obj_TBox_A_01"
+# A chest that gets an ice trap (world.ICE_TRAP) and is not a trap already: ModBuilder turns it into one
+ICE_TRAP_CHEST = "__ice_trap"
+
+
 def _source(chest: dict) -> str | None:
     """How a PC-built mod makes this location progressive: "start", "gift", "song", "chest", "ground", "scrub", or
     None. The Song of Time's location is also given directly at the moat (World.moat_items): not progressive.
@@ -349,16 +357,23 @@ def chest_changes(patch: dict[str, Any]) -> dict[int, dict]:
     for chest in patch["chests"]:
         if chest.get("pickup") or chest.get("scrub") or chest.get("skulltula") or chest.get("pot") or chest.get("shop"):
             continue
+        if chest["item"] == ICE_TRAP:
+            if not chest.get("trap"):  # a vanilla trap chest keeps its trap: left as it is
+                for h in chest["hashes"]:
+                    changes[int(h)] = {ICE_TRAP_CHEST: True}
+            continue
         if chest.get("remote"):  # multiworld: another player's item (multiworld.slot_patch)
             for h in chest["hashes"]:
                 changes[int(h)] = {"Drop__DropActor": chest["remote"].get("actor", chest["item"]),
                                    "GetEventName": chest["remote"]["event"]}
+                if chest.get("trap"):
+                    changes[int(h)]["Gyaml"] = TRAP_CHEST_ACTOR
             continue
         chain = next((c for c in chains if chest["item"] in c), None)
         progressive = chain and progressive_chest(chest["item"], chains, patch.get("progressive_pouch"))
         if not progressive and chest["item"].startswith(BOMB_ITEM_PREFIX):
             progressive = bomb_chest(chest["item"])
-        if chest["item"] == chest["vanilla"] and not progressive:
+        if chest["item"] == chest["vanilla"] and not progressive and not chest.get("trap"):
             if chest.get("own_event"):  # Archipelago: reported (multiworld._report_own)
                 for h in chest["hashes"]:
                     changes[int(h)] = {"GetEventName": chest["own_event"]}
@@ -381,6 +396,8 @@ def chest_changes(patch: dict[str, Any]) -> dict[int, dict]:
                            "Drop__DropActor_Substitute": OCARINA_TIME, PROGRESSIVE_CHEST: True})
         if chest.get("own_event"):  # Archipelago: the player's own item, reported (multiworld._report_own); a key
             change["GetEventName"] = chest["own_event"]  # of another dungeon is counted by that event too
+        if chest.get("trap") and PROGRESSIVE_CHEST not in change:
+            change["Gyaml"] = TRAP_CHEST_ACTOR
         for h in chest["hashes"]:
             changes[int(h)] = change
     return changes

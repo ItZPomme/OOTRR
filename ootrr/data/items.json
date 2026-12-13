@@ -108,6 +108,7 @@
     "TBox_Shield_Deku": {}, "TBox_Shield_Hylian": {},
     "Item_Dungeon_Map": {"_doc": "la carte appartient au donjon où le coffre est ouvert"},
     "Item_Dungeon_Compass": {"_doc": "la boussole appartient au donjon où le coffre est ouvert"},
+    "Ice_Trap": {"_doc": "not a pouch item: the chest is the trap chest actor (world.ICE_TRAP)"},
     "TBox_Rupee_Green": {}, "TBox_Rupee_Blue": {}, "TBox_Rupee_Red": {}, "TBox_Rupee_Purple": {}, "TBox_Rupee_Gold": {}
   },
   "_progressive": "Progressive items: any item of a chain gives the step after the highest one Link owns. The native menu uses ingame::AdjustItem. PC-built mods use conditional chests (3-step chains: one chest copy per chain, patch.progressive_chest_gyaml), exact gift and ground-pickup branches, and progressive Deku Scrub sale branches.",

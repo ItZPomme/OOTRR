@@ -35,6 +35,14 @@ GAME_DUNGEONS = {
     "Gerudo Proving Grounds": "GerudoTrainingGround",
 }
 JUNK_REPLACEMENT = "TBox_Rupee_Green"
+# Ice trap (setting ice_traps): not a pouch item but the trap chest actor itself (Obj_TBox_A_04), so it only goes in the
+# vanilla trap chests and the chests of data/ice_traps.json. Turned off, the vanilla traps become ICE_TRAP_OFF in the
+# pool. The levels above "normal" also turn green and blue rupees of the pool into traps, up to that share of the most
+# traps possible: every green and blue rupee, as far as there are chests for them.
+ICE_TRAP = "Ice_Trap"
+ICE_TRAP_OFF = "TBox_Rupee_Blue"
+ICE_TRAP_EXTRA = ("TBox_Rupee_Green", "TBox_Rupee_Blue")
+ICE_TRAP_LEVELS = {"chilly": 0.25, "frozen": 0.5, "blizzard": 0.75, "ice_age": 1.0}  # share of the most traps
 # Large Magic Jar (Shadow Temple chest): given anywhere, it gave the magic meter to a Link without magic (reported by
 # players 2026-12-07; PouchActorInfo only has MPRecover 120). It joins the pool as junk instead (native kMagicJar).
 MAGIC_JAR = "Tbox_MagicJar_Large"
@@ -783,6 +791,9 @@ BUNNY_HOOD = "Armor_Child_Mask_Bunny"
 BUNNY_HEAD_FLAG = "PlayerStatus.EquipHeadArmor"
 BUNNY_SPEED = 1.5  # Majora's Mask: the Bunny Hood makes Link about 1.5 times faster
 PLAYER_PACKS = ("Player_Child", "Player_Adult", "Player_Base")
+# The game never freezes the child (Player_Child's ConditionParam turns IsEnableFrozen off; its six trap chests are all
+# in adult places): with ice_traps on, it is turned back on, so that a trap freezes him too (and so do ice attacks).
+CHILD_CONDITION_PARAM = "Component/ConditionParam/Player_Child.game__component__ConditionParam.bgyml"
 PLAYER_WALK_MODULE = "AI/Player.action.walk.module.ainb"
 # Ice Arrows act as Blue Fire (blue_fire_arrows), validated in game (Longshot, 2026-11-15; GAME_KNOWLEDGE, "Ice
 # Arrows melt red ice by aiming"). No hit reaches red ice, so two AIs share a saved Int: NormalArrow (no AI in the
@@ -967,6 +978,8 @@ class Location:
     event: str | None = None  # "keep" | "drop" | None
     dungeon_item: str | None = None  # "map" | "compass" | None
     conditional: bool = False  # coffre A_06 à contenu conditionnel
+    trap: bool = False  # vanilla ice trap chest (Obj_TBox_A_04); a plain chest when it gets another item
+    trap_ok: bool = False  # may hold an ice trap: a vanilla trap chest or a chest of data/ice_traps.json
     pickup: str | None = None  # "freestanding" | "boss": hearts; "item": ground gift; "key": vanilla ground-key check
     actor: str | None = None  # pickup "item" : type de l'acteur posé au sol (ex. Obj_Arrow_Fire)
     no_progression: bool = False  # emplacement incertain : jamais d'objet nécessaire pour finir
@@ -1034,6 +1047,7 @@ class World:
         # pre-completed dungeons (precompleted_dungeons, resolved by the seed, ootrr/precompleted.py)
         self.precompleted: list[str] = precompleted_mod.chosen(settings)
 
+        self._trap_chests = set(_read_json(data_dir / "ice_traps.json")["chests"])  # Location.trap_ok
         items_raw = _read_json(data_dir / "items.json")
         helpers_raw = _read_json(data_dir / "helpers.json")["helpers"]
         regions_raw: dict[str, dict] = {}
@@ -1446,7 +1460,7 @@ class World:
             shuffle=bool(lbody.get("shuffle", bool(hashes))),
             event=event,
             dungeon_item=lbody.get("dungeon_item"),
-            conditional=bool(lbody.get("conditional", False)),
+            conditional=bool(lbody.get("conditional", False)), trap=bool(lbody.get("trap", False)),
             pickup=lbody.get("pickup"),
             actor=lbody.get("actor"),
             no_progression=bool(lbody.get("no_progression", False)),
@@ -1533,6 +1547,8 @@ class World:
         # items that are the vanilla content of several locations (Pieces of Heart, seeds, Gold tokens…): never
         # sold by a shuffled Deku Scrub, so the 5 scrubs always sell 5 different items (the PC-built mod
         # recognises a sale by its item name in the shared scrub script). Same rule in the native generator.
+        for loc in self.locations.values():
+            loc.trap_ok = loc.trap or loc.name in self._trap_chests
         counts = Counter(loc.vanilla for loc in self.locations.values())
         self.repeated_items = {name for name, n in counts.items() if n > 1}
 
@@ -1602,6 +1618,8 @@ class World:
             elif (loc.dungeon_item or loc.vanilla == MAGIC_JAR
                   or (key and self._key_item_mode(key) in ("removed", "condition"))):
                 out.append((JUNK_REPLACEMENT, None))  # removed keys: the counters start full (start_flags)
+            elif loc.vanilla == ICE_TRAP and self.settings.get("ice_traps") == "off":
+                out.append((ICE_TRAP_OFF, None))
             else:
                 out.append((loc.vanilla, None))
         if self.ground_keys_moved and not self.keys_on_ground:
@@ -1615,6 +1633,13 @@ class World:
                     out[i] = (extra.pop(0), None)
             if extra:
                 raise DataError("not enough rupees in the pool for the ground small keys")
+        level = ICE_TRAP_LEVELS.get(self.settings.get("ice_traps"))
+        if level:
+            traps = sum(item == ICE_TRAP for item, _ in out)
+            rupees = [i for i, (item, dungeon) in enumerate(out) if dungeon is None and item in ICE_TRAP_EXTRA]
+            most = min(sum(l.trap_ok for l in self.shuffled_locations()), traps + len(rupees))
+            for i in rupees[:max(0, round(most * level) - traps)]:
+                out[i] = (ICE_TRAP, None)
         return out
 
     def start_flags(self) -> dict[str, bool]:
@@ -1972,6 +1997,8 @@ class World:
                **entrances_mod.pack_changes(self.entrances)}  # shuffle_dungeon_entrances: the Deku Tree's mouth
         if self.settings.get("easy_fishing"):
             out[FISHING_FISH_ACTOR] = {FISHING_FISH_PARAM: fishing_fish_changes()}
+        if self.settings.get("ice_traps", "off") != "off":
+            out["Player_Child"] = {CHILD_CONDITION_PARAM: {"IsEnableFrozen": True}}
         return out
 
     def collision_removals(self) -> dict[str, list[int]]:
@@ -2075,6 +2102,8 @@ class World:
 
     def can_place(self, item: str, loc: Location) -> bool:
         """Contraintes d'emplacement : objets au sol limités, emplacements incertains sans progression."""
+        if item == ICE_TRAP:
+            return loc.trap_ok
         key = self._can_hold_key(item, loc)
         if key is not None:
             return key and not (loc.no_progression and self.is_progression(item))

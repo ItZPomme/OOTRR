@@ -388,8 +388,10 @@ class SlotPatchTest(unittest.TestCase):
                 if c["remote"]["kind"] != "chest":
                     continue  # RemoteGiftAndGroundTest
                 for h in c["hashes"]:
-                    self.assertEqual(changes[int(h)], {"Drop__DropActor": mw.remote_actor(c["index"]),
-                                                       "GetEventName": c["remote"]["event"]})
+                    expected = {"Drop__DropActor": mw.remote_actor(c["index"]), "GetEventName": c["remote"]["event"]}
+                    if c.get("trap"):  # a game's trap chest holding an item: a plain chest
+                        expected["Gyaml"] = "Obj_TBox_A_01"
+                    self.assertEqual(changes[int(h)], expected)
                 self.assertEqual(patch["mw_events"][c["remote"]["event"]], mw.location_counter(c["index"]))
                 owner, item = sent[c["location"]]
                 self.assertEqual(patch["mw_actors"][mw.remote_actor(c["index"])],
@@ -635,7 +637,10 @@ class BridgeTest(unittest.TestCase):
 
     def test_received_items_applied_once(self):
         self.bridge.on_server([P.WELCOME, "2", "2", "A", "B"])
-        for loc in sorted(self.result.sent(0))[:3]:  # A finds three locations; some hold B's items
+        sent, giver = self.result.sent(0), self.bridge.giver
+        # items written at once (not through the game's pouch action, which the fake game never acknowledges)
+        written = [loc for loc in sorted(sent) if giver.pouch_action_code(giver.adjusted(sent[loc][1])) is None]
+        for loc in written[:3]:  # A finds three locations; some hold B's items
             self.room.check(0, loc)
         items = self._server()
         for m in items:

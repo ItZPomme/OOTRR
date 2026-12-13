@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from . import entrances as entrances_mod
 from . import keys as keys_mod
 from .search import State
-from .world import JUNK_REPLACEMENT, Location, World
+from .world import ICE_TRAP, JUNK_REPLACEMENT, Location, World
 
 
 class FillError(RuntimeError):
@@ -263,7 +263,16 @@ def prefill(world: World, rng: random.Random, starting_items: list[str] = (),
             raise FillError(f"plus de coffre libre dans {dungeon} pour {item}")
         placements[rng.choice(free).name] = item
 
-    return placements, shuffled, [item for item, dungeon in pool if dungeon is None]
+    # ice traps: only in some chests, and always in their own world (a chest that is a trap holds no item to send)
+    for item, _ in pool:
+        if item != ICE_TRAP:
+            continue
+        free = [l for l in shuffled if l.name not in placements and world.can_place(item, l)]
+        if not free:
+            raise FillError("no chest left for an ice trap")
+        placements[rng.choice(free).name] = item
+
+    return placements, shuffled, [item for item, dungeon in pool if dungeon is None and item != ICE_TRAP]
 
 
 def check(world: World, placements: dict[str, str], starting_items: list[str] = ()) -> tuple[bool, list[str]]:

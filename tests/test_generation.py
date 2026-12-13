@@ -397,12 +397,14 @@ class GenerationTests(unittest.TestCase):
             if loc.pickup or loc.scrub or loc.skulltula or loc.shop:
                 continue
             for h in loc.hashes:
-                if item in chain_items:  # conditional chest (tests/test_progressive.py)
+                if item == "Ice_Trap":  # tests/test_ice_traps.py
+                    self.assertEqual(changes.get(h), None if loc.trap else {"__ice_trap": True})
+                elif item in chain_items:  # conditional chest (tests/test_progressive.py)
                     self.assertIn("__progressive_chest", changes[h])
                 elif item.startswith(BOMB_ITEM_PREFIX):  # bombs only with bombs owned
                     self.assertEqual(changes[h]["Drop__DropActor_Substitute"], item)
                     self.assertEqual(changes[h]["Drop__CheckActor"], "Item_Bomb")
-                elif item == loc.vanilla:
+                elif item == loc.vanilla and not loc.trap:
                     self.assertNotIn(h, changes)
                 else:
                     self.assertEqual(changes[h]["Drop__DropActor"], item)
@@ -410,6 +412,7 @@ class GenerationTests(unittest.TestCase):
                     self.assertNotIn("Drop__CheckActor", changes[h])  # the vanilla test stays
                     # conditional chest: the same item whichever branch the chest takes
                     self.assertEqual(changes[h].get("Drop__DropActor_Substitute"), item if loc.conditional else None)
+                    self.assertEqual(changes[h].get("Gyaml"), "Obj_TBox_A_01" if loc.trap else None)
 
 
 class BridgeExpTests(unittest.TestCase):

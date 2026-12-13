@@ -221,6 +221,11 @@ SETTINGS: dict[str, tuple[Any, Any, str]] = {
                      "Easier, quicker fishing for both ages: the pond's prize is paid for a bass of any size (original "
                      "game: 50 cm as a child, 60 cm as an adult), and the pond's bass are keener on the lure, hold it "
                      "longer, tire at once and are harder to lose. The sinking lure still wins no prize"),
+    # PC-built mod only (map actors of the mod); added last, see small_keys
+    "ice_traps": ("normal", ("off", "normal", "chilly", "frozen", "blizzard", "ice_age"),
+                  "Ice trap chests: off = no trap, the six trap chests hold blue rupees or other items; normal = the "
+                  "six traps of the game are in the item pool; chilly / frozen / blizzard / ice_age = 25 / 50 / 75 / "
+                  "100 % of the most traps possible, taking the place of green and blue rupees"),
 }
 # settings that are a condition with a count: {condition: count setting}; the count's limit per condition
 COUNT_SETTINGS = {"bridge": "bridge_count", "ganon_boss_key": "ganon_boss_key_count"}

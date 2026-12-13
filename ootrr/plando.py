@@ -37,6 +37,7 @@ UNSUPPORTED_START_ITEMS = {
     "Item_Dungeon_Map": "PouchActorInfo marks it NotPushToPouch; use maps_compasses = start_with",
     "Item_Dungeon_Compass": "PouchActorInfo marks it NotPushToPouch; use maps_compasses = start_with",
     "Tbox_MagicJar_Large": "PouchActorInfo marks it NotPushToPouch",
+    "Ice_Trap": "a trap is a chest, not an item Link can own",
 }
 
 
