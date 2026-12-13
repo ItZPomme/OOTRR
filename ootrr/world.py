@@ -664,6 +664,18 @@ LAKE_SWITCH_AIR_WALL = 2935529029587700987
 # Skulltula (HF GS 2) before that room of the Water Temple. The logic only asks for the Longshot, which can be found
 # anywhere: always absent, like LAKE_SWITCH_AIR_WALL.
 LAKE_TREE_AIR_WALL = 9829790505452123995
+# Air walls across the foot of the entrance of Zora's River (FldObj_AirWall_Player_GenerateNavMesh, one row per age,
+# same map cell): they leave only the gap the rocks fill, so a swimmer can be stuck in the water (reported in game).
+# Always absent, and their collision, baked in the static compound, is taken away. The logic still asks for
+# explosives to pass the rocks as a child.
+ZORA_RIVER_AIR_WALLS = {
+    "Phive/StaticCompoundBody/ZoraRiver/ZoraRiver_Child_X3_Z4.Nin_Ounce_NVN2.bphsc": (
+        8855423962460166888, 4942866467657729468, 2863011381430310501, 1671256346243721333,
+        12374977777450469396, 15623121253783701078, 14519305071033520687),
+    "Phive/StaticCompoundBody/ZoraRiver/ZoraRiver_Adult_X3_Z4.Nin_Ounce_NVN2.bphsc": (
+        7850395794748438732, 7982339630050931435, 13781426553798151043, 4565321854739336115,
+        14077907143773739344, 9371429508151251838, 11266001672277786960),
+}
 # Shadow Temple falling floor on the way to the Hover Boots (Obj_ShadowTemple_FallingFloor_A_01, room 26,
 # ShadowTemple_Static): its AI drops it PreFallTime seconds (instance parameter, 1 s) after the player stands on it,
 # which cuts the way back without the Hover Boots. With a huge delay it only does its first small drop and stays
@@ -1939,7 +1951,8 @@ class World:
             # the castle quest starts at Step04 (MALON_HOME_QUEST): no Zelda meeting in the courtyard
             out[CASTLE_MEET_ZELDA_REQUEST] = {"Presence": {"FlagName": CHALLENGE_MENU_FLAG, "IsCheckLazy": False,
                                                            "IsNegation": True}}
-        for wall in (LAKE_SWITCH_AIR_WALL, LAKE_TREE_AIR_WALL):
+        for wall in (LAKE_SWITCH_AIR_WALL, LAKE_TREE_AIR_WALL,
+                     *(h for walls in ZORA_RIVER_AIR_WALLS.values() for h in walls)):
             out[wall] = {"Presence": {"FlagName": CHALLENGE_MENU_FLAG, "IsCheckLazy": False, "IsNegation": True}}
         out[CHILD_BRIDGE_AIR_WALL] = {"Presence": {"FlagName": CHALLENGE_MENU_FLAG, "IsCheckLazy": False,
                                                    "IsNegation": True}}
@@ -1976,7 +1989,8 @@ class World:
 
     def collision_removals(self) -> dict[str, list[int]]:
         """Baked map collision to take away: {static compound file: [actor hash]} (ModBuilder._write_collision)."""
-        return entrances_mod.collision_removals(self.entrances)
+        return {**{cell: list(walls) for cell, walls in ZORA_RIVER_AIR_WALLS.items()},
+                **entrances_mod.collision_removals(self.entrances)}
 
     def extra_pickups(self) -> dict[str, str]:
         return {}

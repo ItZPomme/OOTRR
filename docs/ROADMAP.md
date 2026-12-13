@@ -51,9 +51,9 @@ Bugs and improvements found during test sessions. Tick when fixed **and** valida
   song is given).
 - [ ] Talon in front of the castle: presence tied to `DoorOfTime_IsAfter_Step01_Exp` (like Impa), so absent with
   skipped Zelda or open door (`TALON_CASTLE`, built, **to validate in game**).
-- [x] Invisible wall at the start of Zora's River: **original game behaviour** (clarified by the tester): the rocks at
-  the entrance (`Obj_BrokenRock_A_01`, `ZoraRiver_Child` map only; already broken as adult) block the way until
-  they are blown up. The logic already requires it (`ZR Front` -> `Zora River`: `is_adult or has_explosives`).
+- [x] Invisible wall at the start of Zora's River: the rocks at the entrance (`Obj_BrokenRock_A_01`) are original
+  behaviour, but the air walls around them could leave a swimming player stuck. Walls removed, validated in game
+  (2026-12-12). The logic still asks for explosives (`ZR Front` -> `Zora River`: `is_adult or has_explosives`).
   Nothing to fix.
 - [ ] Skulltula token in a shop: Deku Shield model. **Cause found in the code**: `TokenModelPath` passed the item
   through `GroundItem` (`Obj_Token_Gold` -> `Item_Token_Gold`, name used for texts) before looking it up in

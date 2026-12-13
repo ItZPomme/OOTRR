@@ -10,7 +10,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from ootrr import entrances, settings
 from ootrr import longshot_profile as lp
+from ootrr.world import World
 from ootrr.tools.longshot_support import (launch_command, longshot_binary, longshot_folder, longshot_romfs,
                                          valid_romfs)
 
@@ -140,6 +142,15 @@ class LongshotProfileTest(unittest.TestCase):
         self.assertEqual([m["id"] for m in data["mods"]].count("local/OoTRR"), 1)
         self.assertTrue(next(m for m in data["mods"] if m["id"] == "local/OoTRR")["on"])
 
+
+class CollisionAssetsTest(unittest.TestCase):
+    def test_changed_static_compounds_are_kept(self):
+        """Every static compound a mod build rewrites must be copied out of the .nup."""
+        extra = lp.extra_assets()
+        cells = list(World(settings.build({})).collision_removals())
+        cells += [c for e in entrances.dungeons().values() for c in e.get("adult_collision", {})]
+        for cell in cells:
+            self.assertTrue(lp.keep_file(cell + ".zs", extra), cell)
 
 if __name__ == "__main__":
     unittest.main()

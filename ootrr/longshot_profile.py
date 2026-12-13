@@ -260,10 +260,20 @@ def _tint_assets() -> set[str]:
     return names
 
 
+def _collision_assets() -> set[str]:
+    """Static compounds the builder changes (baked collision taken away): kept despite Phive being skipped."""
+    from . import entrances, world
+    cells = set(world.ZORA_RIVER_AIR_WALLS)
+    for entrance in entrances.dungeons().values():
+        cells.update(entrance.get("adult_collision", {}))
+    return {cell + ".zs" for cell in cells}
+
+
 def extra_assets() -> set[str]:
-    """Files kept despite their folders: the pot tint's models and textures, the Archipelago model's donor."""
+    """Files kept despite their folders: the pot tint's models and textures, the Archipelago model's donor, the
+    static compounds the builder changes."""
     from . import ap_model
-    return _tint_assets() | ap_model.romfs_files()
+    return _tint_assets() | ap_model.romfs_files() | _collision_assets()
 
 
 def keep_file(name: str, extra: set[str] = frozenset()) -> bool:

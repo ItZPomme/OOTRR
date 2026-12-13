@@ -688,7 +688,10 @@ The five bottles that exist in the game files (scan of every `Event/EventFlow` s
   at Ready, time window, arrow shot into the sun -> scene `Dm_LakeHrl_0030`, Step03). Location `pickup: "item"`
   (with `actor`), shuffled with `shuffle_gifts`; token like freestanding hearts **[files]**.
 - Zora's River (child): rocks `Obj_BrokenRock_A_01` at the entrance, to blow up with a bomb (no adult version)
-  **[game, original behaviour]**.
+  **[game, original behaviour]**. A row of 7 `FldObj_AirWall_Player_GenerateNavMesh` per age (no `Presence`,
+  `ZoraRiver_{Child,Adult}_Static`) closes the river around the rocks' gap; a swimmer can be stuck behind it
+  **[game]**. The mod makes them absent and takes their baked collision away (`world.ZORA_RIVER_AIR_WALLS`,
+  2026-12-12) **[game]** (2026-12-12, Longshot, test mod).
 - Dampé's grave (adult race): the exit of the arrival room needs the Hookshot, which is in the race chest; without
   it, talking to Dampé warps out (standalone copy of event 70 of the flow) **[game]**.
 
