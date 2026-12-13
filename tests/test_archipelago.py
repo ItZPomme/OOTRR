@@ -292,7 +292,8 @@ class ApSlotTest(unittest.TestCase):
         songs = [c["location"] for c in patch["chests"] if c.get("song") and not c.get("start")]
         self.assertTrue(set(songs) <= set(watch.values()))
         reported = set(watch.values()) | {l for group in patch["multiworld"].get("groups", {}).values() for l in group}
-        missing = [c["location"] for c in patch["chests"] if c["location"] not in reported and not c.get("start")]
+        missing = [c["location"] for c in patch["chests"] if c["location"] not in reported and not c.get("start")
+                   and c["item"] != "Ice_Trap"]  # a trap chest is not a check
         self.assertEqual(missing, [])
         # the songs and ocarinas left in place: checks of the Archipelago world too
         world = World(data.settings)
@@ -335,7 +336,7 @@ class GenerateTest(unittest.TestCase):
         heavy = {"shuffle_songs": "shuffle", "shuffle_rewards": "shuffled", "small_keys": "any_dungeon",
                  "boss_keys": "any_dungeon", "shuffle_skulltulas": "all", "shuffle_scrubs": True,
                  "shuffle_ocarinas": True, "maps_compasses": "shuffle", "shuffle_dungeon_entrances": True,
-                 "death_link": True, "hints": "items_foolish"}
+                 "death_link": True, "hints": "items_foolish", "ice_traps": "ice_age"}
         with tempfile.TemporaryDirectory() as tmp:
             players, out = Path(tmp) / "players", Path(tmp) / "out"
             players.mkdir()
@@ -360,6 +361,10 @@ class GenerateTest(unittest.TestCase):
         self.assertEqual(bob["ganon"]["item"], hints.LIGHT_ARROWS)
         for h in bob["stones"].values():
             self.assertTrue(h.get("foolish") or h["player"] in (None, "Alice"), h)
+        # the trap chests are part of the mod's placements (6 by default, more with ice_traps)
+        traps = {d["player_name"]: sum(v.get("item") == "Ice_Trap" for v in d["placements"].values()) for d in datas}
+        self.assertEqual(traps["Alice"], 6)
+        self.assertGreater(traps["Bob"], 6)
         worlds, places = [], []
         for k, data in enumerate(datas):
             world = World(data["settings"])

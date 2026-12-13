@@ -37,7 +37,7 @@ from . import __version__, mw_navi, settings as settings_mod
 from .fill import ENTRANCE_ATTEMPTS, FillError, prefill
 from .patch import progressive_location
 from .search import EVENT_PREFIX, State
-from .world import DATA_DIR, Location, World
+from .world import DATA_DIR, ICE_TRAP, Location, World
 
 FORMAT = 1  # multiworld file format; bump it when the file changes
 MAX_PLAYERS = 16
@@ -635,6 +635,8 @@ def _report_own(patch: dict[str, Any], world: World, remote: Mapping[str, Placed
     for chest in patch["chests"]:
         name = chest["location"]
         if name in remote or "index" not in chest or name not in world.locations or chest.get("start"):
+            continue
+        if chest["item"] == ICE_TRAP:  # a trap chest is not a check (no event to report it)
             continue
         loc, rank = world.locations[name], chest["index"]
         counter = location_counter(rank)

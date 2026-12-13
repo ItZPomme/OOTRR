@@ -44,7 +44,6 @@ RAW = "a:"  # actor count of an item with a level
 # yet (multiworld.build_worlds), or they are internal
 NOT_OPTIONS = {
     "logic": "glitchless",  # logic = none is not supported in a multiworld
-    "ice_traps": "off",  # a trap chest reports no check to the server
     "accessibility": None,  # Archipelago's accessibility option (full -> all, minimal -> beatable)
     "open_kakariko": False,  # settings.GAME_LOCKED
     "spawn_point": 0,  # internal, drawn by starting.resolve

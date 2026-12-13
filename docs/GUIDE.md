@@ -298,8 +298,9 @@ still wins nothing. Validated in game.
 Also PC-only: `ice_traps` ("Ice Traps" on the "Shuffle" page). Off: no chest freezes Link. Normal (default): the six
 ice traps of the game are shuffled among the chests. Chilly, Frozen, Blizzard and Ice Age: 25, 50, 75 and 100 % of the most traps possible, in place of
 green and blue rupees (about 7, 14, 21 and 28 traps with the default settings). With
-traps on, child Link can be frozen as well (the game never freezes him). Not in Archipelago. In game, a chest turned into a trap freezes Link; a former
-trap chest holding another item is not tested yet.
+traps on, child Link can be frozen as well (the game never freezes him). In Archipelago it is an option too, and a chest holding a
+trap is not a check. In game, a chest turned into a trap freezes Link, and a former
+trap chest of the Gerudo Training Ground opens.
 
 **Hidden in the app for now** (pots, crates, grass and rocks, until fully tested in game: too many shuffled breakables in a map stop the Gold Skulltulas' drops; command line only). Also PC-only: `shuffle_pots`: off / overworld / dungeons / all. A shuffled pot drops
 an item of the seed instead of its usual drop (hearts, rupees...), and its vanilla drop joins the item pool. Only

@@ -80,9 +80,10 @@ class IceTrapTests(unittest.TestCase):
             changes = World(settings_mod.build({"ice_traps": mode})).pack_changes().get("Player_Child", {})
             self.assertEqual(changes.get(CHILD_CONDITION_PARAM, {}).get("IsEnableFrozen"), frozen, mode)
 
-    def test_archipelago_has_no_trap(self):
-        self.assertEqual(ap_logic.resolve_settings({}, 1)["ice_traps"], "off")
-        self.assertNotIn("ice_traps", [spec["name"] for spec in ap_logic.option_specs()])
+    def test_archipelago_option(self):
+        specs = {spec["name"]: spec for spec in ap_logic.option_specs()}
+        self.assertEqual(specs["ice_traps"]["default"], "normal")
+        self.assertEqual(ap_logic.resolve_settings({"ice_traps": "ice_age"}, 1)["ice_traps"], "ice_age")
 
 
 if __name__ == "__main__":

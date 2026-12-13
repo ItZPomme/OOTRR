@@ -13,6 +13,8 @@ How the randomizer's logic maps onto Archipelago:
 - locations that are not shuffled keep their vanilla item (events, when the logic uses the item; the songs and
   ocarinas are real checks with their item locked, `multiworld.reported_fixed`); the randomizer's
   own pre-fill (`fill.prefill`: boss rewards, songs, dungeon keys, maps and compasses) places locked items;
+- ice traps (option `ice_traps`) are placed by the pre-fill too, and their chests are not checks: a trap chest has no
+  event to report, so it is an event of this world (no id);
 - another game's item may only go where the game can give it away (`multiworld.remote_kind`).
 """
 
@@ -96,7 +98,7 @@ from ootrr_core import ap_logic, fill as core_fill, multiworld as core_mw, mw_na
 from ootrr_core import settings as core_settings  # noqa: E402
 from ootrr_core.rules import AGES  # noqa: E402
 from ootrr_core.search import State  # noqa: E402
-from ootrr_core.world import DATA_DIR, World as CoreWorld  # noqa: E402
+from ootrr_core.world import DATA_DIR, ICE_TRAP, World as CoreWorld  # noqa: E402
 
 TABLE = ap_logic.load_table(DATA_DIR)
 GAME = ap_logic.GAME
@@ -221,6 +223,10 @@ class OoTRRWorld(World):
             raise OptionError(f"{self.player_name}: OoTRR could not rebuild this world ({last})")
         fixed = slot_data["apootrr"]["fixed"]
         placements.update({name: actor for name, actor in fixed.items() if name in placements})
+        # the real seed's trap chests (not checks), in place of the ones drawn again here
+        placements = {name: actor for name, actor in placements.items() if actor != ICE_TRAP}
+        placements.update({name: ICE_TRAP for name, entry in slot_data["apootrr"]["placements"].items()
+                           if "player" not in entry and entry["item"] == ICE_TRAP})
         self.locked = dict(placements)
         self.levels = ap_logic.Levels(self.core)
 
@@ -275,6 +281,10 @@ class OoTRRWorld(World):
         done = {l.name for l in self.core.precompleted_locations()}  # pre-completed dungeons: junk, never logic
         for loc in self.core.locations.values():
             hub = regions[loc.region]
+            if loc.shuffle and self.locked.get(loc.name) == ICE_TRAP:  # a trap chest: no check (no id)
+                ap_loc = self._add_location(hub, loc.name, None, lambda inventory, age: True)
+                ap_loc.place_locked_item(self._create(ICE_TRAP, event=True))
+                continue
             if loc.shuffle:
                 if loc.name not in self.location_name_to_id:
                     raise KeyError(f"OoTRR: {loc.name!r} has no Archipelago id (tools.build_apworld --ids)")
@@ -339,7 +349,7 @@ class OoTRRWorld(World):
 
     def create_items(self) -> None:
         for loc in self.core.shuffled_locations():
-            if loc.name in self.locked:
+            if loc.name in self.locked and self.locked[loc.name] != ICE_TRAP:  # traps: create_regions
                 self.multiworld.get_location(loc.name, self.player).place_locked_item(
                     self._create(self.locked[loc.name]))
         empty = sum(1 for loc in self.core.shuffled_locations() if loc.name not in self.locked)
@@ -394,9 +404,9 @@ class OoTRRWorld(World):
         mw, me = self.multiworld, self.player
         placements: dict[str, Any] = {}
         for loc in mw.get_locations(me):
-            if loc.address is None or loc.item is None:
-                continue
             item = loc.item
+            if item is None or (loc.address is None and getattr(item, "actor", None) != ICE_TRAP):
+                continue  # events; the trap chests have no id, but the mod needs them
             if item.player == me and isinstance(item, OoTRRItem):
                 placements[loc.name] = {"item": item.actor}
                 continue

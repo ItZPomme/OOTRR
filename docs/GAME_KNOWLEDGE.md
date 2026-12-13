@@ -45,14 +45,16 @@ confirmed.
     taken out of the trap logic (`modbuild._remove_ice_trap`: the `EventRequestActor`, its group references). With the
     logic left in the map, the GPG Like Like room's chest could not be opened **[game]** (Longshot, 2026-12-12). A plain chest that gets a trap becomes `Obj_TBox_A_04`, with the group of
     Ganon's Castle's trap chests added to its map (`modbuild._add_ice_trap`: `EventRequestActor`, `AiGroups`).
-  - Archipelago: forced `off` (a trap chest has no get-item event to report the check).
+  - Archipelago: an option like the others. A trap chest has no get-item event to report a check, so a chest holding a
+    trap is not a location there (an event of the world, no id); the client's mod still gets it (`placements`).
   - Child Link cannot be frozen: `Player_Child`'s `ConditionParam` overrides `IsEnableFrozen` to `False` (adult:
     `True`) **[files]**. A trap only hurts him **[game]** (Longshot, 2026-12-12, Kakariko grotto chest turned into a
     trap), and freezes adult Link **[game]**. The game's own six trap chests are all in adult places. With `ice_traps`
     other than `off`, the mod sets it back to `True` (`World.pack_changes`), so every ice attack freezes the child too.
     A converted trap chest then freezes child Link **[game]** (Longshot, 2026-12-12, Kakariko grotto).
-  - **[files]** Still to check in game: a converted trap chest gives its item; a chest turned into a trap stays open;
-    the Spirit Temple one (made by the room's logic) still shows up.
+  - **[game]** Detached from the trap logic, the Like Like room's chest opens (Longshot, 2026-12-12).
+  - **[files]** Still to check in game: the other five former trap chests; a chest turned into a trap stays open; the
+    Spirit Temple one (made by the room's logic) still shows up.
 
 ## Items
 
