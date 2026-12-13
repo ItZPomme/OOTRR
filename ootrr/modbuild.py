@@ -183,6 +183,7 @@ class ModBuilder:
             | ({self.SCRUB_FLOW} if scrub_sales else set())
         )
         flows.add(self.ROLLING_FLOW)
+        flows.add(self.CHILD_GORON_FLOW)
         if self.given_flags:
             flows.add(self.WINDMILL_FLOW)
             flows |= set(FAIRY_GIVEN)
@@ -284,6 +285,9 @@ class ModBuilder:
             if flow == self.ROLLING_FLOW:
                 new, rolling_report = self._rolling_goron_again(new)
                 report += rolling_report
+            if flow == self.CHILD_GORON_FLOW:
+                new, goron_report = self._child_goron_any_bag(new)
+                report += goron_report
             if flow == self.ESCAPE_FLOW and "Dm_Kakariko_0025" in timeline_skips.get(flow, ()):
                 new, escape_report = self._fire_warp(new)
                 report += escape_report
@@ -2225,6 +2229,22 @@ class ModBuilder:
         flow, _ = insert_flow(flow, self.ROLLING_ENTRY, nodes)
         return flow, [f"{self.ROLLING_FLOW}: talking to the Goron of the completed quest gives his check ({item}) "
                       "while it is not done"]
+
+    # The child rolling Goron (Bomb Bag check): once stopped, his script gives his item only to Link with the Medium
+    # Bomb Bag (and IsGet of the Small one: event 76, then 73) or the Small one (75, then 72). Anyone else, e.g. with
+    # the Large Bomb Bag, gets a line (event 12) and nothing, at every talk (reported in game, 2026-12-12). In a seed
+    # the bags come in any order: the three answers that led there lead to the first gift branch instead. Both
+    # branches give the placed item, and the script's own "already given" flag still stops a second gift.
+    CHILD_GORON_FLOW = "Npc_Goron_006_Child"
+    CHILD_GORON_NOTHING, CHILD_GORON_GIFT = 12, 75
+
+    def _child_goron_any_bag(self, flow: bytes) -> tuple[bytes, list[str]]:
+        from .formats.evfl import redirect_event
+
+        flow, count = redirect_event(flow, self.CHILD_GORON_NOTHING, self.CHILD_GORON_GIFT)
+        if count != 3:  # the three bomb bag questions
+            raise KeyError(f"{self.CHILD_GORON_FLOW}: unexpected bomb bag questions ({count} links)")
+        return flow, [f"{self.CHILD_GORON_FLOW}: gives his item whatever the bomb bag"]
 
     # Blue warp after Volvagia: the script goes to Kakariko (scene Dm_Kakariko_0025), then to the Chamber of Sages. With
     # the scene skipped, Link stayed stuck in Kakariko without the reward (2026-11-24). As for the other temples, the

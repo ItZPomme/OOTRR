@@ -224,6 +224,12 @@ confirmed.
   own set when the check is given (`ModBuilder._given_flag`, PC-built mod) **[files]**.
 - **Volvagia's blue warp [game]** (2026-11-24): stuck in Kakariko without the reward, because the scene
   `Dm_Kakariko_0025` between two map changes is skipped. The warp goes straight to the Chamber of Sages **[files]**.
+- **Rolling Goron (child) [files]** (2026-12-12, reported in game: with the Large Bomb Bag he gave nothing):
+  `Npc_Goron_006_Child`, entry `Talk`. Once stopped and while `GoronCity_GetBombBag_fromGoron006` is false, the script
+  asks which bag is in the pouch and `IsGet.Item_BombBag_Small`: only the Small or Medium one leads to a gift (events
+  72 / 73), anything else to event 12 (a line, no flag set). `ModBuilder._child_goron_any_bag` sends those three
+  answers to event 75 (then the gift 72). **[game]** (2026-12-12, Longshot, test mod: Large Bomb Bag, the Goron gave the
+  placed Hookshot).
 - **Rolling Goron (adult)**: created by `SageOfFire_GenerateDaruniaJr` (scene `SageOfFire_CityIn`), rolls while the quest
   `SageOfFire` is at `StopDaruniaJr`; entering the crater (`MeetSheik`) or the Fire Temple moves the quest past it, then
   he blocks the tunic **[game]** (2026-11-24). Scene result at the start, crater steps neutralised
