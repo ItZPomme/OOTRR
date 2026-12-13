@@ -1582,6 +1582,11 @@ frozen with his gift, Ice Cavern reached over the kept ice sheet, lake still ful
   `HavePlayedEvent.Dm_WaterTemple_0000` is set or SageOfWater is after Step05 (Enum `#1443521711`, `NotReady` ...
   `Complete`; Step05 = Serenade from Sheik with the Zora Tunic, else Step04). Other actors may be gated the same
   way: look for `Presence` on air walls near a blocked check.
+- **Same kind of wall on the Lake Hylia tree [files]** (2026-12-12, reported in game: the Longshot could not grab the
+  vines of the tall tree on the island above the Water Temple, under Gold Skulltula `HF GS 2`):
+  `FldObj_AirWall_Hookshot` 9829790505452123995 (`HyruleField_Adult_Dynamic`), `Presence` = `WaterTemple_Room07_00`
+  negated. It is the only Hookshot air wall of all the maps with a `Presence` (the child map has a copy). Given the
+  same always-false `Presence` (`World.actor_changes`): the Longshot grabs the vines **[game]** (2026-12-12, Longshot, test mod).
 - **Shadow Temple falling floor (Hover Boots tutorial).** On the way to the Hover Boots, the floor
   `Obj_ShadowTemple_FallingFloor_A_01` (1947304115190709465, `ShadowTemple_Static`, room 26, fog
   `ShadowTemple_HoverBootsPracticeRoom`) collapses to teach the boots, which cuts the way back without them. Its AI

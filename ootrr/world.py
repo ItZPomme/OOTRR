@@ -659,6 +659,11 @@ EPONA_OWNED_FLAGS = {"OwnedHorseList.ActorName": "Animal_Epona_Adult", "OwnedHor
 # presence that is always false (CHALLENGE_MENU_FLAG is set at the start of every game): deleting it from the map
 # left the switch an invalid target even after the Serenade (2026-11-22, Longshot).
 LAKE_SWITCH_AIR_WALL = 2935529029587700987
+# Air wall (FldObj_AirWall_Hookshot) in front of the vines of the tall tree on the Lake Hylia island, above the Water
+# Temple (same map): present until WaterTemple_Room07_00, so the Longshot cannot grab the vines and reach the Gold
+# Skulltula (HF GS 2) before that room of the Water Temple. The logic only asks for the Longshot, which can be found
+# anywhere: always absent, like LAKE_SWITCH_AIR_WALL.
+LAKE_TREE_AIR_WALL = 9829790505452123995
 # Shadow Temple falling floor on the way to the Hover Boots (Obj_ShadowTemple_FallingFloor_A_01, room 26,
 # ShadowTemple_Static): its AI drops it PreFallTime seconds (instance parameter, 1 s) after the player stands on it,
 # which cuts the way back without the Hover Boots. With a huge delay it only does its first small drop and stays
@@ -1893,8 +1898,8 @@ class World:
             # the castle quest starts at Step04 (MALON_HOME_QUEST): no Zelda meeting in the courtyard
             out[CASTLE_MEET_ZELDA_REQUEST] = {"Presence": {"FlagName": CHALLENGE_MENU_FLAG, "IsCheckLazy": False,
                                                            "IsNegation": True}}
-        out[LAKE_SWITCH_AIR_WALL] = {"Presence": {"FlagName": CHALLENGE_MENU_FLAG, "IsCheckLazy": False,
-                                                  "IsNegation": True}}
+        for wall in (LAKE_SWITCH_AIR_WALL, LAKE_TREE_AIR_WALL):
+            out[wall] = {"Presence": {"FlagName": CHALLENGE_MENU_FLAG, "IsCheckLazy": False, "IsNegation": True}}
         out[CHILD_BRIDGE_AIR_WALL] = {"Presence": {"FlagName": CHALLENGE_MENU_FLAG, "IsCheckLazy": False,
                                                    "IsNegation": True}}
         out[SHADOW_FALLING_FLOOR] = {"PreFallTime": SHADOW_FALLING_FLOOR_DELAY}
