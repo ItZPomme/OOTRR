@@ -291,6 +291,10 @@ and two more phases. Validated in game.
 Also PC-only: `cheap_great_fairies` ("Cheap Great Fairies" on the "Shops" page). On: every Great Fairy asks 25 rupees
 for her reward (Din's already does) instead of 50, 100, 200, 300 or 500. The messages show the new price. Validated in game.
 
+Also PC-only: `easy_fishing` ("Easy Fishing" on the "Minigames" page). On: at the fishing pond, a bass of any size wins
+the prize as a child and as an adult, and the bass bite sooner, tire at once and are harder to lose. The sinking lure
+still wins nothing. Validated in game.
+
 **Hidden in the app for now** (pots, crates, grass and rocks, until fully tested in game: too many shuffled breakables in a map stop the Gold Skulltulas' drops; command line only). Also PC-only: `shuffle_pots`: off / overworld / dungeons / all. A shuffled pot drops
 an item of the seed instead of its usual drop (hearts, rupees...), and its vanilla drop joins the item pool. Only
 items that can lie on the ground go in a pot (rupees, songs, medallions, bags...). Pots of dungeons only hold junk,

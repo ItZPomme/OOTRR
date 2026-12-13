@@ -913,10 +913,30 @@ class ModBuilder:
         except KeyError:
             self.restbl.set(name, new_size + ainb_graph.INNER_MARGIN)
 
+    @classmethod
+    def _merge_param(cls, node, changes, where: str, report: list[str]) -> None:
+        """Changes values deep inside a parameter tree, in place. A dict change follows the keys (compared as text:
+        hash keys are ints, a JSON patch has strings), a list change follows the items in order; every key must
+        already exist."""
+        if isinstance(changes, dict):
+            keys = {str(k): k for k in node}
+            items = [(keys[str(k)], v) for k, v in changes.items()]  # KeyError: unknown parameter
+        else:
+            if len(changes) != len(node):
+                raise KeyError(f"{where}: {len(node)} items expected, {len(changes)} given")
+            items = list(enumerate(changes))
+        for key, value in items:
+            if isinstance(value, (dict, list)):
+                cls._merge_param(node[key], value, f"{where}.{key}", report)
+            else:
+                report.append(f"{where}.{key}: {node[key]} -> {value}")
+                node[key] = value
+
     def _write_packs(self, pack_changes: dict[str, dict[str, dict]], out_romfs: Path) -> list[str]:
         """Modifie des paramètres BYML à l'intérieur d'archives d'acteurs (Pack/Actor/<acteur>.pack.zs).
 
-        pack_changes : {acteur: {fichier interne: {clé: valeur ou None pour supprimer}}}"""
+        pack_changes : {acteur: {fichier interne: {clé: valeur ou None pour supprimer}}}
+        A value {"__merge": ...} is merged into the current one (_merge_param) instead of replacing it."""
         from .formats.sarc import Sarc
 
         report = []
@@ -938,6 +958,9 @@ class ModBuilder:
                     old = tree.get(key)
                     if value is None:
                         tree.pop(key, None)
+                    elif isinstance(value, dict) and "__merge" in value:
+                        self._merge_param(old, value["__merge"], f"{actor} :: {key}", report)
+                        continue
                     else:
                         tree[key] = value
                     report.append(f"{actor} :: {fname.rsplit('/', 1)[-1]} {key}: {old} -> {value}")

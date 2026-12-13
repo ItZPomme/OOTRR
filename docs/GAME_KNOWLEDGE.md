@@ -692,6 +692,20 @@ The five bottles that exist in the game files (scan of every `Event/EventFlow` s
 - Dampé's grave (adult race): the exit of the arrival room needs the Hookshot, which is in the race chest; without
   it, talking to Dampé warps out (standalone copy of event 70 of the flow) **[game]**.
 
+- **Fishing pond** (`MiniGame_Fishing`; the pond is in the `HyruleField_<age>` maps) **[files]** (2026-12-12):
+  - Prize: `GiveReward` compares `MiniGame_Fishing_KeepFishSize` (cm) with 40 (event 218) and 50 (213), then, adult
+    only, 60 (219). Under 40: nothing or 5 rupees; 40 to 50: 20 rupees; child 50+: the Heart Piece; adult 60+: the
+    Golden Scale. A fish caught with the sinking lure wins no prize; the loach has its own branch. Entry price 10
+    rupees (child), 30 (adult).
+  - Fish: `Animal_Fish_Bass` / `_Loach` placed in `HyruleField_<age>_Static` with `Min/MaxFishSizeCMRange` (child bass
+    26-32, 40-45 or 55-59; adult 30-45, 50-55, 60-75 or 65-75; loach 76-99). `Animal_Fish_Bass` is placed nowhere else.
+  - Behaviour: the bass pack's `FishParam.SituationParams`, keys = murmur3 of `Default`, `Rainy`, `DawnOrDusk`,
+    `SinkingLure`: `ParamInterest` (bite), `ParamBattleStamina` (fight), and in `Default` `ParamInterestAfterBite` and
+    `ParamBattleMissFinishTime` (losing the fish). The lures' `LureParam` is in `Weapon_Lure` / `Weapon_SinkingLure`.
+  - `easy_fishing` sets the three compared sizes to 1 and tunes the bass (`world.fishing_fish_changes`, merged into
+    the file by `ModBuilder._merge_param`). **Validated in game** as child and adult (2026-12-12); the units of most
+    values are still guesses.
+
 ## Shops, Deku Scrubs, Skulltulas
 
 - **House of Skulltula rewards** **[files]** (script `GatheringTokenGold`): entry `TokenCheck_Reward` reads

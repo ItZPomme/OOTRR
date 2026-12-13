@@ -216,6 +216,11 @@ SETTINGS: dict[str, tuple[Any, Any, str]] = {
     "precompleted_mask": (0, int,
                           "Internal: the pre-completed dungeons (bit i = dungeon i of data/precompleted.json), "
                           "drawn by the seed from precompleted_dungeons; leave at 0"),
+    # PC-built mod only (the pond keeper's script and the pond bass's parameters); added last, see small_keys
+    "easy_fishing": (False, bool,
+                     "Easier, quicker fishing for both ages: the pond's prize is paid for a bass of any size (original "
+                     "game: 50 cm as a child, 60 cm as an adult), and the pond's bass are keener on the lure, hold it "
+                     "longer, tire at once and are harder to lose. The sinking lure still wins no prize"),
 }
 # settings that are a condition with a count: {condition: count setting}; the count's limit per condition
 COUNT_SETTINGS = {"bridge": "bridge_count", "ganon_boss_key": "ganon_boss_key_count"}

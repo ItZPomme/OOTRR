@@ -732,6 +732,45 @@ BIG_POES_VANILLA = 5
 # to TalkWithoutMask_Complete (no payment asked) and the buyers' scripts (SubEvent_MaskSalesman: guard, Skull
 # Kid, Running Man) only react at their own steps [files].
 MASK_QUEST = ("Enum", 3925934864, "Complete")
+# Easy fishing (easy_fishing) [files]. The pond's keeper pays his prize from the size of the kept fish: GiveReward
+# compares MiniGame_Fishing_KeepFishSize with 40 (event 218) and 50 (213), then with 60 (219, adult only), so a
+# child needs 50 cm and an adult 60 cm. At 1 cm any bass pays. The sinking lure and the loach are not changed.
+FISHING_FLOW = "MiniGame_Fishing"
+FISHING_SIZE_EVENTS = ((218, 40), (213, 50), (219, 60))
+FISHING_MIN_SIZE = 1
+# The pond's bass (Animal_Fish_Bass, placed only in the pond) reads FishParam.SituationParams, one block per
+# situation, named by murmur3: sinking lure, dawn or dusk, default, rain. Every block gets the game's most eager
+# interest values (those of the sinking lure), a short fight and long tired phases; the default block also keeps the
+# lure in its mouth longer and lets the line forgive mistakes longer. Unit and effect of each value are read from
+# its name. Validated in game as child and adult (2026-12-12).
+FISHING_FISH_ACTOR = "Animal_Fish_Bass"
+FISHING_FISH_PARAM = "Component/FishParam/Animal_Fish_Bass.game__component__FishParam.bgyml"
+FISHING_SITUATIONS = {"SinkingLure": 391818, "DawnOrDusk": 829044528, "Default": 1222345317, "Rainy": 2410586543}
+FISHING_INTEREST = {"InitInterestLevelSmall": 95.0, "InitInterestLevelBig": 95.0, "InitInterestLevelRandOfs": 4.0,
+                    "InterestPointChgSpdSmall": 40.0, "InterestPointChgSpdBig": 30.0, "MouseOpenDist": 1.5}
+FISHING_STAMINA = {"FirstStaminaTimeSmall": 60.0, "FirstStaminaTimeBig": 60.0,
+                   "FirstOutOfStaminaFrameSmall": 600.0, "FirstOutOfStaminaFrameBig": 600.0,
+                   "OutOfStaminaTimeIncrementSmall": 120.0, "OutOfStaminaTimeIncrementBig": 120.0,
+                   "OutOfStaminaTimeMax": 600.0, "StaminaTimeMin": 60.0,
+                   "StaminaTimeReductionSmall": 120.0, "StaminaTimeReductionBig": 120.0}
+FISHING_AFTER_BITE = {"BiteLureFrame": 300.0, "BiteLureFrameBig": 300.0}
+FISHING_MISS = {"MissFinishTimeNormal": 600.0, "MissFinishTimeSuccessDirStick": 600.0,
+                "MissFinishTimeNegativeDirSitck": 10.0, "MissFinishTimeNotMoving": 10.0,  # "Sitck": the game's
+                "MissFinishTimeOnlyMovingReel": 10.0}
+
+
+def fishing_fish_changes() -> dict[str, Any]:
+    """FishParam changes of easy_fishing, merged into the file ("__merge", ModBuilder._write_packs)."""
+    situations = {}
+    for name, key in FISHING_SITUATIONS.items():
+        block = {"ParamInterest": [dict(FISHING_INTEREST)], "ParamBattleStamina": [dict(FISHING_STAMINA)]}
+        if name == "Default":
+            block["ParamInterestAfterBite"] = [dict(FISHING_AFTER_BITE)]
+            block["ParamBattleMissFinishTime"] = [dict(FISHING_MISS)]
+        situations[str(key)] = block
+    return {"DesiredBattleCountBig": 1, "SituationParams": {"__merge": situations}}
+
+
 # Fast Bunny Hood (fast_bunny_hood), validated in game (Longshot, 2026-11-14). Link's walk module
 # (Player.action.walk.module, shared by Player_Child / Player_Adult / Player_Base) multiplies his forward speed
 # while the hood is worn. "Worn" = an unnamed saved PlayerStatus Bool (member key 3947362076, flag hash
@@ -1842,6 +1881,8 @@ class World:
             # points before the sale that completes the count
             old, new = (BIG_POES_VANILLA - 1) * POE_POINTS, (n - 1) * POE_POINTS
             out[POE_FLOW] = [(e, "Value", old, new) for e in POE_FLOW_EVENTS]
+        if self.settings.get("easy_fishing"):
+            out[FISHING_FLOW] = [(e, "Value", size, FISHING_MIN_SIZE) for e, size in FISHING_SIZE_EVENTS]
         if self.settings.get("cheap_great_fairies"):
             for flow, (test, pay, price) in FAIRY_PRICE_EVENTS.items():
                 out[flow] = [(test, "Value", price, CHEAP_FAIRY_PRICE), (pay, "Value", -price, -CHEAP_FAIRY_PRICE)]
@@ -1927,8 +1968,11 @@ class World:
 
     def pack_changes(self, romfs: Path | None = None, codec=None) -> dict[str, dict[str, dict]]:
         """Parameters changed inside actor archives: {actor: {inner file: {key: value}}}."""
-        return {SARIA_MEADOW_ACTOR: {SARIA_MEADOW_SPECIAL_PARAM: dict(SARIA_MEADOW_NO_WARP)},
-                **entrances_mod.pack_changes(self.entrances)}  # shuffle_dungeon_entrances: the Deku Tree's mouth
+        out = {SARIA_MEADOW_ACTOR: {SARIA_MEADOW_SPECIAL_PARAM: dict(SARIA_MEADOW_NO_WARP)},
+               **entrances_mod.pack_changes(self.entrances)}  # shuffle_dungeon_entrances: the Deku Tree's mouth
+        if self.settings.get("easy_fishing"):
+            out[FISHING_FISH_ACTOR] = {FISHING_FISH_PARAM: fishing_fish_changes()}
+        return out
 
     def collision_removals(self) -> dict[str, list[int]]:
         """Baked map collision to take away: {static compound file: [actor hash]} (ModBuilder._write_collision)."""

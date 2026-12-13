@@ -24,7 +24,7 @@ PAGES: list[tuple[str, list[str]]] = [
                   "ganon_boss_key_count", "skip_tower_collapse"]),
     ("Comfort", ["skip_cutscenes", "skip_child_zelda", "fast_songs", "start_with_consumables", "complete_mask_quest",
                  "fast_bunny_hood", "blue_fire_arrows", "free_scarecrow"]),
-    ("Minigames", ["cucco_count", "big_poe_count", "short_memory_game", "skulltula_max_reward",
+    ("Minigames", ["cucco_count", "big_poe_count", "short_memory_game", "easy_fishing", "skulltula_max_reward",
                   "skulltula_reward_100"]),
     ("Logic", ["logic", "logic_lens_required", "accessibility", "hints"]),
 ]
@@ -146,6 +146,9 @@ APP_TEXTS: dict[str, tuple[str, str, dict[str, str]]] = {
     # PC-only: the Lost Woods Skull Kids' script (the native menu's mod is built once and has no row)
     "short_memory_game": ("Short Memory Game", "Winning the first phase of the Skull Kids' ocarina game in the Lost "
                           "Woods gives the final reward at once, instead of 5 rupees and two more phases.", {}),
+    # PC-only: the pond keeper's script and the bass's actor pack (the native menu's mod is built once and has no row)
+    "easy_fishing": ("Easy Fishing", "A bass of any size wins the fishing pond's prize, and the bass bite sooner, tire "
+                     "at once and are harder to lose. Still no prize with the sinking lure.", {}),
     # PC-only: the fountains' scripts and price variables (the native menu's mod is built once and has no row)
     "cheap_great_fairies": ("Cheap Great Fairies", "Every Great Fairy asks 25 rupees for her reward, instead of 25, 50, "
                             "100, 200, 300 or 500.", {}),
