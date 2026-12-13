@@ -449,6 +449,26 @@ class ModBuilder:
                 report.append(f"{flow}: {mapping} ({count} références)")
         return report
 
+    def _write_no_choice_cancel(self, out_romfs: Path) -> list[str]:
+        """B no longer answers a choice box, in every script of the game (the mod's copy when it has one). The files
+        keep their size, so their RESTBL entries stay valid."""
+        from .formats.evfl import disable_choice_cancel
+
+        folder = Path("Event") / "EventFlow"
+        names = {p.name for root in (self.romfs, out_romfs) for p in (root / folder).glob("*.bfevfl.zs")}
+        values = files = 0
+        for name in sorted(names):
+            dest = out_romfs / folder / name
+            src = dest if dest.exists() else self.romfs / folder / name
+            new, count = disable_choice_cancel(self.codec.decompress(src))
+            if not count:
+                continue
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(self.codec.compress(name, new))
+            values += count
+            files += 1
+        return [f"B ignored on choice boxes: {values} values in {files} scripts"]
+
     # Safety net for SMALL_CONTAINERS, run on every edited script: a step the mod wrote or changed (new event, or a
     # vanilla one whose parameters now differ) that gives a bow or slingshot (pouch add, or a subflow call such as
     # Dm_SY_GetInEvent:GetInEvent_NotTurn with ActorName = the weapon: plain gifts, songs given as placed, fast
@@ -4382,6 +4402,7 @@ class ModBuilder:
         if rsdb_all:
             report += self._write_rsdb(rsdb_all, out_romfs)
         report += self._write_pouch_table(out_romfs)
+        report += self._write_no_choice_cancel(out_romfs)  # last: every script is written by now
 
         rel = self.restbl_path.relative_to(self.romfs)
         dest = out_romfs / rel

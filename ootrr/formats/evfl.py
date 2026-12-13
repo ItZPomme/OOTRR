@@ -917,6 +917,22 @@ def set_event_ints(d: bytes, edits: list[tuple[int, str, int, int]]) -> tuple[by
     return bytes(out), report
 
 
+def disable_choice_cancel(d: bytes) -> tuple[bytes, int]:
+    """Makes B do nothing on every choice box of the script: ChoiceCancelNo = -1 (validated in game: the box stays
+    open and the cursor does not move; the vanilla 0 closes it with the last answer, the refusal). Returns the file,
+    same size, and the number of values changed. A file without a flowchart (timeline) is returned as is."""
+    if b"ChoiceCancelNo" not in d:
+        return d, 0
+    out = bytearray(d)
+    count = 0
+    for _, name, pv in _event_param_values(d):
+        # a node that is not an integer takes its value from the caller, whose own parameter is changed there
+        if name == "ChoiceCancelNo" and d[pv] == 2 and struct.unpack_from("<i", out, pv + 0x10)[0] != -1:
+            struct.pack_into("<i", out, pv + 0x10, -1)
+            count += 1
+    return bytes(out), count
+
+
 def set_event_bools(d: bytes, edits: list[tuple[int, str, bool, bool]]) -> tuple[bytes, list[str]]:
     """Changes boolean parameters of given events: [(event, parameter, expected value, new value)]."""
     out = bytearray(d)

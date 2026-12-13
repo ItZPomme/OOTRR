@@ -352,6 +352,11 @@ Castle), and leaving through the dungeon's door brings you back to the door you 
 Validated in game on Longshot with two swaps (Deku Tree and Dodongo's Cavern, Forest and Fire Temples); the other doors
 and the blue warps of a moved dungeon have not been tried.
 
+### B on choice boxes
+
+B no longer answers a question: on every choice box, pick an answer and press A. Mashing B through a conversation no
+longer turns down what is offered. Checked in game on Navi's question; the game's own boxes use the same setting.
+
 ### Ask Navi: boss rewards and the way back
 
 Call Navi (D-pad right): she asks **Boss Rewards**, **Stuck?** or Cancel.
