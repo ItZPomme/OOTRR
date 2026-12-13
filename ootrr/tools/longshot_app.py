@@ -44,7 +44,7 @@ from tkinter import font as tkfont
 from .. import __version__, race, updates
 from .. import settings as settings_mod
 from .. import settings_ui
-from . import seed_icons
+from . import seed_icons, start_items
 from .longshot_support import (app_data_dir, find_longshot, game_running, longshot_folder, longshot_romfs,
                                longshot_version, open_path, saved_longshot, valid_romfs)
 from ..modbuild import TITLE_ID, emulator_root
@@ -136,7 +136,7 @@ class App:
         self.values = settings_mod.defaults()
         shown = set(settings_ui.SHOWN)  # hidden settings always use the generator's defaults
         for k, v in (self.cfg.get("settings") or {}).items():
-            if k in shown:
+            if k in shown or k in settings_ui.LISTS:
                 with contextlib.suppress(Exception):
                     self.values[k] = settings_mod._coerce(k, v)
         self.preset = self.cfg.get("preset", "Standard")
@@ -221,7 +221,9 @@ class App:
         if self.root.focus_get() is self.entry:
             return
         k = e.keysym.lower()
-        if k == "y":
+        if k == "i":
+            self.open_start_items()
+        elif k == "y":
             self.apply_preset("Standard")
         elif k == "x":
             self.open_spoiler()
@@ -620,7 +622,10 @@ class App:
                                "all use the same version.")
         else:
             self.text(56, 705, f"OoTRR v{__version__}", self.f_small, FAINT)
-        items = [("Multiworld", "+", "multiworld", self.open_multiworld, not self.updating),
+        count = len([i for i in self.values["start_with"].split(",") if i])
+        items = [("Starting Items" + (f" ({count})" if count else ""), "I", "start_items", self.open_start_items,
+                  not self.busy),
+                 ("Multiworld", "+", "multiworld", self.open_multiworld, not self.updating),
                  ("Spoiler", "X", "spoiler", self.open_spoiler, bool(self.result.get("spoiler"))),
                  ("Default Settings", "Y", "defaults", lambda: self.apply_preset("Standard"), True),
                  ("Back", "B", "close", self._close, True)]
@@ -810,6 +815,24 @@ class App:
     def open_spoiler(self):
         if self.result.get("spoiler"):
             open_path(self.result["spoiler"])
+
+    def open_start_items(self):
+        """Items Link has from the new game (setting start_with); they leave the item pool."""
+        win = getattr(self, "_items_window", None)
+        if self.busy:
+            return
+        if win is not None and win.winfo_exists():
+            win.lift()
+            return
+        chosen = [i for i in self.values["start_with"].split(",") if i]
+
+        def changed():
+            self.values["start_with"] = settings_mod._coerce("start_with", chosen)
+            self.preset = "Custom"
+            self.draw()
+
+        self._items_window = start_items.dialog(self.root, chosen, changed)
+        self._items_window.grab_set()  # the settings must not change under the window
 
     def open_multiworld(self):
         """Host or join a multiworld (tools.mw_app), with these settings for every player when hosting."""

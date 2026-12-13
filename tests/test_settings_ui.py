@@ -9,7 +9,8 @@ class SettingsTableTest(unittest.TestCase):
     def test_every_setting_has_one_place(self):
         shown = settings_ui.SHOWN
         self.assertEqual(len(shown), len(set(shown)), "a setting is shown twice")
-        groups = [set(shown), set(settings_ui.NATIVE_ONLY), set(settings_ui.HIDDEN)]
+        groups = [set(shown), set(settings_ui.NATIVE_ONLY), set(settings_ui.HIDDEN),
+                  set(settings_ui.LISTS)]
         for i, a in enumerate(groups):
             for b in groups[i + 1:]:
                 self.assertFalse(a & b, f"setting in two groups: {a & b}")

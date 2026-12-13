@@ -13,7 +13,9 @@ Settings string (here of format 3), e.g. ``R3-3FZC33800HV``, ``R3-3FZC33800V0-72
 - optionally, after the seed, ``-H<hash>``: the 10 hex digits of the seed hash the host got (`spoiler.seed_hash`).
   It changes nothing in the generation: a racer who builds the seed compares their hash with it, which catches a
   different OoTRR version (same settings and seed, other placement). The check characters cover it, and strings
-  without it are unchanged (an OoTRR without this field refuses strings that have it).
+  without it are unchanged (an OoTRR without this field refuses strings that have it);
+- last, only with starting items (setting `start_with`), ``-I<items>``: two characters per copy, its rank in
+  `START_ITEMS`. Covered by the check characters; same compatibility rule as ``-H``.
 
 Settings the app does not show (`settings_ui.HIDDEN`, `NATIVE_ONLY`) are not in the string: they keep the
 generator's defaults, as in the app. Same string + same OoTRR version = same generated seed (the generator's
@@ -112,6 +114,29 @@ SHRUNK_VALUES: dict[str, tuple[int, tuple[Any, ...], dict[Any, Any]]] = {
 # encoded range of the integer settings (counts of a condition: the widest range `settings.build` accepts)
 INT_FIELDS = {"bridge_count": (0, 20), "ganon_boss_key_count": (0, 20), "cucco_count": (1, 7), "big_poe_count": (1, 5)}
 
+# items of the setting start_with, written as their rank here (2 characters each): never reorder, only append
+START_ITEMS: tuple[str, ...] = (
+    "Armor_Adult_Goron", "Armor_Adult_Zora", "Item_AgonyStone", "Item_Arrow_Fire", "Item_Arrow_Ice",
+    "Item_Arrow_Light", "Item_BombBag_Large", "Item_BombBag_Medium", "Item_BombBag_Small", "Item_BombBundle_Small",
+    "Item_BombchuBundle_Large", "Item_BombchuBundle_Small", "Item_Boomerang", "Item_Bottle", "Item_Bottle_Letter",
+    "Item_Bottle_Milk", "Item_BulletBag_Large", "Item_BulletBag_Medium", "Item_DekuStickBundle_Small", "Item_DinFire",
+    "Item_FairyBless_DefenseDouble", "Item_FairyBless_MP", "Item_FairyBless_MPDouble", "Item_FaroreWind",
+    "Item_Gauntlet_Gold", "Item_Gauntlet_Goron", "Item_Gauntlet_Silver", "Item_GlassTruth", "Item_Hammer",
+    "Item_HeavyBoot", "Item_Hookshot", "Item_HoverBoot", "Item_Longshot", "Item_Medal_Fire", "Item_Medal_Forest",
+    "Item_Medal_Light", "Item_Medal_Shadow", "Item_Medal_Spirit", "Item_Medal_Water", "Item_Melody_EponaSong",
+    "Item_Melody_FireBolero", "Item_Melody_ForestMinuet", "Item_Melody_LightPrelude", "Item_Melody_SariaSong",
+    "Item_Melody_ShadowNocturne", "Item_Melody_SpiritRequiem", "Item_Melody_StormSong", "Item_Melody_SunSong",
+    "Item_Melody_TimeSong", "Item_Melody_WaterSerenade", "Item_Melody_ZeldaLullaby", "Item_NayruLove",
+    "Item_NutBag_Large", "Item_NutBag_Medium", "Item_Ocarina_Fairy", "Item_Ocarina_Time", "Item_PocketEgg",
+    "Item_Quiver_Large", "Item_Quiver_Medium", "Item_Range_Bow", "Item_Range_SlingShot", "Item_Scale_Gold",
+    "Item_Scale_Silver", "Item_ScrubBusinessSeed", "Item_Shield_Mirror", "Item_StickBag_Large",
+    "Item_StickBag_Medium", "Item_Stone_Fire", "Item_Stone_Forest", "Item_Stone_Water", "Item_Sword_Biggoron",
+    "Item_Sword_Kokiri", "Item_Token_Gerudo", "Item_Wallet_Large", "Item_Wallet_Medium", "Item_ZeldaLetter",
+    "Obj_Heart_Container", "Obj_Heart_Piece", "Obj_Token_Gold", "TBox_ArrowBundle_Large", "TBox_ArrowBundle_Medium",
+    "TBox_DekuNutBundle", "TBox_Rupee_Blue", "TBox_Rupee_Gold", "TBox_Rupee_Green", "TBox_Rupee_Purple",
+    "TBox_Rupee_Red", "TBox_Shield_Deku", "TBox_Shield_Hylian",
+)
+
 MAX_SEED_DIGITS = 20
 HASH_DIGITS = 10  # spoiler.seed_hash
 
@@ -168,7 +193,7 @@ def encode(values: dict[str, Any], seed: str | int | None = None, seed_hash: str
 
     `seed_hash` (the seed hash of a built seed, needs `seed`) lets the racers who paste the string check that
     they got the same seed."""
-    settings = settings_mod.build({k: v for k, v in values.items() if k in FIELDS})
+    settings = settings_mod.build({k: v for k, v in values.items() if k in FIELDS or k == "start_with"})
     number = 0
     for name in FIELDS:
         choices = _values(name)
@@ -188,10 +213,17 @@ def encode(values: dict[str, Any], seed: str | int | None = None, seed_hash: str
         if not re.fullmatch(rf"[0-9A-F]{{{HASH_DIGITS}}}", seed_hash):
             raise SettingsStringError(f"not a seed hash: {seed_hash!r}")
         body += f"#{seed_hash}"
+    items = ""
+    for name in filter(None, settings["start_with"].split(",")):
+        if name not in START_ITEMS:
+            raise SettingsStringError(f"start_with: {name!r} cannot be written in a settings string")
+        items += _to_base32(START_ITEMS.index(name), 2)
     head, _, tail = body.partition("|")
     seed_part, _, hash_part = tail.partition("#")
+    if items:
+        body += f"+{items}"
     return (head + _check(body) + (f"-{seed_part}" if seed_part else "")
-            + (f"-H{hash_part}" if hash_part else ""))
+            + (f"-H{hash_part}" if hash_part else "") + (f"-I{items}" if items else ""))
 
 
 def decode(text: str) -> tuple[dict[str, Any], str | None]:
@@ -205,7 +237,7 @@ def decode_full(text: str) -> RaceCode:
     s = "".join(text.split()).upper()
     if not s:
         raise SettingsStringError("the settings string is empty")
-    m = re.fullmatch(rf"{PREFIX}(\d+)-([0-9A-Z]+)(?:-(\d+)(?:-H([0-9A-F]+))?)?", s)
+    m = re.fullmatch(rf"{PREFIX}(\d+)-([0-9A-Z]+)(?:-(\d+)(?:-H([0-9A-F]+))?)?(?:-I([0-9A-Z]+))?", s)
     if not m:
         raise SettingsStringError(f"not an OoTRR settings string (expected {PREFIX}{FORMAT}-...)")
     fmt = int(m.group(1))
@@ -224,8 +256,11 @@ def decode_full(text: str) -> RaceCode:
     if seed_hash is not None and len(seed_hash) != HASH_DIGITS:
         raise SettingsStringError("the seed hash in the settings string is damaged (wrong length)")
     payload, check = code[:length], code[length:]
+    items = "".join(_READ_AS.get(c, c) for c in m.group(5) or "")
+    if len(items) % 2 or any(c not in ALPHABET for c in items):
+        raise SettingsStringError("the starting items of the settings string are damaged")
     body = (f"{PREFIX}{fmt}-{payload}" + (f"|{seed}" if seed is not None else "")
-            + (f"#{seed_hash}" if seed_hash is not None else ""))
+            + (f"#{seed_hash}" if seed_hash is not None else "") + (f"+{items}" if items else ""))
     if _check(body) != check:
         raise SettingsStringError("the settings string is damaged (check letters do not match): copy it again")
     number = 0
@@ -240,6 +275,10 @@ def decode_full(text: str) -> RaceCode:
             picked[name] = SHRUNK_VALUES[name][2].get(picked[name], picked[name])
     if number:
         raise SettingsStringError("the settings string is damaged (value out of range)")
+    ranks = [ALPHABET.index(items[i]) * 32 + ALPHABET.index(items[i + 1]) for i in range(0, len(items), 2)]
+    if any(rank >= len(START_ITEMS) for rank in ranks):
+        raise SettingsStringError("the settings string has a starting item this version of OoTRR does not know")
+    picked["start_with"] = [START_ITEMS[rank] for rank in ranks]
     try:
         settings = settings_mod.build(picked)
     except settings_mod.SettingsError as exc:

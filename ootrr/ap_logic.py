@@ -47,6 +47,7 @@ NOT_OPTIONS = {
     "accessibility": None,  # Archipelago's accessibility option (full -> all, minimal -> beatable)
     "open_kakariko": False,  # settings.GAME_LOCKED
     "spawn_point": 0,  # internal, drawn by starting.resolve
+    "start_with": "",  # Archipelago's own start_inventory option
     "precompleted_mask": 0,  # internal, drawn by starting.resolve from precompleted_dungeons
     "free_time_travel": True,  # see "Time travel" above
 }

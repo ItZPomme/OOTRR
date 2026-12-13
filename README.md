@@ -65,6 +65,7 @@ from the release's tagged source.
 | `skip_child_zelda` | yes / no | Zelda's letter and lullaby at the start, castle quest done (day / night cycle) |
 | `starting_age` | `child`, `adult`, `random` | Starting age; adult = Temple of Time, open door and free time travel forced, Master Sword given |
 | `start_with_consumables` | yes / no | 10 Deku Sticks and 20 Deku Nuts at the start |
+| `start_with` | item names, comma-separated (default none) | Items Link has from the new game, repeated for several copies (`--set start_with=Item_Hammer,Item_Bottle,Item_Bottle`). Each copy leaves the item pool and a green rupee takes its place; a location that is not shuffled keeps giving its item. An upgrade comes with the steps below it (Longshot: Hookshot and Longshot). App: **Starting Items** button (bottom, key `I`); carried by the settings string. PC-built mod only (not an Archipelago option: use `start_inventory` there); verified in the files, **to validate in game** |
 | `cucco_count` | 1 to 7 (default 7) | Cuccos Anju needs in her pen before her reward (PC-built mod only; verified in the files, **to validate in game**) |
 | `big_poe_count` | 1 to 5 (default 5) | Big Poes the Poe buyer needs before his reward; the remake gives the bottle at 500 points = 5 Big Poes (PC-built mod only; verified in the files, **to validate in game**) |
 | `fast_bunny_hood` | yes / no (default no) | Link runs 1.5 times faster while he wears the Bunny Hood, as in Majora's Mask (PC-built mod only; **validated in game** in Longshot) |

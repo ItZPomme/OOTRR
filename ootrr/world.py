@@ -1179,6 +1179,7 @@ class World:
         self._validate()
         self.entrances: dict[str, str] = {}  # {entrance: dungeon behind it}, see set_entrances
         self._vanilla_exits = {name: list(region.exits) for name, region in self.regions.items()}
+        self.starting_with: list[str] = self._starting_with()
 
     # ------------------------------------------------------------------ dungeon entrances (data/entrances.json)
     def set_entrances(self, mapping: dict[str, str] | None) -> None:
@@ -2025,6 +2026,22 @@ class World:
     def free_return_to_child(self) -> bool:
         return bool(self.settings.get("free_time_travel"))
 
+    def _starting_with(self) -> list[str]:
+        """Setting start_with: the chosen items, the steps below a chosen upgrade included (in chain order)."""
+        items = [i for i in str(self.settings.get("start_with", "")).split(",") if i]
+        if not items:
+            return []
+        from .plando import validate_start_items
+        errors = validate_start_items(self, items)
+        if errors:
+            raise DataError("start_with: " + "; ".join(errors))
+        for chain in self.progressive:
+            chosen = [chain.index(i) for i in items if i in chain]
+            if chosen:
+                level = min(len(chain), max(len(chosen), max(chosen) + 1))
+                items = [i for i in items if i not in chain] + chain[:level]
+        return items
+
     def start_items(self, placements: dict[str, str] | None = None) -> list[str]:
         """Objets ajoutés à l'inventaire dès la nouvelle partie (action insérée dans l'intro)."""
         items = [(placements or {}).get(name, self.locations[name].vanilla) for name in self._start_location_names()]
@@ -2032,7 +2049,7 @@ class World:
             items += list(ADULT_START_ITEMS)
         if self.settings.get("start_with_consumables"):
             items += list(START_CONSUMABLE_BAGS) + [name for name, _ in START_CONSUMABLES]
-        return items
+        return items + self.starting_with
 
     def rsdb_changes(self, romfs_locations: list[str] | None = None) -> dict[str, dict[str, dict]]:
         """Lignes des tables RSDB à modifier : {table: {__RowId: {champ: valeur}}}.

@@ -142,6 +142,7 @@ on the keyboard at launch (same seed + same settings = same game).
 | Rainbow Bridge | Condition of the bridge to Ganon's Castle: Open, Vanilla, Stones, Medallions, Dungeons, Hearts. The required number is chosen at the top of page 2. |
 | Starting Age | Child (Link's house), Adult (Temple of Time, Master Sword given, open door and free time travel forced) or Random. |
 | Start With Consumables | Small Deku Stick and Deku Nut bags full (10 and 20). |
+| Starting Items (button at the bottom) | Any items you want from the new game, several copies allowed. They leave the item pool (a green rupee takes their place); a place that is not shuffled keeps giving its item. An upgrade comes with the ones below it. |
 
 **Page 2 — what is shuffled**
 

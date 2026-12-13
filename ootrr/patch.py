@@ -95,6 +95,7 @@ def build_patch(world: World, result: Result, seed_hash: str, remote_chains: boo
         "pack_changes": world.pack_changes(),
         "collision_removals": world.collision_removals(),
         "start_items": world.start_items(result.placements) + result.starting_items,
+        "start_with": world.starting_with,  # those of start_items that left the pool (progressive_chains)
         "rewards": {l.name: result.placements[l.name] for l in world.reward_locations()},
         "event_changes": _merge_events(world.reward_event_changes(result.placements),
                                        world.ocarina_event_changes(result.placements),
@@ -301,7 +302,8 @@ def progressive_chains(patch: dict[str, Any]) -> list[list[str]]:
     for chain in patch.get("progressive") or []:
         if chain[0] in logic:
             where = _sources(patch, chain)
-            if not all(where) or (len(where) != len(chain) and not patch.get("progressive_remote")):
+            started = sum(item in chain for item in patch.get("start_with") or [])  # copies taken out of the pool
+            if not all(where) or (len(where) + started != len(chain) and not patch.get("progressive_remote")):
                 continue
         out.append(chain)
     return out

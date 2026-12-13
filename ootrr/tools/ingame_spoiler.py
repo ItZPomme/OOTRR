@@ -169,7 +169,7 @@ def main(argv=None) -> int:
         print(f"Réglages invalides : {exc}", file=sys.stderr)
         return 2
 
-    mixed = mix_settings(seed, [value_index(k, settings[k]) for k in SETTINGS])
+    mixed = mix_settings(seed, [value_index(k, settings[k]) for k in SETTINGS if SETTINGS[k][1] is not str])
     from ..starting import resolve
     settings = build(resolve(settings, mixed))  # âge et point d'apparition (ingame.cpp, ResolveStart)
     world = World(settings)

@@ -3,8 +3,9 @@
 import random
 import unittest
 
-from ootrr import race, settings, settings_ui
+from ootrr import plando, race, settings, settings_ui
 from ootrr.__main__ import seed_to_int
+from ootrr.world import World
 
 
 def random_settings(rng: random.Random) -> dict:
@@ -25,6 +26,15 @@ class SettingsStringTest(unittest.TestCase):
             self.assertIn(name, race.FIELDS)
             self.assertLessEqual(lo, settings.defaults()[name])
             self.assertGreaterEqual(hi, settings.defaults()[name])
+
+    def test_starting_items(self):
+        items = "Item_Bottle,Item_Bottle,Item_Hookshot"
+        text = race.encode({"start_with": items}, 727557, "0123456789")
+        self.assertEqual(race.decode(text), (settings.build({"start_with": items}), "727557"))
+        for name in plando.startable_items(World(settings.defaults())):  # a new item: append it to START_ITEMS
+            self.assertIn(name, race.START_ITEMS)
+        with self.assertRaises(race.SettingsStringError):
+            race.decode(text[:-2])
 
     def test_format_22_is_frozen(self):
         # changing FIELDS, a setting's values or a range breaks shared strings: bump race.FORMAT instead

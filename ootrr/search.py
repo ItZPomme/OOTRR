@@ -28,7 +28,7 @@ class State:
         self.world = world
         self.items: Counter[str] = Counter()
         self.child_items: Counter[str] = Counter()
-        for item in items:
+        for item in [*items, *world.starting_with]:  # setting start_with: owned in every search of this world
             world.collect(self.items, item)
             world.collect(self.child_items, item)
         self.reached: dict[str, set[str]] = {age: {world.ROOT} for age in AGES}

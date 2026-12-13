@@ -450,7 +450,7 @@ def main(argv: list[str] | None = None) -> int:
         world.plando = dict(plando.get("placements", {}))
     t0 = time.perf_counter()
     # Start items can remove many of the few ground items that shuffled scrub checks accept.
-    max_attempts = 100 if start_items and world.settings.get("shuffle_scrubs") else 20
+    max_attempts = 100 if (start_items or world.starting_with) and world.settings.get("shuffle_scrubs") else 20
     try:
         result = generate(world, seed, max_attempts=max_attempts, starting_items=start_items)
     except FillError as exc:

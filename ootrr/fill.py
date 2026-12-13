@@ -214,7 +214,7 @@ def prefill(world: World, rng: random.Random, starting_items: list[str] = (),
         world.set_entrances(entrances)
     plando = getattr(world, "plando", None) or {}  # location -> item chosen by the player (ootrr/plando.py)
     placements = {l.name: l.vanilla for l in world.fixed_locations()}
-    pool = _pool_with_start_items(world, starting_items)
+    pool = _pool_with_start_items(world, [*world.starting_with, *starting_items])
     if world.settings.get("shuffle_rewards") == "shuffled":
         # pierres et médaillons mélangés entre les boss et la poche de Link
         rewards, items = _plando_split(world.reward_locations(), plando, placements)

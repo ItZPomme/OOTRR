@@ -30,6 +30,7 @@ from ..modbuild import emulator_root
 from ..world import DataError, World
 from .longshot_app import CONFIG, QueueWriter, TARGETS, game_running, saved_longshot, valid_romfs
 from .longshot_support import longshot_folder, longshot_romfs
+from . import start_items
 
 APP_DIR = CONFIG.parent
 OUT = APP_DIR / "plando"
@@ -395,83 +396,8 @@ class PlandoApp:
         self.start_items_button.configure(text=f"Choose starting items… ({len(self.starting_items)})")
 
     def open_start_items(self):
-        if self.world is None:
-            return
-        world = self.world
-        win = tk.Toplevel(self.root)
-        win.title("Starting items")
-        win.geometry("760x480")
-        win.minsize(620, 360)
-        win.transient(self.root)
-
-        search_var = tk.StringVar()
-        search = ttk.Frame(win, padding=8)
-        search.pack(fill="x")
-        ttk.Label(search, text="Search").pack(side="left")
-        ttk.Entry(search, textvariable=search_var).pack(side="left", fill="x", expand=True, padx=6)
-
-        lists = ttk.PanedWindow(win, orient="horizontal")
-        lists.pack(fill="both", expand=True, padx=8)
-        available_frame = ttk.LabelFrame(lists, text="Available items")
-        chosen_frame = ttk.LabelFrame(lists, text="Selected starting items")
-        lists.add(available_frame, weight=1)
-        lists.add(chosen_frame, weight=1)
-        available = tk.Listbox(available_frame, selectmode="extended", exportselection=False)
-        chosen = tk.Listbox(chosen_frame, selectmode="extended", exportselection=False)
-        available_scroll = ttk.Scrollbar(available_frame, orient="vertical", command=available.yview)
-        chosen_scroll = ttk.Scrollbar(chosen_frame, orient="vertical", command=chosen.yview)
-        available.configure(yscrollcommand=available_scroll.set)
-        chosen.configure(yscrollcommand=chosen_scroll.set)
-        available.pack(side="left", fill="both", expand=True, padx=(5, 0), pady=5)
-        available_scroll.pack(side="right", fill="y", padx=(0, 5), pady=5)
-        chosen.pack(side="left", fill="both", expand=True, padx=(5, 0), pady=5)
-        chosen_scroll.pack(side="right", fill="y", padx=(0, 5), pady=5)
-
-        def refresh_available():
-            needle = search_var.get().lower().strip()
-            available.delete(0, "end")
-            for name in plando_mod.startable_items(world):
-                if not needle or needle in name.lower():
-                    available.insert("end", name)
-
-        def refresh_chosen():
-            chosen.delete(0, "end")
-            for name in self.starting_items:
-                chosen.insert("end", name)
-            self._update_start_items_button()
-
-        def add_selected():
-            self.starting_items.extend(available.get(i) for i in available.curselection())
-            refresh_chosen()
-
-        def remove_selected():
-            for i in reversed(chosen.curselection()):
-                del self.starting_items[i]
-            refresh_chosen()
-
-        def add_double_clicked(event: tk.Event):
-            index = available.nearest(event.y)
-            if index >= 0:
-                available.selection_clear(0, "end")
-                available.selection_set(index)
-                add_selected()
-
-        def remove_on_delete(event: tk.Event):
-            if event.widget is chosen:
-                remove_selected()
-
-        search_var.trace_add("write", lambda *_: refresh_available())
-        available.bind("<Double-Button-1>", add_double_clicked)
-        chosen.bind("<Delete>", remove_on_delete)
-        buttons = ttk.Frame(win, padding=8)
-        buttons.pack(fill="x")
-        ttk.Button(buttons, text="Add selected →", command=add_selected).pack(side="left")
-        ttk.Button(buttons, text="← Remove selected", command=remove_selected).pack(side="left", padx=6)
-        ttk.Button(buttons, text="Clear all", command=lambda: (self.starting_items.clear(), refresh_chosen())).pack(
-            side="left")
-        ttk.Button(buttons, text="Done", command=win.destroy).pack(side="right")
-        refresh_available()
-        refresh_chosen()
+        if self.world is not None:
+            start_items.dialog(self.root, self.starting_items, self._update_start_items_button)
 
     # ------------------------------------------------------------------ settings dialog
     def open_settings(self):

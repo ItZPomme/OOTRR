@@ -87,7 +87,7 @@ class Exporter:
         self.inventory = list(self.logic_items) + events
         self.inv = {n: i for i, n in enumerate(self.inventory)}
         self.event_names = set(events)
-        self.settings = list(SETTINGS)
+        self.settings = [n for n, v in SETTINGS.items() if v[1] is not str]  # lists: PC-built mod only
         self.set_index = {n: i for i, n in enumerate(self.settings)}
         self.usable = {n: b["use"] for n, b in self.logic_items.items() if b.get("use")}
         self.code: list[int] = []

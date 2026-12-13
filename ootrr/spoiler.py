@@ -70,7 +70,7 @@ def build(world: World, result: Result) -> dict[str, Any]:
         "hash": seed_id,
         "hash_symbols": hash_symbols(seed_id),  # the 5 symbols the desktop app draws
         "settings": world.settings,
-        "starting_items": result.starting_items,
+        "starting_items": world.starting_with + result.starting_items,
         "attempts": result.attempts,
         "beatable": beatable,
         "required": [{"location": l, "item": i, "shuffled": world.locations[l].shuffle} for l, i in required],

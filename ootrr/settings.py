@@ -226,6 +226,11 @@ SETTINGS: dict[str, tuple[Any, Any, str]] = {
                   "Ice trap chests: off = no trap, the six trap chests hold blue rupees or other items; normal = the "
                   "six traps of the game are in the item pool; chilly / frozen / blizzard / ice_age = 25 / 50 / 75 / "
                   "100 % of the most traps possible, taking the place of green and blue rupees"),
+    # PC-built mod only (actions of the intro); a list, not a choice. Added last, see small_keys
+    "start_with": ("", str,
+                   "Items Link has from the new game, comma-separated item names, repeated for several copies (e.g. "
+                   "Item_Hookshot,Item_Bottle,Item_Bottle). Each copy leaves the item pool (a rupee takes its place). "
+                   "An upgrade comes with the steps below it (Item_Longshot: Hookshot and Longshot)"),
 }
 # settings that are a condition with a count: {condition: count setting}; the count's limit per condition
 COUNT_SETTINGS = {"bridge": "bridge_count", "ganon_boss_key": "ganon_boss_key_count"}
@@ -252,6 +257,12 @@ def _coerce(name: str, value: Any) -> Any:
         if isinstance(value, bool):
             return value
         raise SettingsError(f"{name} : booléen attendu, reçu {value!r}")
+    if allowed is str:  # a list of item names (start_with), kept as one sorted string; names checked by World
+        if isinstance(value, str):
+            value = value.split(",")
+        if not isinstance(value, (list, tuple)) or not all(isinstance(v, str) for v in value):
+            raise SettingsError(f"{name}: a list of item names expected, got {value!r}")
+        return ",".join(sorted(v.strip() for v in value if v.strip()))
     if allowed is int:
         try:
             return int(value)
