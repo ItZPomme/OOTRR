@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 from .. import ap_slot
+from .. import cosmetics
 from .. import multiworld as mw
 
 
@@ -28,6 +29,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--mod-name", default="OoTRR")
     ap.add_argument("--mod-out", help="copy the mod into this mods folder (Longshot: <Longshot>/mods)")
     ap.add_argument("--install", action="store_true", help="install into Eden")
+    ap.add_argument("--color", action="append", default=[], metavar="PART=#RRGGBB",
+                    help="cosmetic colour, repeatable (PART=random too); over the colours of the app's Colours tab")
     ap.add_argument("--out", default="output", help="where to write the patch (default output)")
     args = ap.parse_args(argv)
     from ..__main__ import build_mod
@@ -41,6 +44,11 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ValueError, KeyError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
+    try:
+        colours = cosmetics.player_colours(f"{data.room_hash}:{data.slot}", args.color)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
     args.slot = data.slot + 1
     patch = mw.slot_patch(data, report_own=report_own)
     out = Path(args.out)
@@ -50,7 +58,8 @@ def main(argv: list[str] | None = None) -> int:
     info = patch["multiworld"]
     print(f"multiworld {info['hash']}, player {args.slot} {info['players'][args.slot - 1]}: "
           f"{len(info['locations'])} locations reported; patch {patch_path}")
-    build_mod(patch, Path(args.romfs), args.mod_name, args.install, Path(args.mod_out) if args.mod_out else None)
+    build_mod(patch, Path(args.romfs), args.mod_name, args.install, Path(args.mod_out) if args.mod_out else None,
+              colours=colours)
     return 0
 
 

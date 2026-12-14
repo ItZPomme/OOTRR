@@ -18,6 +18,7 @@ Not part of the settings nor of the seed: two players of the same race can use d
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -163,7 +164,7 @@ def parse(entries: list[str] | None) -> dict[str, tuple[int, int, int] | str]:
     return colours
 
 
-def random_colour(seed: int, part: str) -> tuple[int, int, int]:
+def random_colour(seed: int | str, part: str) -> tuple[int, int, int]:
     """The colour the seed draws for a part: a lively one (no grey, no near-black), the same for the same seed;
     its own generator per part, so neither the other parts nor the logic change it."""
     import colorsys
@@ -173,9 +174,46 @@ def random_colour(seed: int, part: str) -> tuple[int, int, int]:
     return tuple(round(c * 255) for c in colorsys.hsv_to_rgb(hue, sat, val))
 
 
-def resolve(colours: dict, seed: int) -> dict[str, tuple[int, int, int]]:
+def resolve(colours: dict, seed: int | str) -> dict[str, tuple[int, int, int]]:
     """Parts set to RANDOM get the colour the seed draws for them."""
     return {part: random_colour(seed, part) if value == RANDOM else value for part, value in colours.items()}
+
+
+def valid_saved(saved: dict | None) -> dict[str, str]:
+    """{part: "#RRGGBB" or "random"} kept from saved colours: unknown parts and bad values are dropped."""
+    saved = dict(saved or {})
+    if "kokiri_tunic" in saved:  # one colour for the whole Kokiri Tunic before 0.37
+        value = saved.pop("kokiri_tunic")
+        saved.setdefault("kokiri_cloth", value)
+        saved.setdefault("kokiri_vest", value)
+    colours = {}
+    for part, value in saved.items():
+        try:
+            parse([f"{part}={value}"])
+        except (ValueError, TypeError, AttributeError):
+            continue
+        colours[part] = RANDOM if value.lower() == RANDOM else value.upper()
+    return colours
+
+
+def app_colours(config: Path | None = None) -> dict[str, str]:
+    """The colours chosen in the desktop app's Colours tab: what multiworld and Archipelago builds use."""
+    if config is None:
+        from .tools.longshot_support import app_data_dir
+        config = app_data_dir() / "OoTRR" / "longshot_app.json"
+    try:
+        saved = json.loads(config.read_text(encoding="utf-8")).get("colours")
+        return valid_saved(saved)
+    except (OSError, ValueError, TypeError, AttributeError):
+        return {}
+
+
+def player_colours(player: str, entries: list[str] | None = None) -> dict[str, tuple[int, int, int]]:
+    """One player's colours in a multiworld or Archipelago build: the app's, then `entries` (`--color` values).
+    `player` names the game and the slot: it draws the random parts, so each player gets their own."""
+    chosen = parse([f"{part}={value}" for part, value in app_colours().items()])
+    chosen.update(parse(entries))
+    return resolve(chosen, player)
 
 
 def model_file(name: str) -> str:

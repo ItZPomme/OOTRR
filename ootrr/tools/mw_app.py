@@ -454,6 +454,7 @@ class MultiworldWindow:
         self.stop_bridge()
 
         def work():
+            from .. import cosmetics
             from ..__main__ import build_mod
             code = self._reach(decode(code_text))
             names = room_players(code)
@@ -469,7 +470,8 @@ class MultiworldWindow:
             self.say(f"Building {player}'s mod (multiworld {data.room_hash}, player {slot})...")
             patch = mw.slot_patch(data)
             with contextlib.redirect_stdout(QueueText(self.q)):
-                build_mod(patch, self.romfs, "OoTRR", False, self.longshot / "mods")
+                colours = cosmetics.player_colours(f"{data.room_hash}:{data.slot}")  # the Colours tab's
+                build_mod(patch, self.romfs, "OoTRR", False, self.longshot / "mods", colours=colours)
             launch = launch_command(self.longshot)
             if launch is None:
                 raise SessionError("Longshot executable not found")

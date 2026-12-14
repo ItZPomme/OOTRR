@@ -112,21 +112,6 @@ def hexc(c) -> str:
     return "#%02x%02x%02x" % c
 
 
-def valid_colours(saved: dict) -> dict[str, str]:
-    """{part: "#RRGGBB" or "random"} kept from saved colours: unknown parts and bad values are dropped."""
-    saved = dict(saved or {})
-    if "kokiri_tunic" in saved:  # one colour for the whole Kokiri Tunic before 0.37
-        value = saved.pop("kokiri_tunic")
-        saved.setdefault("kokiri_cloth", value)
-        saved.setdefault("kokiri_vest", value)
-    colours = {}
-    for part, value in saved.items():
-        with contextlib.suppress(ValueError, TypeError, AttributeError):
-            cosmetics.parse([f"{part}={value}"])
-            colours[part] = cosmetics.RANDOM if value.lower() == cosmetics.RANDOM else value.upper()
-    return colours
-
-
 def read_colours(path: Path) -> dict[str, str]:
     """Colours saved by the app's Save… button (or a plain {part: colour} object)."""
     data = json.loads(path.read_text(encoding="utf-8-sig"))
@@ -134,7 +119,7 @@ def read_colours(path: Path) -> dict[str, str]:
         data = data["colours"]
     if not isinstance(data, dict):
         raise ValueError("not a colour set")
-    colours = valid_colours(data)
+    colours = cosmetics.valid_saved(data)
     if data and not colours:
         raise ValueError("no known part")
     return colours
@@ -180,7 +165,7 @@ class App:
                     self.values[k] = settings_mod._coerce(k, v)
         self.preset = self.cfg.get("preset", "Standard")
         # part of ootrr.cosmetics -> "#RRGGBB" or "random" (drawn when the seed is built)
-        self.colours: dict[str, str] = valid_colours(self.cfg.get("colours") or {})
+        self.colours: dict[str, str] = cosmetics.valid_saved(self.cfg.get("colours") or {})
         self.longshot = saved_longshot(self.cfg.get("longshot"))
         # a RomFS saved inside a Longshot version the launcher has since deleted is dropped (default: the game's own)
         self.romfs_override = Path(self.cfg["romfs"]) if self.cfg.get("romfs") and valid_romfs(Path(self.cfg["romfs"])) else None

@@ -127,7 +127,9 @@ build log prints the colours drawn:
   `dins_fire`, `farores_wind`, `nayrus_love`;
 - HUD: `hearts`, `magic`.
 
-Cosmetic only: not part of the settings or the seed. Multiworld and Archipelago builds do not take colours yet.
+Cosmetic only: not part of the settings or the seed. Multiworld and Archipelago builds use the colours of the app's
+Colours tab on each player's PC (`tools.mw_mod` takes `--color` too); a Random part is drawn from the game and the
+player's slot, so each player gets their own.
 Needs numpy and astc-encoder-py (`requirements.txt`). Gear, hearts, magic, the spin attack (swirl and its ground
 light), Navi's ball, the slingshot, boomerang, bow, Hookshot / Longshot, hammer, gloves under the gauntlets,
 Skulltula tokens and colours drawn by the seed (`random`) **validated in game** (Longshot, 2026-12-14 / 15);

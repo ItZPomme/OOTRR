@@ -336,3 +336,9 @@ flashed, but the event never ran, as a copy of the moat scene `Dm_MelodyGet_Time
 Same server, a room kind "coop": every player runs the same seed; a location found by one player gives its item to
 all the others and is marked found for everyone (`CHECKED <location>`, new message), so that opening it again gives
 nothing.
+
+## Colours
+
+Cosmetic colours are each player's own: the mod is built with those of the desktop app's **Colours** tab on that
+PC (README, "Colours"). Nothing to put in the room or the YAML.
+`tools.mw_mod` also takes `--color PART=#RRGGBB`. Not tried in game in a multiworld yet.

@@ -31,6 +31,9 @@ def _wheel_fits(name: str) -> bool:
         return False
     python, abi, platform = parts[-3], parts[-2], parts[-1]
     pythons = set(python.split("."))
+    if abi == "abi3":  # one wheel for this Python and the later ones
+        pythons |= {f"cp{sys.version_info.major}{sys.version_info.minor}"
+                    for p in pythons if int(p[3:] or 0) <= sys.version_info.minor}
     if not ({f"cp{sys.version_info.major}{sys.version_info.minor}", "py3"} & pythons):
         return False
     if platform == "any":
@@ -40,9 +43,9 @@ def _wheel_fits(name: str) -> bool:
 
 def _ensure_libraries() -> list[str]:
     """Puts the bundled wheels that fit this Python on `sys.path` (extracted once into Archipelago's cache);
-    returns the missing modules' names."""
+    returns the missing modules' names (without the colour libraries: a mod builds without them)."""
     missing = []
-    for module in ("zstandard", "ainb", "mmh3"):
+    for module in ("zstandard", "ainb", "mmh3", "numpy", "astc_encoder"):
         try:
             __import__(module)
         except ImportError:
@@ -63,7 +66,9 @@ def _ensure_libraries() -> list[str]:
     else:
         return missing
     for name, source in sorted(wheels.items()):
-        if not name.endswith(".whl") or not _wheel_fits(name) or name.split("-")[0].lower() not in missing:
+        module = name.split("-")[0].lower()
+        module = {"astc_encoder_py": "astc_encoder"}.get(module, module)
+        if not name.endswith(".whl") or not _wheel_fits(name) or module not in missing:
             continue
         target = os.path.join(_cache_root(), "lib", name[:-len(".whl")])
         if not os.path.isdir(target):
@@ -84,7 +89,7 @@ def _ensure_libraries() -> list[str]:
         if target not in sys.path:
             sys.path.insert(0, target)
     still = []
-    for module in missing:
+    for module in (m for m in missing if m not in ("numpy", "astc_encoder")):
         try:
             __import__(module)
         except ImportError:

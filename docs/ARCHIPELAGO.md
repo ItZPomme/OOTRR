@@ -281,3 +281,11 @@ player's own world by OoTRR before Archipelago's fill.
   two OoTRR players with A Short Hike and ChecksFinder. All generated in about 1 to 2 s; every OoTRR-only result
   passed `fill.check` / `multiworld.check` (beatable, no location out of reach), and no other player's item was in a
   location that cannot give it.
+
+## Colours
+
+Cosmetic colours are each player's own: the mod is built with those of the desktop app's **Colours** tab on that
+PC (README, "Colours"). Nothing to put in the room or the YAML.
+The `.apworld` carries numpy and astc-encoder-py for Archipelago's own Python (3.13, Windows); a source install
+on another Python needs them from pip, else the colours are skipped. Changing the colours rebuilds the mod at the
+next connection. Not tried in game in Archipelago yet.

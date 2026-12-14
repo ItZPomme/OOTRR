@@ -58,6 +58,26 @@ class RandomTest(unittest.TestCase):
             self.assertTrue(all(0 <= c <= 255 for c in rgb) and max(rgb) >= 140, (part, rgb))
 
 
+class PlayerColoursTest(unittest.TestCase):
+    def test_app_colours_and_overrides(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as tmp:
+            config = Path(tmp) / "longshot_app.json"
+            self.assertEqual(cosmetics.app_colours(config), {})
+            config.write_text(json.dumps({"colours": {"navi": "#20ff40", "bow": "random", "hat": "#000000"}}),
+                              encoding="utf-8")
+            chosen = cosmetics.app_colours(config)
+            self.assertEqual(chosen, {"navi": "#20FF40", "bow": "random"})
+            with mock.patch.object(cosmetics, "app_colours", return_value=chosen):
+                first = cosmetics.player_colours("ABC:0", ["navi=#000001"])
+                self.assertEqual(first["navi"], (0, 0, 1))  # --color over the app's
+                self.assertEqual(first, cosmetics.player_colours("ABC:0", ["navi=#000001"]))
+                self.assertNotEqual(first["bow"], cosmetics.player_colours("ABC:1")["bow"])  # each player their own
+
+
 class SavedColoursTest(unittest.TestCase):
     def test_saved_file_round_trip(self):
         import json

@@ -7,7 +7,7 @@
 The .apworld holds the Archipelago glue (`apworld/ootrr_remake/`: the world, and the Launcher's client), a copy of
 the `ootrr` package under `ootrr_remake/ootrr_core/` (its modules, formats, data and the logo mesh; of the tools only
 what the client runs; no game files) and, in `ootrr_remake/lib/`, the wheels the client's mod builder needs and
-Archipelago does not ship (zstandard, ainb, mmh3: Windows, CPython `PYTHONS`; downloaded by pip, cached in
+Archipelago does not ship (zstandard, ainb, mmh3, and numpy and astc-encoder-py for the colours: Windows, CPython `PYTHONS`; downloaded by pip, cached in
 `output/apworld_wheels`). Before writing, the logic is imported in a fresh interpreter where `zstandard` cannot be
 imported, and the id table is checked against every location and item the settings can produce
 (`ap_logic.all_names`).
@@ -37,7 +37,9 @@ CLIENT_TOOLS = ("__init__", "mw_longshot", "longshot_support", "events")
 ASSETS = ("archipelago/logo_mesh.bin",)
 # wheels for the client: Archipelago's own Python (0.6: CPython 3.13) and source installs
 PYTHONS = ("3.11", "3.12", "3.13")
-WHEELS = {"zstandard": "0.25.0", "ainb": "0.2.17", "mmh3": "5.3.1"}
+WHEELS = {"zstandard": "0.25.0", "ainb": "0.2.17", "mmh3": "5.3.1",
+          "numpy": "2.2.6", "astc_encoder_py": "0.1.12"}  # the last two: cosmetic colours
+ONLY_FOR = {"numpy": ("3.13",)}  # large: only for the Python of Archipelago's own build (sources: pip install numpy)
 WHEEL_CACHE = ROOT / "output" / "apworld_wheels"
 DEFAULT_AP_DIR = Path(os.environ.get("ProgramData", r"C:\ProgramData")) / "Archipelago"
 MANIFEST_VERSION = 7  # archipelago.json format (Archipelago 0.6.x)
@@ -70,10 +72,10 @@ def wheels(cache: Path = WHEEL_CACHE) -> list[Path]:
     """The client's wheels, downloaded once (pip)."""
     cache.mkdir(parents=True, exist_ok=True)
     for name, version in WHEELS.items():
-        for python in PYTHONS:
+        for python in ONLY_FOR.get(name, PYTHONS):
             tag = f"cp{python.replace('.', '')}"
             have = [p for p in cache.glob(f"{name}-{version}-*.whl")
-                    if tag in p.name.split("-")[-3].split(".") or p.name.endswith("-none-any.whl")]
+                    if tag in p.name.split("-")[-3].split(".") or p.name.endswith("-none-any.whl") or "-abi3-" in p.name]
             if have:
                 continue
             command = [sys.executable, "-m", "pip", "download", "--quiet", "--no-deps", "--only-binary=:all:",
@@ -82,7 +84,8 @@ def wheels(cache: Path = WHEEL_CACHE) -> list[Path]:
             result = subprocess.run(command, capture_output=True, text=True)
             if result.returncode:
                 raise SystemExit(f"pip could not download {name} {version} for Python {python}:\n{result.stderr}")
-    found = sorted(p for name, version in WHEELS.items() for p in cache.glob(f"{name}-{version}-*.whl"))
+    found = sorted(p for name, version in WHEELS.items() for p in cache.glob(f"{name}-{version}-*.whl")
+                   if name not in ONLY_FOR or any(f"-cp{v.replace('.', '')}-" in p.name for v in ONLY_FOR[name]))
     return found
 
 
