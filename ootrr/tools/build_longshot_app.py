@@ -61,7 +61,9 @@ def build(name: str, module: str, out: Path) -> Path:
                 cmd.append("--windowed")
             cmd += ["--add-data", f"{ROOT / 'ootrr' / 'data'}{sep}ootrr/data",
                     "--add-data", f"{ROOT / 'ootrr' / 'assets'}{sep}ootrr/assets",
-                    "--collect-submodules", "ootrr", "--collect-all", "ainb", "--hidden-import", "zstandard"]
+                    "--collect-submodules", "ootrr", "--collect-all", "ainb", "--hidden-import", "zstandard",
+                    # cosmetic colours (ootrr.cosmetics imports them only when a colour is set)
+                    "--collect-all", "astc_encoder", "--hidden-import", "numpy"]
         cmd.append(str(launcher))
         subprocess.run(cmd, check=True)
     executable = out / f"{name}.exe" if sys.platform == "win32" else out / name

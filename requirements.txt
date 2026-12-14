@@ -1,3 +1,6 @@
 zstandard>=0.22
 # Menu en jeu : lecture / écriture des graphes AINB (GPL-2). Seulement pour ootrr.tools.optiontest pour l'instant.
 ainb==0.2.17
+# Cosmetic colours (--color): recolouring the game's textures.
+numpy>=1.26
+astc-encoder-py>=0.1.12

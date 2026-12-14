@@ -12,7 +12,7 @@ import re
 import shutil
 import struct
 from pathlib import Path
-from . import pot_tint
+from . import cosmetics, pot_tint
 
 from .formats.zs import ZsCodec, zstandard  # vérifie la présence de zstandard avec un message clair
 from .formats.byml import byml_version, read_byml, write_byml
@@ -3507,6 +3507,7 @@ class ModBuilder:
     # jetons « SELF » : fichiers ajoutés à chaque archive de jeton (modèles des objets possibles, sous
     # leur chemin d'origine) ; le module natif redirige le modèle du jeton vers celui de l'objet placé
     token_model_files: dict[str, bytes] | None = None
+    colours: dict = {}  # cosmetic colours (cosmetics.parse)
     _ap_model = None  # ap_model.ApModel, built the first time another game's item needs it
 
     def _has_actor(self, actor: str) -> bool:
@@ -4399,6 +4400,7 @@ class ModBuilder:
         for table, rows in requiem_rows.items():
             rsdb_all.setdefault(table, {}).update(rows)
         report += self._write_ap_model(out_romfs)
+        report += cosmetics.write(self.romfs, out_romfs, self.codec, self.restbl, self.colours)
         if rsdb_all:
             report += self._write_rsdb(rsdb_all, out_romfs)
         report += self._write_pouch_table(out_romfs)

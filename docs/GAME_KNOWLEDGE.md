@@ -1627,6 +1627,36 @@ frozen with his gift, Ice Cavern reached over the kept ice sheet, lake still ful
   `SageOfSpirit` Step01 drives the carpenters and the Gerudo card; `Get_StoneOfFire` is read by Darunia, the Kakariko
   gate modules and Goron City; `Get_StoneOfForest` by the Kokiri Forest modules and Saria.
 
+## Link's colours (2026-12-14)
+
+- **[files]** Tunic, sword, shield, bomb and Bombchu colours are painted in the albedo textures, not set by material
+  parameters; `ootrr/cosmetics.py` repaints them (`--color`, **[game]** 2026-12-14, Longshot; the Master Sword's handle
+  is the exception, below). `Angin_Tile_A_Alb` /
+  `_Dark_Alb` (the cap's cloth) are shared with Mido, Dark Link and the fairy ocarina's holder: Link gets renamed
+  copies.
+- **[files]** Effects: `Effect/<name>.Nin_Ounce_NVN2.vsetb.byml.zs` = BYML `{Esets: names, PtclBin, Textures}`;
+  colours are edited in `PtclBin` (`ootrr/formats/vfx.py`, `docs/FORMATS.md`). In `static`: spin attack
+  `Ply_Attack_Rotation_00/01` (+ `_Light`), sword charge `Ply_ChargeLv2_*` / `Lv3_*`, Navi `Npc_Navi_*`, spells
+  `Ply_Magic_DinFire_*` / `FaroreWind_*` / `NayruLove_*` (+ `Chm_Magic_Item_NayruLove_00`), lit bomb
+  `Wpn_Bomb_Lit_*`, Bombchu trail `Wpn_Trail_Bombchu_00`; sword blur in `Weapon_Sword_<name>`. Navi also in
+  `Dm_Npc_Navi` (cutscenes).
+- **[game]** (2026-12-14) Editing the colour values of the data changes the effects' **lights** only (red ground
+  light of the spin attack, green light of Navi). The particle colours are compiled into the file's shaders
+  (`BNSH`); with those constants rewritten too (`vfx.patch_shaders`), the spin attack's swirl turned red. The sets are
+  the right ones (exchanging the spin attack's with Din's Fire's removed the swirl). Two sets must not point to the
+  same emitters: the game crashes at boot.
+- **[files]** HUD: hearts and magic are coloured by their textures, in
+  `UI/Layout2Archive/Common.Product.100.Nin_Ounce_NVN2.bntx.zs` (one file for the whole interface, 244 MB):
+  `HeartW_00_ASTC4x4` (fill), `HeartGlowW_0*` / `HeartGlowBase_0*`, `MpGaugeCenter_00` (bar), `MpGaugeGlow_0*`,
+  `MpGaugeFlash_0*`. The layouts (`Common.*.blarc.zs`, `.buil`, also `BFFH`) are not read.
+- **[files]** Master Sword (`Weapon_Sword_Master`, 3 shapes): `Blade_Mark` (material `_Metal`: blade, engravings,
+  gold, the grip's wrap on the texture's green area) follows the albedo (the wrap turned red **[game]** 2026-12-14);
+  the guard (`Grip`) is covered by a translucent `Grip_Coart` (`_Coat`, white area) and its albedo area (blue)
+  does not set its colour: the grip's material constant does, linear RGBA at +0x1B0 of its parameter block
+  (`FMAT`+0x58; original 0.022 0.318 0.402). Set to green, the handle showed green **[game]** 2026-12-14. A second
+  constant at +0x1C0 (0.832 0.428 1.0), set to yellow in the same test, was not reported as visible.
+- Navi's body: `Npc_Navi` model, its texture is grey noise: her colour comes from the material or the effects.
+
 ## Pitfalls met
 
 - **Killing Link from an event [game]** (Longshot v4.0.0, 2026-12-07, DeathLink): `Player_Event.EventTriggerHealLife`

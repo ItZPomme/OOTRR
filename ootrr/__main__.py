@@ -17,7 +17,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import __version__, settings as settings_mod, spoiler as spoiler_mod
+from . import __version__, cosmetics, settings as settings_mod, spoiler as spoiler_mod
 from .fill import FillError, generate
 from .patch import build_patch, chest_changes, pickup_changes, progressive_chest, progressive_scrubs
 from .world import DataError, World
@@ -144,7 +144,8 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
               test_pickups: list[str] | None = None, test_chests: list[str] | None = None,
               test_sets: list[str] | None = None, test_flags: list[str] | None = None,
               test_drops: list[str] | None = None, test_start: str | None = None,
-              test_give: list[str] | None = None, test_scrubs: list[str] | None = None) -> None:
+              test_give: list[str] | None = None, test_scrubs: list[str] | None = None,
+              colours: dict | None = None) -> None:
     from .longshot_profile import enable_mod, is_profile, resolve_romfs
     from .modbuild import ModBuilder, TITLE_ID, emulator_root
 
@@ -255,6 +256,7 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
         if event_changes:
             print(f"Récompenses de boss modifiées dans {len(event_changes)} scènes")
         builder = ModBuilder(romfs)
+        builder.colours = colours or {}
         builder.scrub_secret = secret
         builder.skip_collapse = bool(patch.get("skip_tower_collapse"))
         builder.free_scarecrow = bool(patch.get("free_scarecrow"))
@@ -363,6 +365,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--install", action="store_true", help="installe le mod dans Eden (nécessite --romfs)")
     p.add_argument("--mod-name", default="OoTRR", help="nom du dossier du mod (défaut : OoTRR)")
     p.add_argument("--mod-out", help="copie aussi le mod dans ce dossier")
+    p.add_argument("--color", action="append", default=[], metavar="PART=#RRGGBB",
+                   help="cosmetic colour, repeatable; parts: " + ", ".join(cosmetics.PARTS))
     p.add_argument("--test-pickup", action="append", default=[], metavar="HASH=OBJET",
                    help="test : remplace l'acteur HASH par un objet ramassable qui donne OBJET (hors logique)")
     p.add_argument("--test-chest", action="append", default=[], metavar="HASH=OBJET[@ÉVÉNEMENT]",
@@ -386,6 +390,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--list-settings", action="store_true", help="afficher les réglages disponibles")
     p.add_argument("--version", action="version", version=f"ootrr {__version__}")
     args = p.parse_args(argv)
+    try:
+        colours = cosmetics.parse(args.color)
+    except ValueError as exc:
+        p.error(str(exc))
 
     if args.list_settings:
         for name, (default, allowed, desc) in settings_mod.SETTINGS.items():
@@ -475,7 +483,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.romfs:
         build_mod(patch, Path(args.romfs), args.mod_name, args.install,
-                  Path(args.mod_out) if args.mod_out else None, args.test_pickup, args.test_chest, args.test_set, args.test_flag, args.test_drop, args.test_start, args.test_give, args.test_scrub)
+                  Path(args.mod_out) if args.mod_out else None, args.test_pickup, args.test_chest, args.test_set, args.test_flag, args.test_drop, args.test_start, args.test_give, args.test_scrub,
+                  colours)
     return 0
 
 

@@ -4,7 +4,8 @@ with solid colour blocks, keeping its format, size and mipmaps.
 Texture info (`BRTI`): mip count u16 @0x16, format u32 @0x1C (high byte: kind, low byte: 1 UNORM, 2 SNORM,
 6 SRGB), width / height u32 @0x24 / 0x28, texture layout u32 @0x34 (low 3 bits: log2 of the block height in
 GOBs), image size u32 @0x50, mip offsets pointer @0x70 (one absolute u64 per mip). The image is block linear
-(Tegra GOBs of 64 bytes x 8 rows), each mip on its own: checked by decoding a BC4 texture of the game, and by
+(GOBs of 64 bytes x 8 rows, with the sector order of desktop NVIDIA GPUs, not the first Switch's), each mip on
+its own: checked by decoding BC1 and ASTC textures of the game (the other order gives jagged pictures), and by
 the mip offsets the file gives (`layout` raises if they differ from the computed ones).
 """
 
@@ -19,7 +20,7 @@ from .nx_res import NxRes
 # block size (pixels) and bytes per block of the formats `fill` can write
 ASTC = {0x2D: (4, 4), 0x2E: (5, 4), 0x2F: (5, 5), 0x30: (6, 5), 0x31: (6, 6), 0x32: (8, 5), 0x33: (8, 6),
         0x34: (8, 8), 0x35: (10, 5), 0x36: (10, 6), 0x37: (10, 8), 0x38: (10, 10), 0x39: (12, 10), 0x3A: (12, 12)}
-BC1, BC4, BC5 = 0x1A, 0x1D, 0x1E
+BC1, BC3, BC4, BC5 = 0x1A, 0x1C, 0x1D, 0x1E
 
 
 def gob_offset(x: int, y: int, gobs_x: int, block_height: int) -> int:
@@ -27,7 +28,8 @@ def gob_offset(x: int, y: int, gobs_x: int, block_height: int) -> int:
     are `block_height` GOBs high."""
     block = (y // (8 * block_height)) * gobs_x * block_height + (x // 64) * block_height + (y % (8 * block_height)) // 8
     xg, yg = x % 64, y % 8
-    return block * 512 + (xg // 32) * 256 + (yg // 2) * 64 + ((xg % 32) // 16) * 32 + (yg % 2) * 16 + (xg % 16)
+    return (block * 512 + (xg // 32) * 256 + (yg // 4) * 128 + ((xg % 32) // 16) * 64 + (yg // 2 % 2) * 32
+            + (yg % 2) * 16 + (xg % 16))
 
 
 @dataclass
@@ -55,13 +57,23 @@ def _block(fmt: int) -> tuple[tuple[int, int], int]:
         return ASTC[kind], 16
     if kind in (BC1, BC4):
         return (4, 4), 8
-    if kind == BC5:
+    if kind in (BC3, BC5):
         return (4, 4), 16
     raise ValueError(f"texture format {fmt:#06x} not supported")
 
 
-def layout(res: NxRes) -> Texture:
-    t = res.data.find(b"BRTI")
+def textures(res: NxRes) -> dict[str, int]:
+    """{texture name: offset of its info block} of a file holding several."""
+    found, at = {}, res.data.find(b"BRTI")
+    while at >= 0:
+        found[res.ptr_string(at + 0x60)] = at
+        at = res.data.find(b"BRTI", at + 4)
+    return found
+
+
+def layout(res: NxRes, at: int | None = None) -> Texture:
+    """The mipmaps of a texture: the only one of the file, or the one whose info block is `at` (see textures)."""
+    t = res.data.find(b"BRTI") if at is None else at
     if t < 0:
         raise ValueError("no texture info (BRTI)")
     count = res.u16(t + 0x16)

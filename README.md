@@ -109,6 +109,22 @@ Test options (outside the logic, for in-game experiments): `--test-chest`, `--te
 `--test-scrub`, `--test-set`, `--test-flag`, `--test-give ITEM` (starting inventory) and
 `--test-start BANC=POINT` (e.g. `HyruleField_Child=HyruleField_FrontOfMarket`).
 
+## Colours
+
+The **Colours** tab of the desktop app (click a part to pick its colour, right-click for the original one), or
+`--color PART=#RRGGBB` (repeatable):
+
+- gear: `kokiri_tunic`, `goron_tunic`, `zora_tunic`, `master_sword_hilt`, `master_sword_blade`, `kokiri_sword_blade`,
+  `hylian_shield`, `bomb`, `bombchu`, `bombchu_body`;
+- effects: `spin_attack`, `spin_charge`, `spin_charge_full`, `navi`, `navi_target`, `bomb_fuse`, `bombchu_trail`,
+  `dins_fire`, `farores_wind`, `nayrus_love`;
+- HUD: `hearts`, `magic`.
+
+Cosmetic only: not part of the settings or the seed. Multiworld and Archipelago builds do not take colours yet.
+Needs numpy and astc-encoder-py (`requirements.txt`). Gear, hearts, magic and the spin attack (swirl and its ground light) **validated in game** (Longshot, 2026-12-14);
+the other effects are verified in the files only. Effects sharing a compiled shader take the same colour (the spin
+attack's sparks and the sword charge's).
+
 ## Tools
 
 ```bash

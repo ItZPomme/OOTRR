@@ -44,7 +44,7 @@ from pathlib import Path
 from tkinter import font as tkfont
 from tkinter import ttk
 
-from .. import __version__, race, updates
+from .. import __version__, cosmetics, race, updates
 from .. import settings as settings_mod
 from .. import settings_ui
 from . import seed_icons, start_items
@@ -74,7 +74,8 @@ W, H = 1180, 712
 
 PAGES = settings_ui.PAGES
 ITEMS_TAB = len(PAGES)  # the "Starting Items" tab, after the setting categories
-TABS = [name for name, _ in PAGES] + ["Starting Items"]
+COLOURS_TAB = ITEMS_TAB + 1  # then the cosmetic colours (ootrr.cosmetics)
+TABS = [name for name, _ in PAGES] + ["Starting Items", "Colours"]
 ROW_Y, ROW_STEP = 244, 48  # first setting row, distance between rows
 BRIDGE_MAX = settings_ui.BRIDGE_MAX
 
@@ -94,6 +95,8 @@ PRESET_HINTS = {
 DEFAULT_HINT = "Left-click a row to change it, right-click to go back. Hover a row to read what it does."
 ITEMS_HINT = ("Items Link has from a new game, several copies allowed; they leave the item pool. Double-click an item "
               "to add or remove it.")
+COLOURS_HINT = ("Colours of Link's gear, effects and HUD, for your game only: they change neither the seed nor the race hash. Click to "
+                "pick a colour, right-click to get the original one back.")
 
 
 def pretty(name, value) -> str:
@@ -147,6 +150,11 @@ class App:
                 with contextlib.suppress(Exception):
                     self.values[k] = settings_mod._coerce(k, v)
         self.preset = self.cfg.get("preset", "Standard")
+        self.colours: dict[str, str] = {}  # part of ootrr.cosmetics -> "#RRGGBB"
+        for part, value in (self.cfg.get("colours") or {}).items():
+            with contextlib.suppress(ValueError, TypeError):
+                cosmetics.parse([f"{part}={value}"])
+                self.colours[part] = value
         self.longshot = saved_longshot(self.cfg.get("longshot"))
         # a RomFS saved inside a Longshot version the launcher has since deleted is dropped (default: the game's own)
         self.romfs_override = Path(self.cfg["romfs"]) if self.cfg.get("romfs") and valid_romfs(Path(self.cfg["romfs"])) else None
@@ -217,6 +225,7 @@ class App:
                 "target": self.target, "emu_dir": str(self.emu_dir) if self.emu_dir else None,
                 "eden_romfs": str(self.eden_romfs) if self.eden_romfs else None,
                 "preset": self.preset, "seed": self.seed_var.get(), "hide_seed": self.hide_seed,
+                "colours": self.colours,
                 "settings": {k: v for k, v in self.values.items() if k != "spawn_point"}}, indent=2),
                 encoding="utf-8")
         except OSError:
@@ -461,7 +470,55 @@ class App:
         self.hint = self._default_hint()
 
     def _default_hint(self) -> str:
-        return ITEMS_HINT if self.page == ITEMS_TAB else DEFAULT_HINT
+        return {ITEMS_TAB: ITEMS_HINT, COLOURS_TAB: COLOURS_HINT}.get(self.page, DEFAULT_HINT)
+
+    # ---- colours tab ----------------------------------------------------------------------------------------
+    def _colours_page(self):
+        """One row per part, two columns: its name, then its colour (or "Original")."""
+        rows = (len(cosmetics.PARTS) + 1) // 2
+        for i, (part, info) in enumerate(cosmetics.PARTS.items()):
+            x, y = 60 + (i // rows) * 290, ROW_Y - 4 + (i % rows) * 36  # 11 rows fit above the buttons
+            rid = f"colour:{part}"
+            value = self.colours.get(part)
+            self.rect(x, y, x + 188, y + 31, fill=CELL, outline=CELL_EDGE)
+            self.text(x + 10, y + 16, info.short, self.f_small, CREAM)
+            self.rect(x + 188, y, x + 280, y + 31, fill=TRACK, outline=TRACK_EDGE)
+            if value:
+                self.rect(x + 194, y + 5, x + 274, y + 26, fill=value, outline=CELL_EDGE)
+            else:
+                self.text(x + 234, y + 16, "Original", self.f_small, DIM, anchor="center")
+            if self.hover == rid:
+                self.focus_ring(x, y, x + 280, y + 31)
+            self.add_region((x, y, x + 280, y + 31), rid, lambda p=part: self.pick_colour(p),
+                            lambda p=part: self.clear_colour(p), f"{info.label}. {COLOURS_HINT}")
+        for box, label, rid, fn, hint in (
+                ((70, 650, 340, 684), "Random Colours", "random_colours", self.random_colours,
+                 "Draw a colour for every part."),
+                ((350, 650, 620, 684), "Original Colours", "no_colours", self.reset_colours,
+                 "Put every part back to the game's colours.")):
+            self._small_button(box, label, rid, fn, not self.busy, hint)
+
+    def pick_colour(self, part: str):
+        from tkinter import colorchooser
+        if self.busy:
+            return
+        picked = colorchooser.askcolor(color=self.colours.get(part), title=cosmetics.PARTS[part].label,
+                                       parent=self.root)[1]
+        if picked:
+            self.colours[part] = picked.upper()
+            self._save_cfg()
+
+    def clear_colour(self, part: str):
+        if not self.busy and self.colours.pop(part, None):
+            self._save_cfg()
+
+    def random_colours(self):
+        self.colours = {part: f"#{secrets.randbelow(1 << 24):06X}" for part in cosmetics.PARTS}
+        self._save_cfg()
+
+    def reset_colours(self):
+        self.colours = {}
+        self._save_cfg()
 
     # ---- screen ---------------------------------------------------------------------------------------------
     def draw(self):
@@ -499,7 +556,9 @@ class App:
     def _tabs(self):
         """One tab per setting category, then the starting items."""
         count = len(self._chosen())
-        labels = [*TABS[:-1], f"{TABS[-1]} ({count})" if count else TABS[-1]]
+        labels = list(TABS)
+        if count:
+            labels[ITEMS_TAB] = f"{TABS[ITEMS_TAB]} ({count})"
         widths = [self.width_of(self.f_tab, label) for label in labels]
         pad = (1140 - 40 - 4 * (len(TABS) - 1) - sum(widths)) / len(TABS)
         x1 = 36
@@ -514,7 +573,7 @@ class App:
             self.text((x0 + x1) / 2, 87, labels[i], self.f_tab, "#ffffff" if on else CREAM, anchor="center")
             if hot:
                 self.focus_ring(x0, 70, x1, 104)
-            hint = ITEMS_HINT if i == ITEMS_TAB else f"Show the {name} options."
+            hint = {ITEMS_TAB: ITEMS_HINT, COLOURS_TAB: COLOURS_HINT}.get(i, f"Show the {name} options.")
             self.add_region((x0, 70, x1, 104), rid, lambda k=i: self.show_tab(k), None, hint)
 
     def _cell_row(self, y, label, rid, h=40, x0=70, x1=620, split=300):
@@ -570,6 +629,9 @@ class App:
         self.c.itemconfigure("items_w", state="normal" if items else "hidden")
         if items:
             self._items_page()
+            return
+        if self.page == COLOURS_TAB:
+            self._colours_page()
             return
         defaults = settings_ui.defaults()
         for i, name in enumerate(PAGES[self.page][1]):
@@ -1076,6 +1138,8 @@ class App:
         for k, v in self.values.items():
             if k != "spawn_point" and v != settings_mod.defaults()[k]:
                 argv += ["--set", f"{k}={v}"]
+        for part, value in self.colours.items():
+            argv += ["--color", f"{part}={value}"]
         try:  # what the seed is built from, to add its hash to "Copy with Seed"
             code = race.encode(self.values, seed)
         except (race.SettingsStringError, settings_mod.SettingsError):

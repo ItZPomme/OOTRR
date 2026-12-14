@@ -63,8 +63,25 @@ is validated in game, 2026-12-07):
   the material (`Mt_<item>_Alb` / `_Nrm` / `_Rgh` / `_AO`).
 - BNTX texture info `BRTI`: mip count u16 @0x16, format u32 @0x1C (kind << 8 | 1 UNORM / 2 SNORM / 6 SRGB: 0x34 ASTC
   8x8 albedo, 0x2F ASTC 5x5 normal, 0x1D BC4 roughness / AO), width / height @0x24 / 0x28, block height log2 in GOBs
-  @0x34 (0 for the item textures), name @0x60, mip offsets @0x70. Block linear (Tegra GOBs), each mip on its own:
-  decoding a BC4 texture with that layout gives the right picture. A solid colour is one ASTC void-extent block.
+  @0x34 (0 for the item textures), name @0x60, mip offsets @0x70. Block linear (GOBs), each mip on its own. Inside a GOB the
+  sectors are in the order of desktop NVIDIA GPUs (byte address bits 4..8 = y0, y1, x4, y2, x5), **not** the first
+  Switch's: with the other order, decoded textures look jagged (2026-12-14). A solid colour is one ASTC void-extent
+  block.
+
+## Effects (`BFFH`, `ootrr/formats/vfx.py`) **[files]** (2026-12-14)
+`PtclBin` of an effect file. Only what colours need is known: u64 @0x1018 = string pool; effect set records near
+the start (u64 name, u64 emitters, u64 count | 8 << 32), a set's data runs to the next set's. Fields are
+`8-byte id, u32, u32 type, value`: type `0x0C0D` = 3 floats + 0 inline; types `0x10851` / `0x6851` / `0xA851` =
+8 bytes, u64 offset of the keys, u32 count, u32 16, the keys' bounds (highest then lowest r, g, b, 8 zero bytes),
+then the keys (`r, g, b, time`, linear, often above 1). `vfx` keeps the bounds in step with the keys. Curves are told
+apart from colours only by saturation: a set's grey keys are left alone. The last set is followed by the shaders
+(`BNSH`), inside the same data. **[game]** (2026-12-14): the data's colours only drive the lights; the particle
+colours are **compiled into those shaders** (NVIDIA code, 16-byte instructions, 32-bit float constant at +4): keys,
+differences, slopes and intercepts of each gradient segment, in MOV (0x802) / FFMA (0x423, constant added, third
+operand at byte 8 multiplied) instructions; FSETP (0x80B) compares the time. `vfx.patch_shaders` finds a shader by
+the gradient's rare values and rescales each matching constant (slope or value told by whether an FFMA multiplies
+its register): the spin attack's swirl turned red in game. Shaders are shared by effects with the same gradient.
+The interface layouts use the same container.
 
 ## Maps (Banc)
 
