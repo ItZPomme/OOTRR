@@ -16,6 +16,7 @@ overlay itself is click-through, so closing the console is how it stops. No game
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import subprocess
 import sys
 import tempfile
@@ -43,6 +44,11 @@ raise SystemExit(code)
 """
 
 
+def _archspec_cpu() -> Path:
+    """`archspec/cpu`: the exe needs that folder on disk, or Linux cannot resolve `cpu/..`."""
+    return Path(importlib.util.find_spec("archspec").origin).parent / "cpu"
+
+
 def build(name: str, module: str, out: Path) -> Path:
     sep = ";" if sys.platform == "win32" else ":"
     with tempfile.TemporaryDirectory() as tmp:
@@ -63,7 +69,9 @@ def build(name: str, module: str, out: Path) -> Path:
                     "--add-data", f"{ROOT / 'ootrr' / 'assets'}{sep}ootrr/assets",
                     "--collect-submodules", "ootrr", "--collect-all", "ainb", "--hidden-import", "zstandard",
                     # cosmetic colours (ootrr.cosmetics imports them only when a colour is set)
-                    "--collect-all", "astc_encoder", "--hidden-import", "numpy"]
+                    "--collect-all", "astc_encoder", "--hidden-import", "numpy",
+                    # astc_encoder detects the CPU with archspec, which reads its JSON from `cpu/../json`
+                    "--collect-data", "archspec", "--add-data", f"{_archspec_cpu() / 'schema.py'}{sep}archspec/cpu"]
         cmd.append(str(launcher))
         subprocess.run(cmd, check=True)
     executable = out / f"{name}.exe" if sys.platform == "win32" else out / name

@@ -45,7 +45,7 @@ def _ensure_libraries() -> list[str]:
     """Puts the bundled wheels that fit this Python on `sys.path` (extracted once into Archipelago's cache);
     returns the missing modules' names (without the colour libraries: a mod builds without them)."""
     missing = []
-    for module in ("zstandard", "ainb", "mmh3", "numpy", "astc_encoder"):
+    for module in ("zstandard", "ainb", "mmh3", "numpy", "archspec", "astc_encoder"):
         try:
             __import__(module)
         except ImportError:
@@ -89,7 +89,7 @@ def _ensure_libraries() -> list[str]:
         if target not in sys.path:
             sys.path.insert(0, target)
     still = []
-    for module in (m for m in missing if m not in ("numpy", "astc_encoder")):
+    for module in (m for m in missing if m not in ("numpy", "archspec", "astc_encoder")):
         try:
             __import__(module)
         except ImportError:

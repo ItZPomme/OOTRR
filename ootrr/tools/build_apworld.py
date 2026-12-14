@@ -38,7 +38,7 @@ ASSETS = ("archipelago/logo_mesh.bin",)
 # wheels for the client: Archipelago's own Python (0.6: CPython 3.13) and source installs
 PYTHONS = ("3.11", "3.12", "3.13")
 WHEELS = {"zstandard": "0.25.0", "ainb": "0.2.17", "mmh3": "5.3.1",
-          "numpy": "2.2.6", "astc_encoder_py": "0.1.12"}  # the last two: cosmetic colours
+          "numpy": "2.2.6", "astc_encoder_py": "0.1.12", "archspec": "0.2.8"}  # the last three: cosmetic colours
 ONLY_FOR = {"numpy": ("3.13",)}  # large: only for the Python of Archipelago's own build (sources: pip install numpy)
 WHEEL_CACHE = ROOT / "output" / "apworld_wheels"
 DEFAULT_AP_DIR = Path(os.environ.get("ProgramData", r"C:\ProgramData")) / "Archipelago"
