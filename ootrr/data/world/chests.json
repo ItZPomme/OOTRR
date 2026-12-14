@@ -25,7 +25,7 @@
 
     "DMT Scrub Seed Chest":       {"region": "Death Mountain Trail", "rule": "can_blast_or_smash", "hashes": [9809508929088891725], "vanilla": "Item_ScrubBusinessSeed"},
     "DMC Grotto Chest":           {"region": "DMC Lower", "rule": "is_adult and can_open_grotto", "hashes": [9128916506605227251], "vanilla": "TBox_Rupee_Purple", "_note": "prudent"},
-    "DMC Scrub Seed Chest":       {"region": "DMC Lower", "rule": "is_adult and can_blast_or_smash", "hashes": [1158729434763801603], "vanilla": "Item_ScrubBusinessSeed", "_note": "prudent"},
+    "DMC Scrub Seed Chest":       {"region": "DMC Lower", "rule": "is_adult and can_use(Megaton_Hammer)", "hashes": [1158729434763801603], "vanilla": "Item_ScrubBusinessSeed", "_note": "prudent"},
 
     "GC Chest 1":                 {"region": "Goron City", "rule": "can_use(Progressive_Hookshot)", "hashes": [10944569637726152230], "vanilla": "TBox_Rupee_Purple", "_note": "Sign mini game, Requieres Hookshot"},
     "GC Chest 2":                 {"region": "Goron City", "rule": "can_use(Progressive_Hookshot)", "hashes": [9159710900681116662], "vanilla": "TBox_Rupee_Green", "_note": "Sign mini game, Requieres Hookshot"},
@@ -38,9 +38,9 @@
     "ZD Chest":                   {"region": "Zoras Domain", "rule": "is_child", "hashes": [3130048366421939233], "vanilla": "Obj_Heart_Piece"},
     "ZF Chest":                   {"region": "Zoras Fountain", "rule": "can_use(Progressive_Hookshot)", "hashes": [15055117029957340138], "vanilla": "TBox_Rupee_Purple", "_note": "prudent"},
 
-    "GV Grotto Chest":            {"region": "Gerudo Valley", "rule": "is_adult and can_play(Song_of_Storms)", "hashes": [17750686910716887133], "vanilla": "TBox_Rupee_Green", "_note": "prudent"},
-    "GV Grotto Lens Chest":       {"region": "Gerudo Valley", "rule": "is_adult and can_play(Song_of_Storms) and can_see_invisible", "hashes": [18413589940135955604, 6205043616869463865], "vanilla": "TBox_Rupee_Red", "_note": "prudent ; variantes enfant / adulte"},
-    "GV Chest":                   {"region": "Gerudo Valley", "rule": "can_use(Megaton_Hammer)", "hashes": [13612880783193811229], "vanilla": "TBox_Rupee_Red"},
+    "GV Grotto Chest":            {"region": "Gerudo Valley", "rule": "is_adult and can_cross_gerudo_bridge and can_play(Song_of_Storms)", "hashes": [17750686910716887133], "vanilla": "TBox_Rupee_Green", "_note": "prudent"},
+    "GV Grotto Lens Chest":       {"region": "Gerudo Valley", "rule": "is_adult and can_cross_gerudo_bridge and can_play(Song_of_Storms) and can_see_invisible", "hashes": [18413589940135955604, 6205043616869463865], "vanilla": "TBox_Rupee_Red", "_note": "prudent ; variantes enfant / adulte"},
+    "GV Chest":                   {"region": "Gerudo Valley", "rule": "can_use(Megaton_Hammer) and can_cross_gerudo_bridge", "hashes": [13612880783193811229], "vanilla": "TBox_Rupee_Red"},
     "GV Heart Piece Chest":       {"region": "Gerudo Valley", "rule": "can_cross_gerudo_bridge", "hashes": [15856256242099990922], "vanilla": "Obj_Heart_Piece", "_note": "prudent"},
     "GV Scrub Seed Chest":        {"region": "Gerudo Valley", "rule": "is_adult and has_strength2 and can_use(Iron_Boots)", "hashes": [6463521162691873710], "vanilla": "Item_ScrubBusinessSeed", "_note": "prudent"},
     "GF Chest":                   {"region": "Gerudo Fortress", "rule": "can_use(Hover_Boots) or can_use_longshot", "hashes": [12343753510713797715], "vanilla": "Obj_Heart_Piece"},
