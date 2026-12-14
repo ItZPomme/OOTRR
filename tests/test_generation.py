@@ -120,6 +120,9 @@ class WorldTests(unittest.TestCase):
 
     def test_vanilla_game_is_beatable(self):
         vanilla = {name: loc.vanilla for name, loc in self.world.locations.items()}
+        # the original game has a small key in this chest; the randomizer unlocks one door of the Fire Temple instead
+        # and makes the chest a normal location, so give it back its key here
+        vanilla["Fire Temple Small Key Chest 2"] = "Vanilla_Small_Key_Fire_Temple_7"
         state = State(self.world).sweep(vanilla)
         self.assertTrue(state.beaten())
         self.assertEqual(sorted(set(self.world.locations) - state.collected), [])
