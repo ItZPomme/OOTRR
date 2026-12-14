@@ -3059,6 +3059,7 @@ class ModBuilder:
     SCARECROW_QUERY = ("GameSystemActor", "EventQueryCheckContactAreaCanCallPierre")
     SCARECROW_SPOTS = 16
     free_scarecrow = False  # setting free_scarecrow
+    ignore_b_on_choices = False  # setting ignore_b_on_choices
 
     def _free_scarecrow(self, flow: bytes) -> tuple[bytes, list[str]]:
         """Pierre appears as soon as the ocarina is out in one of his call areas (no Scarecrow's Song)."""
@@ -4404,7 +4405,8 @@ class ModBuilder:
         if rsdb_all:
             report += self._write_rsdb(rsdb_all, out_romfs)
         report += self._write_pouch_table(out_romfs)
-        report += self._write_no_choice_cancel(out_romfs)  # last: every script is written by now
+        if self.ignore_b_on_choices:  # last: every script is written by now
+            report += self._write_no_choice_cancel(out_romfs)
 
         rel = self.restbl_path.relative_to(self.romfs)
         dest = out_romfs / rel

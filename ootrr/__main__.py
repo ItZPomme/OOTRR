@@ -261,6 +261,7 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
         builder.skip_collapse = bool(patch.get("skip_tower_collapse"))
         builder.free_scarecrow = bool(patch.get("free_scarecrow"))
         builder.short_memory_game = bool(patch.get("short_memory_game"))
+        builder.ignore_b_on_choices = bool(patch.get("ignore_b_on_choices"))
         builder.hints = patch.get("hints") or None
         builder.boss_rewards = patch.get("rewards") or {}
         builder.skulltula_rewards = patch.get("skulltula_rewards") or {}

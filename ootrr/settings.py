@@ -231,6 +231,10 @@ SETTINGS: dict[str, tuple[Any, Any, str]] = {
                    "Items Link has from the new game, comma-separated item names, repeated for several copies (e.g. "
                    "Item_Hookshot,Item_Bottle,Item_Bottle). Each copy leaves the item pool (a rupee takes its place). "
                    "An upgrade comes with the steps below it (Item_Longshot: Hookshot and Longshot)"),
+    # PC-built mod only (every script of the game); added last, see small_keys
+    "ignore_b_on_choices": (False, bool,
+                            "B does nothing on a choice box: pick an answer and press A. Original game: B answers "
+                            "with the last choice, the refusal, so mashing B through a conversation turns offers down"),
 }
 # settings that are a condition with a count: {condition: count setting}; the count's limit per condition
 COUNT_SETTINGS = {"bridge": "bridge_count", "ganon_boss_key": "ganon_boss_key_count"}

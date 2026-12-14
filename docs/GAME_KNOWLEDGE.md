@@ -1117,7 +1117,8 @@ The five bottles that exist in the game files (scan of every `Event/EventFlow` s
 - A dialogue's answers (`ChoiceLabel1 = N`) are the message named `000N` **of the same file**.
 - B on a choice box follows the `EventTalk` parameter `ChoiceCancelNo`. The vanilla 0 (almost every box) closes it
   with the last answer, the refusal; **-1 makes B do nothing** (box open, cursor unmoved, A still answers) **[game]**
-  (Navi's question, Longshot 4.1, 2026-12-12). Every build sets -1 everywhere (`ModBuilder._write_no_choice_cancel`).
+  (Navi's question, Longshot 4.1, 2026-12-12). Setting `ignore_b_on_choices` sets -1
+  everywhere (`ModBuilder._write_no_choice_cancel`).
 - Item names: `ActorMsg/PouchContent.msbt`, labels `<item>_Name`.
 - Messages can be added (`msbt.add_messages`, identical rewrite verified).
 

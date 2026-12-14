@@ -24,7 +24,7 @@ PAGES: list[tuple[str, list[str]]] = [
     ("Dungeons", ["shuffle_dungeon_entrances", "maps_compasses", "small_keys", "boss_keys", "ganon_boss_key",
                   "ganon_boss_key_count", "skip_tower_collapse"]),
     ("Comfort", ["skip_child_zelda", "fast_songs", "start_with_consumables", "complete_mask_quest",
-                 "fast_bunny_hood", "blue_fire_arrows", "free_scarecrow"]),
+                 "fast_bunny_hood", "blue_fire_arrows", "free_scarecrow", "ignore_b_on_choices"]),
     ("Minigames", ["cucco_count", "big_poe_count", "short_memory_game", "easy_fishing", "skulltula_max_reward",
                   "skulltula_reward_100"]),
     ("Logic", ["logic", "logic_lens_required", "accessibility", "hints"]),
@@ -144,6 +144,10 @@ APP_TEXTS: dict[str, tuple[str, str, dict[str, str]]] = {
     # PC-only: the common ocarina script (the native menu's mod is built once and has no row)
     "free_scarecrow": ("Free Scarecrow", "Take out the ocarina where Pierre the scarecrow can be called and he "
                        "appears at once: no need to play the Scarecrow's Song.", {}),
+    # PC-only: every script of the game (the native menu's mod is built once and has no row)
+    "ignore_b_on_choices": ("Ignore B on Choices", "B does nothing on a choice box: pick an answer and press A, so "
+                            "mashing B no longer turns an offer down. Off: B answers with the refusal, as in the game.",
+                            {}),
     # PC-only: the Lost Woods Skull Kids' script (the native menu's mod is built once and has no row)
     "short_memory_game": ("Short Memory Game", "Winning the first phase of the Skull Kids' ocarina game in the Lost "
                           "Woods gives the final reward at once, instead of 5 rupees and two more phases.", {}),

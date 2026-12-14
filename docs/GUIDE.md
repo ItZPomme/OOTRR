@@ -354,8 +354,10 @@ and the blue warps of a moved dungeon have not been tried.
 
 ### B on choice boxes
 
-B no longer answers a question: on every choice box, pick an answer and press A. Mashing B through a conversation no
-longer turns down what is offered. Checked in game on Navi's question; the game's own boxes use the same setting.
+`ignore_b_on_choices` ("Ignore B on Choices" on the "Comfort" page), off by default. In the game, B on a choice box
+gives the last answer, the refusal: mashing B through a conversation turns down what is offered. On: B does nothing
+there, pick an answer and press A (also to leave a shop menu). Checked in game on Navi's question; the game's own boxes
+use the same setting.
 
 ### Ask Navi: boss rewards and the way back
 
