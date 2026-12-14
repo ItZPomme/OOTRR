@@ -28,6 +28,14 @@ Ocarina of Time Remake:
   small_keys: any_dungeon
 ```
 
+The desktop app's **Export YAML** button writes a player's own file from the app's settings (`ap_logic.player_yaml`:
+chosen name, starting items as `start_inventory`, `accessibility` all -> full / beatable -> minimal, DeathLink).
+
+In a YAML, Archipelago reads `random` as "draw any value", so the randomizer's own `random` choices are named
+`randomized` in Archipelago (`ap_logic.AP_CHOICE_NAMES`: e.g. `shuffle_songs: randomized` for songs anywhere,
+`gerudo_card: randomized` for the card in the item pool). A bare number is a choice's index, so numeric values are
+quoted (`ap_logic.yaml_value`).
+
 A ready player's YAML, every option described with its values, is attached to each release
 (`OoTRR-Archipelago-template.yaml`, `python -m ootrr.tools.build_apworld --template FILE`, `ap_logic.yaml_template`).
 

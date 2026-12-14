@@ -64,8 +64,7 @@ class OptionsTest(unittest.TestCase):
         self.assertIn(f"game: {ap_logic.GAME}", lines)
         self.assertIn(f"{ap_logic.GAME}:", lines)
         for spec in ap_logic.option_specs():
-            value = spec["default"]
-            value = "true" if value is True else "false" if value is False else str(value)
+            value = ap_logic.yaml_value(spec, spec["default"])
             self.assertEqual(lines.count(f"  {spec['name']}: {value}"), 1, spec["name"])
         self.assertFalse([line for line in lines if "\t" in line])
         try:
@@ -74,6 +73,42 @@ class OptionsTest(unittest.TestCase):
             return
         data = yaml.safe_load(text)
         self.assertEqual(set(data[ap_logic.GAME]), {s["name"] for s in ap_logic.option_specs()})
+
+    def test_player_yaml(self):
+        """The app's export: the player's name, their settings, starting items as `start_inventory`."""
+        values = dict(settings.defaults(), shuffle_songs="shuffle", accessibility="beatable",
+                      start_with="Item_Bottle,Item_Bottle,Item_Hookshot", free_time_travel=False)
+        text = ap_logic.player_yaml("  Po: #1 ", values, death_link=True)
+        lines = text.splitlines()
+        table = ap_logic.load_table()
+        for line in ('name: "Po: #1"  # your slot name (16 characters max)', "  accessibility: minimal",
+                     "  shuffle_songs: shuffle", "  death_link: true",
+                     f'    "{table.name("Item_Bottle")}": 2', f'    "{table.name("Item_Hookshot")}": 1'):
+            self.assertIn(line, lines)
+        self.assertEqual(len(ap_logic.yaml_notes(values)), 1)
+        self.assertEqual(ap_logic.yaml_notes(settings.defaults()), [])
+        for name in ("", "  ", "x" * 17, "Player{number}", "Archipelago"):
+            with self.subTest(name), self.assertRaises(ValueError):
+                ap_logic.player_yaml(name, values)
+        try:
+            import yaml
+        except ImportError:
+            return
+        data = yaml.safe_load(text)
+        self.assertEqual(data["name"], "Po: #1")
+        self.assertEqual(data[ap_logic.GAME]["start_inventory"][table.name("Item_Bottle")], 2)
+
+    def test_yaml_value(self):
+        """"random" and number choices survive Archipelago's reading of a YAML."""
+        specs = {s["name"]: s for s in ap_logic.option_specs()}
+        songs = specs["shuffle_songs"]
+        self.assertEqual(ap_logic.yaml_value(songs, "random"), "randomized")
+        self.assertEqual(ap_logic.setting_choice("randomized"), "random")
+        for spec in specs.values():  # no choice keeps a word of Archipelago's
+            if spec["kind"] == "choice":
+                self.assertNotIn("random", [ap_logic.ap_choice(c) for c in spec["choices"]])
+        self.assertEqual(ap_logic.yaml_value(specs["skulltula_max_reward"], "50"), "'50'")
+        self.assertEqual(ap_logic.yaml_value(songs, "shuffle"), "shuffle")
 
     def test_specs(self):
         specs = ap_logic.option_specs()

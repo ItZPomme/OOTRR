@@ -55,6 +55,10 @@ NOT_OPTIONS = {
 }
 # integer settings without a fixed range: the count of a condition (its upper limit depends on the condition)
 COUNT_RANGE = (0, max(settings_mod.COUNT_LIMITS.values()))
+PLAYER_NAME_MAX = 16  # Archipelago's limit for a slot name
+# our choices Archipelago would take for one of its own words: `random` in a YAML (and in the Launcher's template) is
+# Archipelago's draw among all the choices, never a choice of that name
+AP_CHOICE_NAMES = {"random": "randomized"}
 
 
 # ---- names and ids --------------------------------------------------------------------------------------------------
@@ -172,16 +176,33 @@ def option_specs() -> list[dict[str, Any]]:
     return specs
 
 
-def yaml_template(player: str = "Player{number}") -> str:
-    """A player's YAML for Archipelago, every option at its default with its description and values (the
-    `.apworld`'s companion in each release: `tools.build_apworld --template`)."""
-    def scalar(value: Any) -> str:
-        return "true" if value is True else "false" if value is False else str(value)
+def ap_choice(value: Any) -> str:
+    """A setting's choice as the Archipelago option names it."""
+    return AP_CHOICE_NAMES.get(str(value), str(value))
 
-    lines = [
-        f"# {GAME}: a player's options for Archipelago. Rename the file, set your name, change what you want,",
-        "# then put it in Archipelago's Players folder. Values: the default is written; the others are listed above",
-        "# each option. Time travel is always free in Archipelago. Guide: docs/GUIDE.md, section 6b.",
+
+def setting_choice(name: str) -> str:
+    """The setting's choice an Archipelago option name stands for."""
+    return next((value for value, other in AP_CHOICE_NAMES.items() if other == name), name)
+
+
+def yaml_value(spec: Mapping[str, Any], value: Any) -> str:
+    """An option's value as a YAML scalar Archipelago reads back as it is: choices under their Archipelago names,
+    those that are numbers quoted (a bare number is a choice's index: `skulltula_max_reward: '50'`)."""
+    if value is True or value is False:
+        return "true" if value else "false"
+    if spec["kind"] == "choice":
+        value = ap_choice(value)
+        if value.isdigit():
+            return f"'{value}'"
+    return str(value)
+
+
+def _player_file(player: str, header: list[str], values: Mapping[str, Any], accessibility: str | None,
+                 start_inventory: Mapping[str, int], death_link: bool) -> str:
+    """A YAML: every option with its description and values, set to `values` (else its default). `player` is
+    written as it is (already a YAML scalar)."""
+    lines = header + [
         "",
         f"name: {player}  # your slot name (16 characters max)",
         f"game: {GAME}",
@@ -191,22 +212,80 @@ def yaml_template(player: str = "Player{number}") -> str:
         "  # Archipelago's own options: progression_balancing, accessibility (full: all locations reachable;",
         "  # minimal: only the goal), local_items, non_local_items, start_inventory, exclude_locations, ...",
     ]
+    if accessibility:
+        lines.append(f"  accessibility: {accessibility}")
+    if start_inventory:
+        lines.append("  start_inventory:")
+        lines += [f"    {json.dumps(item)}: {count}" for item, count in sorted(start_inventory.items())]
     for spec in option_specs():
         lines.append("")
         lines.append(f"  # {spec['title']}: {spec['doc']}")
         if spec["kind"] == "choice":
             for value in spec["choices"]:
-                lines.append(f"  #   {value}: {spec['labels'][str(value)]}")
+                lines.append(f"  #   {yaml_value(spec, value)}: {spec['labels'][str(value)]}")
         elif spec["kind"] == "range":
             lo, hi = spec["range"]
             lines.append(f"  #   {lo} to {hi}")
         else:
             lines.append("  #   true / false")
-        lines.append(f"  {spec['name']}: {scalar(spec['default'])}")
+        lines.append(f"  {spec['name']}: {yaml_value(spec, values.get(spec['name'], spec['default']))}")
     lines += ["", "  # DeathLink: when another DeathLink player dies, Link dies too (a fairy in a bottle saves him), and",
               "  # Link's deaths kill them. A received death waits until Link is on a map where Navi",
-              "  # offers the way back (outside, the dungeons).", "  #   true / false", "  death_link: false"]
+              "  # offers the way back (outside, the dungeons).", "  #   true / false",
+              f"  death_link: {'true' if death_link else 'false'}"]
     return "\n".join(lines) + "\n"
+
+
+def yaml_template(player: str = "Player{number}") -> str:
+    """A player's YAML for Archipelago, every option at its default with its description and values (the
+    `.apworld`'s companion in each release: `tools.build_apworld --template`)."""
+    header = [
+        f"# {GAME}: a player's options for Archipelago. Rename the file, set your name, change what you want,",
+        "# then put it in Archipelago's Players folder. Values: the default is written; the others are listed above",
+        "# each option. Time travel is always free in Archipelago. Guide: docs/GUIDE.md, section 6b.",
+    ]
+    return _player_file(player, header, {}, None, {}, False)
+
+
+def player_name(name: str) -> str:
+    """The slot name, trimmed. Raises ValueError for one Archipelago would refuse or rewrite."""
+    name = name.strip()
+    if not name:
+        raise ValueError("Enter your name.")
+    if len(name) > PLAYER_NAME_MAX:
+        raise ValueError(f"The name is too long ({PLAYER_NAME_MAX} characters max).")
+    if "{" in name or "}" in name:  # Archipelago's placeholders ({number}, {player})
+        raise ValueError("The name cannot contain { or }.")
+    if name.lower() == "archipelago":
+        raise ValueError("This name is Archipelago's own.")
+    return name
+
+
+def player_yaml(name: str, values: Mapping[str, Any], death_link: bool = False) -> str:
+    """The YAML of a player called `name` who plays with the randomizer settings `values` (the app's): its starting
+    items become Archipelago's `start_inventory`; what Archipelago does not offer is left out (`yaml_notes`).
+    Raises ValueError (settings.SettingsError included)."""
+    name = player_name(name)
+    built = settings_mod.build(dict(values))
+    table = load_table()
+    inventory = Counter(table.name(actor) for actor in built["start_with"].split(",") if actor)
+    header = [
+        f"# {GAME}: {name}'s options for Archipelago, exported by OoTRR. Put this file in Archipelago's",
+        "# Players folder. Guide: docs/GUIDE.md, section 6b.",
+    ]
+    accessibility = "full" if built["accessibility"] == "all" else "minimal"
+    # quoted: a name may hold YAML punctuation
+    return _player_file(json.dumps(name, ensure_ascii=False), header, built, accessibility, inventory, death_link)
+
+
+def yaml_notes(values: Mapping[str, Any]) -> list[str]:
+    """What `player_yaml` cannot keep of these settings."""
+    notes = []
+    if not values.get("free_time_travel", True):
+        notes.append("Time travel is always free in Archipelago: Free Time Travel = Off is not exported.")
+    if values.get("logic", "glitchless") != "glitchless":
+        notes.append("Archipelago always uses the glitchless logic: your Logic setting is not exported.")
+    return notes
 
 
 def resolve_settings(values: Mapping[str, Any], seed: int, accessibility_full: bool = True) -> dict[str, Any]:

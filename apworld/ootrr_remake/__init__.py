@@ -117,7 +117,7 @@ def _option_class(spec: dict[str, Any]) -> type:
         attrs.update(range_start=lo, range_end=hi, default=spec["default"])
         return type(name, (Range,), attrs)
     for i, value in enumerate(spec["choices"]):
-        attrs[f"option_{value}"] = i
+        attrs[f"option_{ap_logic.ap_choice(value)}"] = i
     attrs["default"] = spec["choices"].index(spec["default"])
     return type(name, (Choice,), attrs)
 
@@ -174,7 +174,7 @@ class OoTRRWorld(World):
         values = {}
         for spec in OPTION_SPECS:
             option = getattr(self.options, spec["name"])
-            values[spec["name"]] = option.current_key if spec["kind"] == "choice" else (
+            values[spec["name"]] = ap_logic.setting_choice(option.current_key) if spec["kind"] == "choice" else (
                 bool(option.value) if spec["kind"] == "toggle" else int(option.value))
         self.core_seed = self.random.getrandbits(32)
         full = self.options.accessibility.current_key == "full"

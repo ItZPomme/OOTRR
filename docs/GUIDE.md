@@ -466,11 +466,15 @@ should use the same version: the client builds your mod with its own version.
 
 ### Create a room (the host)
 
-1. Each player writes a YAML file for their game. For OoTRR, download **`OoTRR-Archipelago-template.yaml`** from the
+1. Each player writes a YAML file for their game. For OoTRR, the easiest is the desktop app: set your options and
+   starting items, press **Export YAML** (under Install Seed), type your name, tick DeathLink if you want it, and
+   save the file (colours are not part of it; Logic and Free Time Travel are Archipelago's: always glitchless,
+   time travel always free). Or, by hand, download **`OoTRR-Archipelago-template.yaml`** from the
    same release as the `.apworld` (or, in the Launcher, **Generate Template Options** and take
    `Ocarina of Time Remake.yaml`). Set `name:` (your slot name) and change the options you want: each one is
-   described above it, with its possible values; they are the randomizer's settings, as in the app. Time travel is
-   always free in Archipelago.
+   described above it, with its possible values; they are the randomizer's settings, as in the app. The app's
+   "Random" values are written `randomized` (`random` in a YAML is Archipelago's own draw among all the values).
+   Time travel is always free in Archipelago.
 2. Put every player's YAML in Archipelago's `Players` folder, then **Generate** in the Launcher. The game is written
    to Archipelago's `output` folder (`AP_<number>.zip`). The host needs the `.apworld` to generate.
 3. Host the room: **Host** in the Launcher (pick the zip), or upload the zip on

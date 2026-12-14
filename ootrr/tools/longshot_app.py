@@ -188,6 +188,11 @@ class App:
         self.emu_dir = Path(self.cfg["emu_dir"]) if self.cfg.get("emu_dir") else emulator_root()
         self.eden_romfs = Path(self.cfg["eden_romfs"]) if self.cfg.get("eden_romfs") else None
 
+        # the Archipelago YAML export (tools.yaml_window): slot name, DeathLink, folder of the last file
+        self.ap_name = str(self.cfg.get("ap_name", ""))
+        self.ap_death_link = bool(self.cfg.get("ap_death_link"))
+        self.ap_dir = Path(self.cfg["ap_dir"]) if self.cfg.get("ap_dir") else None
+
         self.page = 0
         self.hide_seed = bool(self.cfg.get("hide_seed"))
         self.secret_seeds: set[str] = set()  # seeds masked in the log while hidden
@@ -252,6 +257,8 @@ class App:
                 "eden_romfs": str(self.eden_romfs) if self.eden_romfs else None,
                 "preset": self.preset, "seed": self.seed_var.get(), "hide_seed": self.hide_seed,
                 "colours": self.colours,
+                "ap_name": self.ap_name, "ap_death_link": self.ap_death_link,
+                "ap_dir": str(self.ap_dir) if self.ap_dir else None,
                 "settings": {k: v for k, v in self.values.items() if k != "spawn_point"}}, indent=2),
                 encoding="utf-8")
         except OSError:
@@ -921,9 +928,10 @@ class App:
             self.add_region(box, rid, fn, None, hint)
 
     def _race_buttons(self):
-        """Copy / paste a settings string and open the spoiler log, under Install Seed."""
+        """Copy / paste a settings string, open the spoiler log and export an Archipelago YAML, under Install
+        Seed."""
         free = not self.busy
-        for i, (lab, rid, fn, enabled, hint) in enumerate((
+        buttons = (
                 ("Copy Settings", "copy", lambda: self.copy_settings(False), free,
                  "Copy a short string of these settings to the clipboard, to share them for a race."),
                 ("Copy with Seed", "copyseed", lambda: self.copy_settings(True), free,
@@ -933,9 +941,17 @@ class App:
                  "Apply a settings string from the clipboard (and its seed, if it has one). If it has the host's "
                  "seed hash, the app says after the install whether you got the same seed."),
                 ("Spoiler Log", "spoiler", self.open_spoiler, bool(self.result.get("spoiler")),
-                 "Open the spoiler log of the installed seed."))):
-            bx = 690 + i * 114
-            self._small_button((bx, 674, bx + 108, 700), lab, rid, fn, enabled, hint)
+                 "Open the spoiler log of the installed seed."),
+                ("Export YAML", "yaml", self.export_yaml, free,
+                 "Save your Archipelago YAML: these settings and starting items, under the name "
+                 "you choose."))
+        # each as wide as its label, the row filling the column
+        widths = [self.width_of(self.f_small, button[0]) for button in buttons]
+        pad = (450 - 5 * (len(buttons) - 1) - sum(widths)) / len(buttons)
+        bx = 690
+        for (lab, rid, fn, enabled, hint), width in zip(buttons, widths):
+            self._small_button((bx, 674, bx + width + pad, 700), lab, rid, fn, enabled, hint)
+            bx += width + pad + 5
 
     # ---- state helpers --------------------------------------------------------------------------------------
     def _romfs(self) -> Path | None:
@@ -1103,6 +1119,24 @@ class App:
             self._save_cfg()
         if d and not valid_romfs(Path(d)):
             self.status = ("Not a RomFS folder (no GameData / Pack)", RED)
+
+    def export_yaml(self):
+        """Asks for the slot name, then saves these settings as an Archipelago YAML (tools.yaml_window)."""
+        win = getattr(self, "_yaml_window", None)
+        if win is not None and win.winfo_exists():
+            win.lift()
+            return
+        from . import yaml_window
+
+        def saved(path: Path, name: str, death_link: bool, notes: list[str]):
+            self.ap_name, self.ap_death_link, self.ap_dir = name, death_link, path.parent
+            self.status = ("Archipelago YAML saved", AMBER_HI)
+            self.log_line("".join(f"{note}\n" for note in notes) + f"Archipelago YAML of {name}: {path}\n")
+            self._save_cfg()
+            self.draw()
+
+        self._yaml_window = yaml_window.dialog(self.root, dict(self.values), self.ap_name, self.ap_death_link,
+                                               self.ap_dir, saved)
 
     def open_spoiler(self):
         if self.result.get("spoiler"):
