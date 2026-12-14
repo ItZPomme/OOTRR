@@ -31,6 +31,7 @@ from tkinter import filedialog, messagebox, scrolledtext, ttk
 from .. import multiworld as mw
 from .. import mw_protocol as P
 from .. import settings as settings_mod
+from .. import settings_ui
 from ..mw_code import CodeError, RoomCode, decode
 from ..mw_session import Host, SessionError, fetch_slot, join_room, room_players, room_state, save_slot
 from .longshot_support import app_data_dir, launch_command, longshot_romfs
@@ -58,7 +59,7 @@ class QueueText:
 
 def changed_settings(values: dict) -> dict:
     """The settings that differ from the defaults."""
-    defaults = settings_mod.defaults()
+    defaults = settings_ui.defaults()
     return {k: v for k, v in values.items() if defaults.get(k) != v}
 
 
@@ -74,7 +75,7 @@ class MultiworldWindow:
         self.root = tk.Toplevel(master) if master is not None else tk.Tk()
         self.root.title("OoTRR · Multiworld")
         self.root.geometry("780x680")
-        self.settings = settings_mod.build(dict(settings or settings_mod.defaults()))
+        self.settings = settings_mod.build({**(settings or settings_mod.defaults()), **settings_ui.FORCED})
         self.longshot = Path(longshot) if longshot else find_longshot()
         self.romfs = Path(romfs) if romfs else longshot_romfs(self.longshot)
         self.q: queue.Queue = queue.Queue()

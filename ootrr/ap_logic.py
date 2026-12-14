@@ -50,6 +50,8 @@ NOT_OPTIONS = {
     "start_with": "",  # Archipelago's own start_inventory option
     "precompleted_mask": 0,  # internal, drawn by starting.resolve from precompleted_dungeons
     "free_time_travel": True,  # see "Time travel" above
+    "key_locations": "ground",  # not a choice any more (settings_ui.FORCED)
+    "skip_cutscenes": "safe",  # not a choice any more (settings_ui.FORCED)
 }
 # integer settings without a fixed range: the count of a condition (its upper limit depends on the condition)
 COUNT_RANGE = (0, max(settings_mod.COUNT_LIMITS.values()))

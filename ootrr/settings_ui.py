@@ -21,9 +21,9 @@ PAGES: list[tuple[str, list[str]]] = [
                  "adult_trade_sequence", "gerudo_card", "precompleted_dungeons",
                  "ice_traps"]),
     ("Shops", ["shuffle_shops", "shop_prices", "shuffle_scrubs", "scrub_prices", "cheap_great_fairies"]),
-    ("Dungeons", ["shuffle_dungeon_entrances", "maps_compasses", "small_keys", "boss_keys", "key_locations", "ganon_boss_key",
+    ("Dungeons", ["shuffle_dungeon_entrances", "maps_compasses", "small_keys", "boss_keys", "ganon_boss_key",
                   "ganon_boss_key_count", "skip_tower_collapse"]),
-    ("Comfort", ["skip_cutscenes", "skip_child_zelda", "fast_songs", "start_with_consumables", "complete_mask_quest",
+    ("Comfort", ["skip_child_zelda", "fast_songs", "start_with_consumables", "complete_mask_quest",
                  "fast_bunny_hood", "blue_fire_arrows", "free_scarecrow"]),
     ("Minigames", ["cucco_count", "big_poe_count", "short_memory_game", "easy_fishing", "skulltula_max_reward",
                   "skulltula_reward_100"]),
@@ -47,7 +47,12 @@ HIDDEN: dict[str, str] = {
     "shuffle_grass": "off until breakables are fully tested in game",
     "shuffle_rocks": "off until breakables are fully tested in game",
     "unchecked_tint": "only with shuffled breakables (hidden with them)",
+    "key_locations": "always Chests + Ground (FORCED)",
+    "skip_cutscenes": "always safe (FORCED)",
 }
+# hidden settings the front-ends always set to this value instead of the generator's default (app, plandomizer,
+# multiworld and Archipelago; the command line keeps the generator's defaults)
+FORCED: dict[str, Any] = {"key_locations": "ground", "skip_cutscenes": "safe"}
 
 # hidden for now but still in the race string (race.FIELDS, so its format stays): the app sends their default
 BREAKABLES_HIDDEN = ("shuffle_pots", "shuffle_crates", "shuffle_grass", "shuffle_rocks", "unchecked_tint")
@@ -102,11 +107,6 @@ APP_TEXTS: dict[str, tuple[str, str, dict[str, str]]] = {
                    "every dungeon starts with all its keys. Random: anywhere.", {}),
     "boss_keys": ("Boss Keys", "Vanilla: in their chest. Own Dungeon: anywhere in their dungeon. Any Dungeon: in "
                   "any dungeon. Removed: owned from the start. Random: anywhere, Ganon's Castle included.", {}),
-    # PC-only: ground items given as dungeon keys (see small_keys)
-    "key_locations": ("Key Locations", "Chests: shuffled small keys only go to chests. Ground: also to ground "
-                      "items (Heart Containers, Pieces of Heart, Gold Skulltula drops) inside their own dungeon; "
-                      "vanilla ground-key spots become checks too. "
-                      "Boss keys stay in chests.", {"chests": "Chests", "ground": "Chests + Ground"}),
     # PC-only: the native menu's generator always shuffles the card with the gifts (no row)
     "gerudo_card": ("Gerudo Card", "Random: the Gerudo Membership Card is in the item pool and the Gerudo who gives "
                     "it gives a seed item. Vanilla: she gives the card, as in the original game.",
@@ -183,6 +183,11 @@ CONDITION_OF = {count: name for name, count in settings_mod.COUNT_SETTINGS.items
 
 # display order where it differs from the generator's (settings.SETTINGS, whose indexes the native code stores)
 CHOICE_ORDER = {"shuffle_skulltulas": ("off", "overworld", "dungeons", "all")}
+
+
+def defaults() -> dict[str, Any]:
+    """The settings a front-end starts from: the generator's defaults, with the FORCED values."""
+    return {**settings_mod.defaults(), **FORCED}
 
 
 def int_range(name: str, values: dict[str, Any]) -> tuple[int, int]:

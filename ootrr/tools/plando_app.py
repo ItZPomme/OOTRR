@@ -54,7 +54,7 @@ class PlandoApp:
         self.root.minsize(900, 560)
         self.cfg = self._load_cfg()
         self.path: Path | None = None
-        self.settings: dict = {k: v for k, v in settings_mod.defaults().items() if k != "spawn_point"}
+        self.settings: dict = {k: v for k, v in settings_ui.defaults().items() if k != "spawn_point"}
         self.placements: dict[str, str] = {}
         self.starting_items: list[str] = []
         self.world: World | None = None
@@ -470,6 +470,7 @@ class PlandoApp:
         self.path = None
         self.placements = {}
         self.starting_items = []
+        self.settings.update(settings_ui.FORCED)
         self._update_start_items_button()
         self.seed_var.set("")
         self.root.title("OoTRR Plandomizer")
@@ -513,6 +514,7 @@ class PlandoApp:
             messagebox.showerror("Open", str(exc))
             return
         self.settings = {k: v for k, v in settings.items() if k != "spawn_point"}
+        self.settings.update(settings_ui.FORCED)
         age = settings.get("starting_age", "child")
         self.age_var.set(age if age in ("child", "adult") else "child")
         self.seed_var.set(str(data.get("seed", "")))

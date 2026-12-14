@@ -376,10 +376,14 @@ the fix and cancelling the question remain to be tested. Preserve the seed when 
 ### Desktop app and races
 
 The desktop app (Windows release `OoTRR-App.exe`, Linux AppImage, or `python -m ootrr.tools.longshot_app`) builds the same PC mod
-for Longshot or Eden, with the settings on pages instead of `--set`.
+for Longshot or Eden, with tabs instead of `--set`: one per category of settings, then **Starting Items** (search, then
+double-click an item to add or remove it). The eye button next to the seed hides it like a password, in its field and
+in the log. **Install Seed** and **Multiworld** are side by side; under them, the settings strings and the spoiler log
+of the installed seed. Cutscenes are always skipped when safe (`skip_cutscenes = safe`) and shuffled small keys may
+always lie on the ground (`key_locations = ground`).
 
 **Updates.** At start the app checks GitHub for a newer release (offline, it just says nothing). If there is one, the
-Windows exe and the Linux AppImage show an **Update to vX.Y.Z** button (bottom left): one click downloads the new
+Windows exe and the Linux AppImage show an **Update to vX.Y.Z** button (top right): one click downloads the new
 version, checks its size and SHA-256 against the release, replaces the file you started and restarts the app. Your
 options are kept; close the Multiworld window first. If it cannot (folder not writable, download cut or blocked, files
 of a fresh release not uploaded yet), nothing is changed and the release page opens, so you can download it yourself.

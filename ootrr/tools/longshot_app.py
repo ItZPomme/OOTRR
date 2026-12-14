@@ -3,25 +3,27 @@ own Options menu.
 
     python -m ootrr.tools.longshot_app
 
-Pick a target, a seed and settings, press "Install Seed": the generator builds the OoTRR mod on the PC and writes it
+Pick a target, a seed and settings (one tab per category, plus "Starting Items"), press "Install Seed": the generator builds the OoTRR mod on the PC and writes it
 - for Longshot, from the game Longshot plays, to `<profile>/mods/OoTRR/romfs`, switched on in the profile's
   `profile.json` (Longshot 4; Longshot 3: `<version>/mods`), loaded at the next start;
 - for Eden (or a fork), from the extracted update RomFS, to `<emulator data>/load/<TitleID>/OoTRR` (`--install`).
 Close the game first. Settings come from `ootrr.settings_ui` (same texts as the native in-game menu); the
-settings only the native module can apply (shops) are not offered.
+settings only the native module can apply are not offered, and `settings_ui.FORCED` ones are always applied.
+The eye button hides the seed like a password, in its field and in the log.
 
 For races, "Copy Settings" / "Copy with Seed" put a short settings string (`ootrr.race`) on the clipboard and
-"Paste Settings" applies one (the three buttons are under "Install Seed"); after an install, the 5 hash symbols
+"Paste Settings" applies one (the buttons are under "Install Seed"); after an install, the 5 hash symbols
 of the seed are drawn in the forge box (the spoiler log names them), so racers can check they play the same seed.
 Once the host has installed the seed, "Copy with Seed" also adds the seed hash to the string; a racer who pastes it
 is told after the install whether they got the host's seed (a different hash = another OoTRR version).
 
 At start, the app asks GitHub for the latest release (`ootrr.updates`, background thread); if it is newer, a
-button shows at the bottom left. In the Windows exe and the Linux AppImage, clicking it downloads the new version,
+button shows at the top right. In the Windows exe and the Linux AppImage, clicking it downloads the new version,
 checks it, replaces the running file and restarts; run from source, or if that fails, the release page is opened.
 
 Everything is drawn on a single tkinter canvas (no extra dependency): bronze leather rows, amber selectors on dark
-tracks, a white focus halo, ornamental dividers and a paged list with a "Next Page" button, like the in-game menu.
+tracks, a white focus halo and ornamental dividers, like the in-game menu; only the text fields, the log and the
+two item lists are real widgets, in the same colours.
 """
 
 from __future__ import annotations
@@ -40,6 +42,7 @@ import tkinter as tk
 import webbrowser
 from pathlib import Path
 from tkinter import font as tkfont
+from tkinter import ttk
 
 from .. import __version__, race, updates
 from .. import settings as settings_mod
@@ -67,26 +70,30 @@ BOX, BOX_EDGE = "#4a3320", "#6c4f2d"
 ORANGE, RED = "#f0793a", "#e0644f"
 ORNAMENT = "#6e5532"
 
-W, H = 1180, 724
+W, H = 1180, 712
 
 PAGES = settings_ui.PAGES
+ITEMS_TAB = len(PAGES)  # the "Starting Items" tab, after the setting categories
+TABS = [name for name, _ in PAGES] + ["Starting Items"]
+ROW_Y, ROW_STEP = 244, 48  # first setting row, distance between rows
 BRIDGE_MAX = settings_ui.BRIDGE_MAX
 
 PRESETS = {
     "Standard": {},
-    "Quick": {"open_forest": "open", "open_door_of_time": True, "skip_cutscenes": "safe",
-              "skip_child_zelda": True, "start_with_consumables": True},
+    "Quick": {"open_forest": "open", "open_door_of_time": True, "skip_child_zelda": True,
+              "start_with_consumables": True},
     "Chaos": {"shuffle_scrubs": True, "shuffle_skulltulas": "all",
               "shuffle_songs": "random", "shuffle_ocarinas": True,
-              "shuffle_rewards": "shuffled", "maps_compasses": "shuffle", "starting_age": "random",
-              "skip_cutscenes": "safe"},
+              "shuffle_rewards": "shuffled", "maps_compasses": "shuffle", "starting_age": "random"},
 }
 PRESET_HINTS = {
     "Standard": "The default rules: gifts and Pieces of Heart are always in the item pool.",
-    "Quick": "Forest and Door of Time open, cutscenes skipped, Zelda's items and consumables at the start.",
+    "Quick": "Forest and Door of Time open, Zelda's items and consumables at the start.",
     "Chaos": "Almost everything shuffled: songs, scrubs, skulltulas, rewards, ocarinas, maps and compasses.",
 }
 DEFAULT_HINT = "Left-click a row to change it, right-click to go back. Hover a row to read what it does."
+ITEMS_HINT = ("Items Link has from a new game, several copies allowed; they leave the item pool. Double-click an item "
+              "to add or remove it.")
 
 
 def pretty(name, value) -> str:
@@ -133,7 +140,7 @@ class App:
         self.c.pack()
 
         self.cfg = self._load_cfg()
-        self.values = settings_mod.defaults()
+        self.values = settings_ui.defaults()
         shown = set(settings_ui.SHOWN)  # hidden settings always use the generator's defaults
         for k, v in (self.cfg.get("settings") or {}).items():
             if k in shown or k in settings_ui.LISTS:
@@ -148,6 +155,11 @@ class App:
         self.eden_romfs = Path(self.cfg["eden_romfs"]) if self.cfg.get("eden_romfs") else None
 
         self.page = 0
+        self.hide_seed = bool(self.cfg.get("hide_seed"))
+        self.secret_seeds: set[str] = set()  # seeds masked in the log while hidden
+        self.log_parts: list[str] = []
+        self.item_names: dict[str, str] | None = None  # filled when the Starting Items tab is first opened
+        self.items_shown: list[str] = []  # items of the rows of the available list
         self.regions: list[dict] = []
         self.hover: str | None = None
         self.hint = DEFAULT_HINT
@@ -169,19 +181,21 @@ class App:
         self.f_small = tkfont.Font(family="Segoe UI", size=10)
         self.f_big = tkfont.Font(family="Georgia", size=21, weight="bold")
         self.f_cap = tkfont.Font(family="Georgia", size=15, weight="bold")
-        self.f_footer = tkfont.Font(family="Segoe UI", size=12)
+        self.f_mid = tkfont.Font(family="Georgia", size=16, weight="bold")  # the two buttons side by side
+        self.f_midcap = tkfont.Font(family="Georgia", size=12, weight="bold")
+        self.f_tab = tkfont.Font(family="Georgia", size=11, weight="bold")
 
         self._draw_background()
         self._make_widgets()
+        self._make_item_widgets()
         self.draw()
 
         self.c.bind("<Button-1>", lambda e: self._click(e, "l"))
         self.c.bind("<Button-3>", lambda e: self._click(e, "r"))
         self.c.bind("<Motion>", self._motion)
-        self.c.bind("<Leave>", lambda e: self._set_hover(None))
+        self.c.bind("<Leave>", lambda e: self._set_hover(None, self._default_hint()))
         self.root.bind("<Return>", lambda e: self.install())
         self.root.bind("<Escape>", lambda e: self._close())
-        self.root.bind("<Key>", self._key)
         self.root.protocol("WM_DELETE_WINDOW", self._close)
         self.root.after(33, self._tick)
         threading.Thread(target=lambda: self.q.put(("update", updates.check())), daemon=True).start()
@@ -202,7 +216,7 @@ class App:
                 "romfs": str(self.romfs_override) if self.romfs_override else None,
                 "target": self.target, "emu_dir": str(self.emu_dir) if self.emu_dir else None,
                 "eden_romfs": str(self.eden_romfs) if self.eden_romfs else None,
-                "preset": self.preset, "seed": self.seed_var.get(),
+                "preset": self.preset, "seed": self.seed_var.get(), "hide_seed": self.hide_seed,
                 "settings": {k: v for k, v in self.values.items() if k != "spawn_point"}}, indent=2),
                 encoding="utf-8")
         except OSError:
@@ -216,23 +230,6 @@ class App:
                 return  # the player kept the server running
         self._save_cfg()
         self.root.destroy()
-
-    def _key(self, e):
-        if self.root.focus_get() is self.entry:
-            return
-        k = e.keysym.lower()
-        if k == "i":
-            self.open_start_items()
-        elif k == "y":
-            self.apply_preset("Standard")
-        elif k == "x":
-            self.open_spoiler()
-        elif k == "b":
-            self._close()
-            return
-        else:
-            return
-        self.draw()
 
     # ---- drawing primitives (design units -> pixels) --------------------------------------------------------
     def p(self, *v):
@@ -262,14 +259,14 @@ class App:
         return font.measure(s) / self.S
 
     def smallcaps(self, x, y, s, fill=CREAM):
-        """'Next Page' in small capitals: big first letter of every word, small caps after."""
+        """'Install Seed' in small capitals: big first letter of every word, small caps after."""
         cx, new_word = x, True
         for ch in s:
             if ch == " ":
-                cx += 9
+                cx += 7
                 new_word = True
                 continue
-            font = self.f_big if new_word else self.f_cap
+            font = self.f_mid if new_word else self.f_midcap
             self.text(cx, y, ch.upper(), font, fill, anchor="sw")
             cx += self.width_of(font, ch.upper()) + 1
             new_word = False
@@ -310,9 +307,10 @@ class App:
     def _make_widgets(self):
         self.seed_var = tk.StringVar(value=str(self.cfg.get("seed", "")))
         self.entry = tk.Entry(self.root, textvariable=self.seed_var, bg=TRACK, fg=CREAM, insertbackground=AMBER,
+                              show="\u2022" if self.hide_seed else "",
                               relief="flat", font=("Segoe UI", 13), highlightthickness=0, bd=0,
                               selectbackground=AMBER_LO, selectforeground="#ffffff")
-        self.c.create_window(*self.p(312, 105), window=self.entry, anchor="w", width=int(252 * self.S),
+        self.c.create_window(*self.p(312, 146), window=self.entry, anchor="w", width=int(206 * self.S),
                              height=int(28 * self.S))
         self.entry.bind("<FocusIn>", lambda e: self.draw())
         self.entry.bind("<FocusOut>", lambda e: self.draw())
@@ -320,25 +318,160 @@ class App:
         self.log = tk.Text(self.root, bg="#1a130b", fg="#d8c9aa", relief="flat", bd=0, highlightthickness=0,
                            font=("Consolas", 10), wrap="word", state="disabled", padx=10, pady=8,
                            selectbackground=AMBER_LO, cursor="arrow")
-        self.c.create_window(*self.p(700, 430), window=self.log, anchor="nw", width=int(430 * self.S),
-                             height=int(120 * self.S))
+        self.c.create_window(*self.p(700, 450), window=self.log, anchor="nw", width=int(430 * self.S),
+                             height=int(130 * self.S))
         self.log_line("The seed is waiting. Choose your options and press Install Seed.\n")
 
     def log_line(self, s: str):
+        self.log_parts.append(s)
         self.log.configure(state="normal")
-        self.log.insert("end", s)
+        self.log.insert("end", self._mask(s))
         self.log.see("end")
         self.log.configure(state="disabled")
+
+    def _show_log(self):
+        self.log.configure(state="normal")
+        self.log.delete("1.0", "end")
+        self.log.insert("end", "".join(self._mask(s) for s in self.log_parts))
+        self.log.see("end")
+        self.log.configure(state="disabled")
+
+    def _mask(self, s: str) -> str:
+        """`s` without the seeds, while the seed is hidden."""
+        if not self.hide_seed:
+            return s
+        for seed in sorted(self.secret_seeds, key=len, reverse=True):
+            s = re.sub(rf"(?<![0-9A-Za-z]){re.escape(seed)}(?![0-9A-Za-z])", "\u2022" * 6, s, flags=re.IGNORECASE)
+        return s
+
+    def _keep_secret(self, seed: str):
+        """Masks this seed in the log while hidden, as typed and as the number the generator prints."""
+        from ..__main__ import seed_to_int
+        if seed:
+            self.secret_seeds.update((seed, str(seed_to_int(seed))))
+
+    def toggle_seed(self):
+        self.hide_seed = not self.hide_seed
+        self.entry.configure(show="\u2022" if self.hide_seed else "")
+        self._keep_secret(self.seed_var.get().strip())
+        self._show_log()
+        self._save_cfg()
+
+    # ---- starting items tab ---------------------------------------------------------------------------------
+    def _make_item_widgets(self):
+        style = ttk.Style(self.root)
+        with contextlib.suppress(tk.TclError):  # the Windows theme ignores colours: borrow clam's scrollbar
+            for part in ("trough", "thumb"):
+                style.element_create(f"Rune.Scrollbar.{part}", "from", "clam")
+        style.layout("Rune.Vertical.TScrollbar", [("Rune.Scrollbar.trough", {"sticky": "ns", "children": [
+            ("Rune.Scrollbar.thumb", {"expand": "1", "sticky": "nswe"})]})])
+        style.configure("Rune.Vertical.TScrollbar", troughcolor=TRACK, background=CELL, bordercolor=TRACK,
+                        lightcolor=CELL_EDGE, darkcolor=CELL_EDGE, width=int(10 * self.S))
+        style.map("Rune.Vertical.TScrollbar", background=[("active", AMBER_LO)])
+
+        self.search_var = tk.StringVar()
+        self.search = tk.Entry(self.root, textvariable=self.search_var, bg=TRACK, fg=CREAM, insertbackground=AMBER,
+                               relief="flat", font=("Segoe UI", 13), highlightthickness=0, bd=0,
+                               selectbackground=AMBER_LO, selectforeground="#ffffff")
+        self.c.create_window(*self.p(212, 264), window=self.search, anchor="w", width=int(396 * self.S),
+                             height=int(28 * self.S), tags="items_w", state="hidden")
+        lists = []
+        for x in (71, 351):
+            frame = tk.Frame(self.root, bg=TRACK)
+            box = tk.Listbox(frame, selectmode="extended", exportselection=False, bg=TRACK, fg=CREAM,
+                             selectbackground=AMBER, selectforeground="#ffffff", relief="flat", bd=0,
+                             highlightthickness=0, activestyle="none", font=("Segoe UI", 11))
+            scroll = ttk.Scrollbar(frame, orient="vertical", command=box.yview, style="Rune.Vertical.TScrollbar")
+            box.pack(side="left", fill="both", expand=True, padx=(int(8 * self.S), 0), pady=int(4 * self.S))
+            box.configure(yscrollcommand=lambda a, b, s=scroll, li=box: self._scrolled(s, li, a, b))
+            self.c.create_window(*self.p(x, 325), window=frame, anchor="nw", width=int(268 * self.S),
+                                 height=int(310 * self.S), tags="items_w", state="hidden")
+            lists.append(box)
+        self.available, self.selected = lists
+
+        def escape(_):
+            if not self.search_var.get():
+                return None  # the window's Escape: close
+            self.search_var.set("")
+            return "break"
+
+        self.search_var.trace_add("write", lambda *_: self._fill_available())
+        self.search.bind("<Return>", lambda e: (self.add_items(first=True), "break")[1])
+        self.search.bind("<Escape>", escape)
+        for box, act in ((self.available, self.add_items), (self.selected, self.remove_items)):
+            box.bind("<Double-Button-1>", lambda e, b=box, a=act: self._double_click(e, b, a))
+            box.bind("<Return>", lambda e, a=act: (a(), "break")[1])
+        self.selected.bind("<Delete>", lambda e: self.remove_items())
+
+    @staticmethod
+    def _scrolled(scroll, box, first, last):
+        scroll.set(first, last)
+        if float(first) <= 0 and float(last) >= 1:
+            scroll.pack_forget()
+        else:
+            scroll.pack(side="right", fill="y", before=box)
+
+    def _double_click(self, e, box, act):
+        index = box.nearest(e.y)
+        if index >= 0:
+            box.selection_clear(0, "end")
+            box.selection_set(index)
+            act()
+
+    def _chosen(self) -> list[str]:
+        return [i for i in self.values["start_with"].split(",") if i]
+
+    def _fill_available(self):
+        needle = self.search_var.get().lower().strip()
+        names = self.item_names or {}
+        self.items_shown = [i for i, name in names.items() if needle in name.lower() or needle in i.lower()]
+        self.available.delete(0, "end")
+        for item in self.items_shown:
+            self.available.insert("end", names[item])
+
+    def _fill_selected(self):
+        """The chosen list follows the settings (presets and pasted strings change them too)."""
+        rows = tuple(self.item_names.get(i, i) for i in self._chosen())
+        if tuple(self.selected.get(0, "end")) != rows:
+            self.selected.delete(0, "end")
+            for row in rows:
+                self.selected.insert("end", row)
+
+    def _set_chosen(self, chosen: list[str]):
+        if self.busy or chosen == self._chosen():
+            return
+        self.values["start_with"] = settings_mod._coerce("start_with", chosen)
+        self.preset = "Custom"
+        self.draw()
+
+    def add_items(self, first=False):
+        """Adds the selected items; `first` (Enter in the search field): else the first one listed."""
+        picked = self.available.curselection() or ((0,) if first and self.items_shown else ())
+        self._set_chosen(self._chosen() + [self.items_shown[i] for i in picked])
+
+    def remove_items(self):
+        gone = set(self.selected.curselection())
+        self._set_chosen([item for i, item in enumerate(self._chosen()) if i not in gone])
+
+    def show_tab(self, index: int):
+        if index == ITEMS_TAB and self.item_names is None:
+            self.item_names = start_items.labels()
+            self._fill_available()
+        self.page = index
+        self.hint = self._default_hint()
+
+    def _default_hint(self) -> str:
+        return ITEMS_HINT if self.page == ITEMS_TAB else DEFAULT_HINT
 
     # ---- screen ---------------------------------------------------------------------------------------------
     def draw(self):
         self.c.delete("dyn")
         self.regions = []
         self._banner()
+        self._tabs()
         self._left_panel()
         self._right_column()
         self._race_buttons()
-        self._footer()
 
     def _banner(self):
         self.rect(0, 0, W, 62, fill=BANNER)
@@ -351,8 +484,38 @@ class App:
         self.text(W / 2 + 1, 33, "Ocarina of Time Randomizer", self.f_title, "#2b1c0a", anchor="center")
         self.text(W / 2, 31, "Ocarina of Time Randomizer", self.f_title, "#fff3d6", anchor="center")
         self.text(28, 31, TARGETS[self.target], self.f_small, "#e7cfa0", anchor="w")
-        self.text(W - 28, 31, f"{PAGES[self.page][0]}  ·  {self.page + 1} / {len(PAGES)}", self.f_small, "#e7cfa0",
-                  anchor="e")
+        if not self.new_release:
+            self.text(W - 28, 31, f"OoTRR v{__version__}", self.f_small, "#e7cfa0", anchor="e")
+            return
+        tag = self.new_release["tag"]
+        if updates.packaged_file():
+            label, what = f"Update to {tag}", "Click to download it and restart the app. Your options are kept."
+        else:
+            label, what = f"Update available: {tag}", "Open the release page."
+        self._small_button((W - 270, 18, W - 28, 44), label, "update", self.start_update, not self.busy,
+                           f"{self.new_release['name']} is out (this app is v{__version__}). {what} Racers must all "
+                           "use the same version.")
+
+    def _tabs(self):
+        """One tab per setting category, then the starting items."""
+        count = len(self._chosen())
+        labels = [*TABS[:-1], f"{TABS[-1]} ({count})" if count else TABS[-1]]
+        widths = [self.width_of(self.f_tab, label) for label in labels]
+        pad = (1140 - 40 - 4 * (len(TABS) - 1) - sum(widths)) / len(TABS)
+        x1 = 36
+        for i, name in enumerate(TABS):
+            x0, x1 = x1 + 4, x1 + 4 + widths[i] + pad
+            rid = f"tab:{i}"
+            on, hot = self.page == i, self.hover == rid
+            self.rect(x0, 70, x1, 104, fill=AMBER if on else (CELL_HI if hot else CELL),
+                      outline=AMBER_LO if on else CELL_EDGE)
+            if on:
+                self.line(x0 + 1, 71, x1 - 1, 71, fill=AMBER_HI)
+            self.text((x0 + x1) / 2, 87, labels[i], self.f_tab, "#ffffff" if on else CREAM, anchor="center")
+            if hot:
+                self.focus_ring(x0, 70, x1, 104)
+            hint = ITEMS_HINT if i == ITEMS_TAB else f"Show the {name} options."
+            self.add_region((x0, 70, x1, 104), rid, lambda k=i: self.show_tab(k), None, hint)
 
     def _cell_row(self, y, label, rid, h=40, x0=70, x1=620, split=300):
         """Bronze label cell + value cell frame. Returns the value cell box."""
@@ -362,14 +525,14 @@ class App:
         return (split, y, x1, y + h)
 
     def _left_panel(self):
-        self.rect(40, 62, 650, 690, fill=PANEL, outline="")
-        self.rect(40, 62, 50, 690, fill=PANEL_SIDE)
-        self.rect(640, 62, 650, 690, fill=PANEL_SIDE)
-        self.rect(40, 62, 650, 690, outline=PANEL_EDGE)
+        self.rect(40, 112, 650, 700, fill=PANEL, outline="")
+        self.rect(40, 112, 50, 700, fill=PANEL_SIDE)
+        self.rect(640, 112, 650, 700, fill=PANEL_SIDE)
+        self.rect(40, 112, 650, 700, outline=PANEL_EDGE)
 
-        # seed row: entry on a dark track, dice at the end
+        # seed row: entry on a dark track, eye and dice at the end
         focus = self.root.focus_get() is self.entry
-        y = 84
+        y = 126
         cell = self._cell_row(y, "Seed", "seed")
         if focus:
             self.focus_ring(*cell)
@@ -381,9 +544,10 @@ class App:
             self.oval(dx0 + 21 + ox - 2, y + 20 + oy - 2, dx0 + 21 + ox + 2, y + 20 + oy + 2, fill="#fff7e2", outline="")
         self.add_region((dx0, y + 4, cell[2] - 4, y + 36), "dice", self.roll, None,
                         "Roll a random seed. Leave the field empty for a random one; any number or word works.")
+        self._eye_button(dx0 - 46, y)
 
         # preset row: three segments
-        y = 134
+        y = 174
         cell = self._cell_row(y, "Preset", "preset")
         names = list(PRESETS)
         seg = (cell[2] - cell[0] - 8) / 3
@@ -400,27 +564,50 @@ class App:
             if self.hover == rid:
                 self.focus_ring(sx0 + 1, y + 4, sx0 + seg - 1, y + 36)
 
-        self.swirl(345, 198)
+        self.swirl(345, 230)
 
-        # the current page of runes
-        defaults = settings_mod.defaults()
+        items = self.page == ITEMS_TAB
+        self.c.itemconfigure("items_w", state="normal" if items else "hidden")
+        if items:
+            self._items_page()
+            return
+        defaults = settings_ui.defaults()
         for i, name in enumerate(PAGES[self.page][1]):
-            self._rune_row(206 + i * 44, name, defaults)
+            self._rune_row(ROW_Y + i * ROW_STEP, name, defaults)
+        self.swirl(345, 660)
 
-        self.swirl(345, 566)
-
-        # Next Page, like the menu's own
-        y = 580
-        hot = self.hover == "next"
-        self.rect(70, y, 300, y + 62, fill=CELL_HI if hot else CELL, outline=CELL_EDGE)
-        self.crest(84, y + 13)
-        self.smallcaps(132, y + 43, "Next Page")
-        self.rect(300, y, 620, y + 62, fill=TRACK, outline=TRACK_EDGE)
-        self.text(460, y + 31, "Press A", self.f_row, ORANGE, anchor="center")
+    def _eye_button(self, x0, y):
+        """Hides the seed like a password."""
+        hot = self.hover == "eye"
+        self.rect(x0, y + 4, x0 + 42, y + 36, fill=CELL_HI if hot else CELL, outline=CELL_EDGE)
+        cx, cy = x0 + 21, y + 20
+        col = DIM if self.hide_seed else CREAM
+        self.line(cx - 12, cy, cx - 6, cy - 7, cx + 6, cy - 7, cx + 12, cy, cx + 6, cy + 7, cx - 6, cy + 7,
+                  cx - 12, cy, fill=col, w=2, smooth=True)
+        self.oval(cx - 3, cy - 3, cx + 3, cy + 3, fill=col, outline="")
+        if self.hide_seed:
+            self.line(cx - 10, cy + 10, cx + 10, cy - 10, fill=AMBER_HI, w=2)
         if hot:
-            self.focus_ring(70, y, 620, y + 62)
-        self.add_region((70, y, 620, y + 62), "next", self.next_page, lambda: self.next_page(-1),
-                        "Show the next page of options.")
+            self.focus_ring(x0, y + 4, x0 + 42, y + 36)
+        self.add_region((x0, y + 4, x0 + 42, y + 36), "eye", self.toggle_seed, None,
+                        "Show the seed number." if self.hide_seed else
+                        "Hide the seed number like a password (in its field and in the log).")
+
+    def _items_page(self):
+        """Search field, available items and chosen ones (the real widgets sit on these frames)."""
+        self._fill_selected()
+        self._cell_row(244, "Search", "search", split=200)
+        self.text(70, 308, "Available items", self.f_row, DIM)
+        self.text(350, 308, f"Starting items ({len(self._chosen())})", self.f_row, DIM)
+        for x in (70, 350):
+            self.rect(x, 324, x + 270, 636, fill=TRACK, outline=TRACK_EDGE)
+        free = not self.busy
+        for box, label, rid, fn, hint in (
+                ((70, 650, 340, 684), "Add  \u2192", "add", self.add_items, "Add the selected items."),
+                ((350, 650, 480, 684), "\u2190  Remove", "remove", self.remove_items, "Remove the selected items."),
+                ((490, 650, 620, 684), "Clear All", "clear", lambda: self._set_chosen([]),
+                 "Start with no extra item.")):
+            self._small_button(box, label, rid, fn, free, hint)
 
     def _rune_row(self, y, name, defaults):
         label = settings_ui.title(name)
@@ -472,29 +659,29 @@ class App:
 
     def _right_column(self):
         # target card: Longshot / Eden selector, game and RomFS folders
-        self._box(690, 84, 1140, 202)
-        self.text(708, 102, "Target", self.f_small, DIM)
+        self._box(690, 112, 1140, 230)
+        self.text(708, 130, "Target", self.f_small, DIM)
         seg_x0, seg_x1 = 776, 1124
         seg = (seg_x1 - seg_x0) / len(TARGETS)
         for i, (key, name) in enumerate(TARGETS.items()):
             sx0 = seg_x0 + i * seg
             on = self.target == key
             rid = f"target:{key}"
-            self.rect(sx0 + 1, 90, sx0 + seg - 1, 114, fill=AMBER if on else TRACK,
+            self.rect(sx0 + 1, 118, sx0 + seg - 1, 142, fill=AMBER if on else TRACK,
                       outline=AMBER_LO if on else TRACK_EDGE)
-            self.text(sx0 + seg / 2, 102, name, self.f_small, "#ffffff" if on else DIM, anchor="center")
+            self.text(sx0 + seg / 2, 130, name, self.f_small, "#ffffff" if on else DIM, anchor="center")
             if self.hover == rid:
-                self.focus_ring(sx0 + 1, 90, sx0 + seg - 1, 114)
+                self.focus_ring(sx0 + 1, 118, sx0 + seg - 1, 142)
             hint = ("Build the mod from Longshot's own RomFS and write it to Longshot's mods folder."
                     if key == "longshot" else
                     "Build the mod from the extracted update RomFS and install it in the emulator "
                     f"(load/{TITLE_ID}/{MOD_NAME}). Disable any other OoTRR mod there (e.g. OoTRR-menu).")
-            self.add_region((sx0, 88, sx0 + seg, 116), rid, lambda k=key: self.set_target(k), None, hint)
+            self.add_region((sx0, 116, sx0 + seg, 144), rid, lambda k=key: self.set_target(k), None, hint)
         ok = self._game_ok()
         romfs = self._romfs()
         rom_ok = romfs is not None and valid_romfs(romfs)
         game_dir = self.longshot if self.target == "longshot" else self.emu_dir
-        y = 128
+        y = 156
         for label, path, good in (("Game" if self.target == "longshot" else "Emulator", game_dir, ok),
                                   ("RomFS", romfs, rom_ok)):
             self.text(708, y, label, self.f_small, DIM)
@@ -526,43 +713,47 @@ class App:
                         f"Open the emulator's mods folder for the game (load/{TITLE_ID})."))
         for i, (lab, rid, fn, en, hint) in enumerate(buttons):
             bx = 706 + i * (bw + 8)
-            self._small_button((bx, 168, bx + bw, 194), lab, rid, fn, en, hint)
+            self._small_button((bx, 196, bx + bw, 222), lab, rid, fn, en, hint)
 
         # Hint box
-        self._box(690, 214, 1140, 330)
-        self.text(710, 228, self.hint, self.f_row, CREAM, anchor="nw", width=410)
+        self._box(690, 242, 1140, 356)
+        self.text(710, 256, self.hint, self.f_row, CREAM, anchor="nw", width=410)
 
         # Forge box
-        self._box(690, 344, 1140, 560)
+        self._box(690, 368, 1140, 590)
         s, col = self.status
-        self.oval(708, 360, 716, 368, fill=col, outline="")
-        self.text(724, 364, self._short(s, 44), self.f_small, col)
-        self._hash_row(378)
-        self.rect(698, 424, 1132, 552, fill="#1a130b", outline="#33250f")
+        self.oval(708, 384, 716, 392, fill=col, outline="")
+        self.text(724, 388, self._short(s, 44), self.f_small, col)
+        self._hash_row(402)
+        self.rect(698, 448, 1132, 582, fill="#1a130b", outline="#33250f")
 
-        # Install Seed row
-        y = 580
+        # Install Seed and Multiworld, side by side
+        y = 602
         ready = self._ready() and not self.busy
-        hot = self.hover == "install" and ready
-        self.rect(690, y, 975, y + 62, fill=CELL_HI if hot else CELL, outline=CELL_EDGE)
-        self.crest(704, y + 13)
-        self.smallcaps(752, y + 43, "Install Seed", CREAM if self._ready() else DIM)
-        self.rect(975, y, 1140, y + 62, fill=TRACK, outline=TRACK_EDGE)
-        if self.busy:  # amber light sweeping through the track while forging
-            sx = 981 + (self.t * 240) % 170
-            self.rect(max(981, sx - 60), y + 50, min(1134, sx), y + 56, fill=AMBER)
-            self.text(1057, y + 28, "Updating…" if self.updating else "Forging…", self.f_row, AMBER_HI,
-                      anchor="center")
+        label = "Install Seed"
+        if self.busy:
+            label = "Updating\u2026" if self.updating else "Forging\u2026"
         elif self.done_at and self.t - self.done_at < 4 and self.result.get("ok"):
-            self.text(1057, y + 31, "Installed ✓", self.f_row, AMBER_HI, anchor="center")
-        else:
-            self.text(1057, y + 31, "Press Enter" if ready else "Not ready", self.f_row,
-                      ORANGE if ready else FAINT, anchor="center")
+            label = "Installed \u2713"
+        self._big_button((690, y, 911, y + 62), label, "install", self.install, ready, self._ready(),
+                         f"Build the mod and install it for {TARGETS[self.target]} (Enter).")
+        if self.busy:  # amber light sweeping under the label while forging
+            sx = 696 + (self.t * 240) % 260
+            self.rect(max(696, min(905, sx - 60)), y + 52, max(696, min(905, sx)), y + 56, fill=AMBER)
+        self._big_button((919, y, 1140, y + 62), "Multiworld", "multiworld", self.open_multiworld,
+                         not self.updating, not self.updating,
+                         "Host or join a multiworld; hosting uses these settings for your world.")
+
+    def _big_button(self, box, label, rid, fn, enabled, lit, hint):
+        x0, y0, x1, y1 = box
+        hot = self.hover == rid and enabled
+        self.rect(x0, y0, x1, y1, fill=CELL_HI if hot else CELL, outline=CELL_EDGE)
+        self.crest(x0 + 10, y0 + 13)
+        self.smallcaps(x0 + 56, y0 + 40, label, CREAM if lit else DIM)
         if hot:
-            self.focus_ring(690, y, 1140, y + 62)
-        if ready:
-            self.add_region((690, y, 1140, y + 62), "install", self.install, None,
-                            f"Build the mod and install it for {TARGETS[self.target]}.")
+            self.focus_ring(x0, y0, x1, y1)
+        if enabled:
+            self.add_region(box, rid, fn, None, hint)
 
     def _hash_row(self, y):
         """The seed's 5 hash symbols (empty slots until a seed is built)."""
@@ -595,55 +786,21 @@ class App:
             self.add_region(box, rid, fn, None, hint)
 
     def _race_buttons(self):
-        """Copy / paste a settings string, under Install Seed."""
-        for i, (lab, rid, fn, hint) in enumerate((
-                ("Copy Settings", "copy", lambda: self.copy_settings(False),
+        """Copy / paste a settings string and open the spoiler log, under Install Seed."""
+        free = not self.busy
+        for i, (lab, rid, fn, enabled, hint) in enumerate((
+                ("Copy Settings", "copy", lambda: self.copy_settings(False), free,
                  "Copy a short string of these settings to the clipboard, to share them for a race."),
-                ("Copy with Seed", "copyseed", lambda: self.copy_settings(True),
+                ("Copy with Seed", "copyseed", lambda: self.copy_settings(True), free,
                  "Copy these settings and the seed: everyone who pastes it builds exactly the same seed "
                  "(same OoTRR version needed). Install first: the string then carries the seed hash."),
-                ("Paste Settings", "paste", self.paste_settings,
+                ("Paste Settings", "paste", self.paste_settings, free,
                  "Apply a settings string from the clipboard (and its seed, if it has one). If it has the host's "
-                 "seed hash, the app says after the install whether you got the same seed."))):
-            bx = 690 + i * 153
-            self._small_button((bx, 652, bx + 144, 678), lab, rid, fn, not self.busy, hint)
-
-    def _footer(self):
-        if self.new_release:
-            tag = self.new_release["tag"]
-            if updates.packaged_file():
-                label = f"Update to {tag}"
-                what = "Click to download it and restart the app. Your options are kept."
-            else:
-                label = f"Update available: {tag}"
-                what = "Open the release page."
-            self._small_button((50, 693, 300, 717), label, "update", self.start_update, not self.busy,
-                               f"{self.new_release['name']} is out (this app is v{__version__}). {what} Racers must "
-                               "all use the same version.")
-        else:
-            self.text(56, 705, f"OoTRR v{__version__}", self.f_small, FAINT)
-        count = len([i for i in self.values["start_with"].split(",") if i])
-        items = [("Starting Items" + (f" ({count})" if count else ""), "I", "start_items", self.open_start_items,
-                  not self.busy),
-                 ("Multiworld", "+", "multiworld", self.open_multiworld, not self.updating),
-                 ("Spoiler", "X", "spoiler", self.open_spoiler, bool(self.result.get("spoiler"))),
-                 ("Default Settings", "Y", "defaults", lambda: self.apply_preset("Standard"), True),
-                 ("Back", "B", "close", self._close, True)]
-        x = W - 28
-        for label, letter, rid, fn, en in reversed(items):
-            hot = self.hover == rid and en
-            col = "#ffffff" if en else FAINT
-            circle_x = x - 11
-            self.oval(circle_x - 11, 690, circle_x + 11, 712, fill="#fdfdf6" if en else FAINT, outline="")
-            self.text(circle_x, 701, letter, self.f_small, "#222222", anchor="center")
-            tx = circle_x - 18
-            self.text(tx, 701, label, self.f_footer, col, anchor="e")
-            w = self.width_of(self.f_footer, label) + 56
-            if hot:
-                self.rect(x - w, 686, x + 4, 716, outline="#fdfdf6")
-            if en:
-                self.add_region((x - w, 686, x + 4, 716), rid, fn, None, None)
-            x -= w + 14
+                 "seed hash, the app says after the install whether you got the same seed."),
+                ("Spoiler Log", "spoiler", self.open_spoiler, bool(self.result.get("spoiler")),
+                 "Open the spoiler log of the installed seed."))):
+            bx = 690 + i * 114
+            self._small_button((bx, 674, bx + 108, 700), lab, rid, fn, enabled, hint)
 
     # ---- state helpers --------------------------------------------------------------------------------------
     def _romfs(self) -> Path | None:
@@ -686,7 +843,8 @@ class App:
 
     def _motion(self, e):
         r = self._hit(e)
-        self._set_hover(r["id"] if r else None, (r["hint"] or DEFAULT_HINT) if r else DEFAULT_HINT)
+        default = self._default_hint()
+        self._set_hover(r["id"] if r else None, (r["hint"] or default) if r else default)
 
     def _set_hover(self, rid, hint=DEFAULT_HINT):
         if rid != self.hover or hint != self.hint:
@@ -718,11 +876,8 @@ class App:
             self.values[count] = min(self.values[count], BRIDGE_MAX[self.values[name]])
         self.preset = "Custom"
 
-    def next_page(self, d=1):
-        self.page = (self.page + d) % len(PAGES)
-
     def apply_preset(self, name):
-        self.values = settings_mod.defaults()
+        self.values = settings_ui.defaults()
         self.values.update(PRESETS[name])
         self.preset = name
 
@@ -730,6 +885,7 @@ class App:
         if with_seed and not self.seed_var.get().strip():
             self.roll()
         seed = self.seed_var.get().strip() if with_seed else None
+        self._keep_secret(seed or "")
         try:
             s = race.encode(self.values, seed)
             # the hash of the installed seed, if it was built from these very settings and seed
@@ -755,16 +911,17 @@ class App:
             self.status = ("Not a valid settings string", RED)
             self.log_line(f"Paste Settings: {exc}.\n")
             return
-        defaults = settings_mod.defaults()
-        values.update({k: defaults[k] for k in settings_ui.BREAKABLES_HIDDEN})  # hidden for now: always off
+        defaults = settings_ui.defaults()
+        # hidden settings, whatever the string says: breakables off for now, and the forced values
+        values.update({k: defaults[k] for k in (*settings_ui.BREAKABLES_HIDDEN, *settings_ui.FORCED)})
         self.values = values
-        self.preset = next((n for n, over in PRESETS.items() if {**settings_mod.defaults(), **over} == values),
-                           "Custom")
+        self.preset = next((n for n, over in PRESETS.items() if {**defaults, **over} == values), "Custom")
         if seed is not None:
             self.seed_var.set(seed)
         self.result = {}
         self.expected = (race.encode(values, seed), seed_hash) if seed_hash else None
         self.status = ("Settings and seed pasted" if seed is not None else "Settings pasted", AMBER_HI)
+        self._keep_secret(seed or "")
         self.log_line(f"Pasted {''.join(text.split()).upper()}" + (f" (seed {seed})" if seed else "") + ".\n")
         if seed_hash:
             self.log_line("Press Install Seed: the app will check that you get the host's seed.\n")
@@ -815,24 +972,6 @@ class App:
     def open_spoiler(self):
         if self.result.get("spoiler"):
             open_path(self.result["spoiler"])
-
-    def open_start_items(self):
-        """Items Link has from the new game (setting start_with); they leave the item pool."""
-        win = getattr(self, "_items_window", None)
-        if self.busy:
-            return
-        if win is not None and win.winfo_exists():
-            win.lift()
-            return
-        chosen = [i for i in self.values["start_with"].split(",") if i]
-
-        def changed():
-            self.values["start_with"] = settings_mod._coerce("start_with", chosen)
-            self.preset = "Custom"
-            self.draw()
-
-        self._items_window = start_items.dialog(self.root, chosen, changed)
-        self._items_window.grab_set()  # the settings must not change under the window
 
     def open_multiworld(self):
         """Host or join a multiworld (tools.mw_app), with these settings for every player when hosting."""
@@ -943,9 +1082,9 @@ class App:
             code = None
         self.busy, self.result = True, {}
         self.status = ("Forging the seed…", AMBER_HI)
-        self.log.configure(state="normal")
-        self.log.delete("1.0", "end")
-        self.log.configure(state="disabled")
+        self.log_parts.clear()
+        self._show_log()
+        self._keep_secret(seed)
         self.log_line(f"Seed {seed}\n")
         self._save_cfg()
         mods.mkdir(parents=True, exist_ok=True)
@@ -991,7 +1130,7 @@ class App:
                     self.new_release = data
                     if data:
                         self.log_line(f"{data['name']} is available (this app is v{__version__}): see the "
-                                      "button at the bottom left.\n")
+                                      "button at the top right.\n")
                     if not self.busy:
                         self.draw()
                 else:
