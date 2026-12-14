@@ -96,7 +96,8 @@ DEFAULT_HINT = "Left-click a row to change it, right-click to go back. Hover a r
 ITEMS_HINT = ("Items Link has from a new game, several copies allowed; they leave the item pool. Double-click an item "
               "to add or remove it.")
 COLOURS_HINT = ("Colours of Link's gear, effects and HUD, for your game only: they change neither the seed nor the race hash. Click to "
-                "pick a colour, right-click to get the original one back.")
+                "pick a colour; right-click: Random (drawn when the seed is built), then the original colour.")
+COLOURS_DIR = APP_DIR / "colours"  # colour sets saved by the player (Save / Load)
 
 
 def pretty(name, value) -> str:
@@ -109,6 +110,34 @@ def mix(a, b, t):
 
 def hexc(c) -> str:
     return "#%02x%02x%02x" % c
+
+
+def valid_colours(saved: dict) -> dict[str, str]:
+    """{part: "#RRGGBB" or "random"} kept from saved colours: unknown parts and bad values are dropped."""
+    saved = dict(saved or {})
+    if "kokiri_tunic" in saved:  # one colour for the whole Kokiri Tunic before 0.37
+        value = saved.pop("kokiri_tunic")
+        saved.setdefault("kokiri_cloth", value)
+        saved.setdefault("kokiri_vest", value)
+    colours = {}
+    for part, value in saved.items():
+        with contextlib.suppress(ValueError, TypeError, AttributeError):
+            cosmetics.parse([f"{part}={value}"])
+            colours[part] = cosmetics.RANDOM if value.lower() == cosmetics.RANDOM else value.upper()
+    return colours
+
+
+def read_colours(path: Path) -> dict[str, str]:
+    """Colours saved by the app's Save… button (or a plain {part: colour} object)."""
+    data = json.loads(path.read_text(encoding="utf-8-sig"))
+    if isinstance(data, dict) and isinstance(data.get("colours"), dict):
+        data = data["colours"]
+    if not isinstance(data, dict):
+        raise ValueError("not a colour set")
+    colours = valid_colours(data)
+    if data and not colours:
+        raise ValueError("no known part")
+    return colours
 
 
 class QueueWriter:
@@ -150,11 +179,8 @@ class App:
                 with contextlib.suppress(Exception):
                     self.values[k] = settings_mod._coerce(k, v)
         self.preset = self.cfg.get("preset", "Standard")
-        self.colours: dict[str, str] = {}  # part of ootrr.cosmetics -> "#RRGGBB"
-        for part, value in (self.cfg.get("colours") or {}).items():
-            with contextlib.suppress(ValueError, TypeError):
-                cosmetics.parse([f"{part}={value}"])
-                self.colours[part] = value
+        # part of ootrr.cosmetics -> "#RRGGBB" or "random" (drawn when the seed is built)
+        self.colours: dict[str, str] = valid_colours(self.cfg.get("colours") or {})
         self.longshot = saved_longshot(self.cfg.get("longshot"))
         # a RomFS saved inside a Longshot version the launcher has since deleted is dropped (default: the game's own)
         self.romfs_override = Path(self.cfg["romfs"]) if self.cfg.get("romfs") and valid_romfs(Path(self.cfg["romfs"])) else None
@@ -476,27 +502,39 @@ class App:
     def _colours_page(self):
         """One row per part, two columns: its name, then its colour (or "Original")."""
         rows = (len(cosmetics.PARTS) + 1) // 2
+        step = min(36, (640 - 27 - (ROW_Y - 4)) // max(rows - 1, 1))  # every row above the buttons
+        h = min(31, step - 4)  # row height
         for i, (part, info) in enumerate(cosmetics.PARTS.items()):
-            x, y = 60 + (i // rows) * 290, ROW_Y - 4 + (i % rows) * 36  # 11 rows fit above the buttons
+            x, y = 60 + (i // rows) * 290, ROW_Y - 4 + (i % rows) * step
             rid = f"colour:{part}"
             value = self.colours.get(part)
-            self.rect(x, y, x + 188, y + 31, fill=CELL, outline=CELL_EDGE)
-            self.text(x + 10, y + 16, info.short, self.f_small, CREAM)
-            self.rect(x + 188, y, x + 280, y + 31, fill=TRACK, outline=TRACK_EDGE)
-            if value:
-                self.rect(x + 194, y + 5, x + 274, y + 26, fill=value, outline=CELL_EDGE)
+            self.rect(x, y, x + 188, y + h, fill=CELL, outline=CELL_EDGE)
+            self.text(x + 10, y + h / 2 + 0.5, info.short, self.f_small, CREAM)
+            self.rect(x + 188, y, x + 280, y + h, fill=TRACK, outline=TRACK_EDGE)
+            if value == cosmetics.RANDOM:
+                self.text(x + 234, y + h / 2 + 0.5, "Random", self.f_small, AMBER_HI, anchor="center")
+            elif value:
+                self.rect(x + 194, y + 4, x + 274, y + h - 4, fill=value, outline=CELL_EDGE)
             else:
-                self.text(x + 234, y + 16, "Original", self.f_small, DIM, anchor="center")
+                self.text(x + 234, y + h / 2 + 0.5, "Original", self.f_small, DIM, anchor="center")
             if self.hover == rid:
-                self.focus_ring(x, y, x + 280, y + 31)
-            self.add_region((x, y, x + 280, y + 31), rid, lambda p=part: self.pick_colour(p),
+                self.focus_ring(x, y, x + 280, y + h)
+            self.add_region((x, y, x + 280, y + h), rid, lambda p=part: self.pick_colour(p),
                             lambda p=part: self.clear_colour(p), f"{info.label}. {COLOURS_HINT}")
         for box, label, rid, fn, hint in (
-                ((70, 650, 340, 684), "Random Colours", "random_colours", self.random_colours,
-                 "Draw a colour for every part."),
-                ((350, 650, 620, 684), "Original Colours", "no_colours", self.reset_colours,
-                 "Put every part back to the game's colours.")):
-            self._small_button(box, label, rid, fn, not self.busy, hint)
+                ((70, 650, 172, 684), "All Random", "random_colours", self.random_colours,
+                 "Every part Random: its colour is drawn when the seed is built (the same seed draws the same "
+                 "colours)."),
+                ((182, 650, 284, 684), "Original", "no_colours", self.reset_colours,
+                 "Put every part back to the game's colours."),
+                ((294, 650, 396, 684), "Save…", "save_colours", self.save_colours,
+                 "Save these colours to a file, to use them again later or share them."),
+                ((406, 650, 508, 684), "Load…", "load_colours", self.load_colours,
+                 "Load colours saved with Save… (parts the file does not name get their original colour)."),
+                ((518, 650, 620, 684), "3D Preview", "preview", self.open_preview,
+                 "Show Link with these colours, in 3D (drag to turn him). His clothes only: not the swords, "
+                 "shield, bombs, effects nor the HUD.")):
+            self._small_button(box, label, rid, fn, not self.busy or rid == "preview", hint)
 
     def pick_colour(self, part: str):
         from tkinter import colorchooser
@@ -509,11 +547,46 @@ class App:
             self._save_cfg()
 
     def clear_colour(self, part: str):
-        if not self.busy and self.colours.pop(part, None):
-            self._save_cfg()
+        """Right-click: a colour (or the original one) becomes Random, Random becomes the original colour."""
+        if self.busy:
+            return
+        if self.colours.get(part) == cosmetics.RANDOM:
+            del self.colours[part]
+        else:
+            self.colours[part] = cosmetics.RANDOM
+        self._save_cfg()
 
     def random_colours(self):
-        self.colours = {part: f"#{secrets.randbelow(1 << 24):06X}" for part in cosmetics.PARTS}
+        self.colours = {part: cosmetics.RANDOM for part in cosmetics.PARTS}
+        self._save_cfg()
+
+    def save_colours(self):
+        from tkinter import filedialog
+        if self.busy:
+            return
+        COLOURS_DIR.mkdir(parents=True, exist_ok=True)
+        path = filedialog.asksaveasfilename(parent=self.root, title="Save the colours", initialdir=str(COLOURS_DIR),
+                                            defaultextension=".json", filetypes=[("OoTRR colours", "*.json")])
+        if path:
+            Path(path).write_text(json.dumps({"ootrr_colours": 1, "colours": self.colours}, indent=2),
+                                  encoding="utf-8")
+            self.log_line(f"Colours saved: {path}\n")
+
+    def load_colours(self):
+        from tkinter import filedialog, messagebox
+        if self.busy:
+            return
+        COLOURS_DIR.mkdir(parents=True, exist_ok=True)
+        path = filedialog.askopenfilename(parent=self.root, title="Load colours", initialdir=str(COLOURS_DIR),
+                                          filetypes=[("OoTRR colours", "*.json"), ("All files", "*.*")])
+        if not path:
+            return
+        try:
+            colours = read_colours(Path(path))
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("Load colours", f"This file holds no OoTRR colours:\n{exc}", parent=self.root)
+            return
+        self.colours = colours
         self._save_cfg()
 
     def reset_colours(self):
@@ -1034,6 +1107,16 @@ class App:
     def open_spoiler(self):
         if self.result.get("spoiler"):
             open_path(self.result["spoiler"])
+
+    def open_preview(self):
+        """Link with the Colours tab's colours (tools.preview_window), following them as they change."""
+        win = getattr(self, "_preview_window", None)
+        if win is not None and win.root.winfo_exists():
+            win.root.lift()
+            return
+        from .preview_window import PreviewWindow
+        self._preview_window = PreviewWindow(
+            self.root, lambda: dict(self.colours), self._romfs, getattr(self, "_icon", None))
 
     def open_multiworld(self):
         """Host or join a multiworld (tools.mw_app), with these settings for every player when hosting."""

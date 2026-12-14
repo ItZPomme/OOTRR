@@ -19,7 +19,7 @@ Not part of the settings nor of the seed: two players of the same race can use d
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 import struct
 
@@ -38,6 +38,16 @@ class Constant:
 
 
 @dataclass(frozen=True)
+class Region:
+    """Where a part is in a texture shared with other parts: the texels the UVs of some shapes of Link's model
+    cover (their triangles whose centre is at a height in `y`, metres), see preview3d.uv_mask."""
+
+    age: str  # preview3d.MODELS key
+    shapes: tuple[str, ...]  # shape name prefixes
+    y: tuple[float, float] = (-10.0, 10.0)
+
+
+@dataclass(frozen=True)
 class Part:
     short: str  # name in the app's list
     label: str
@@ -47,9 +57,12 @@ class Part:
     constants: tuple[Constant, ...] = ()
     effects: tuple[tuple[str, tuple[str, ...]], ...] = ()  # (effect file, names of its effect sets)
     ui: tuple[str, ...] = ()  # textures of UI_TEXTURES; the first one sets the reference shade
+    regions: tuple[Region, ...] = ()  # in the textures these shapes use, only their texels (others: everywhere)
 
 
 GREEN, BLUE = (50.0, 175.0), (195.0, 270.0)
+LEATHER = (12.0, 45.0)  # brown, not the red wraps nor the yellow fur
+CHILD_LEATHER = "Mt_Leather_Player_Child_Alb"  # the child's boots, belts and pouch: one texture
 
 
 def _effect(short: str, label: str, *patterns: str, also: tuple = ()) -> Part:
@@ -58,10 +71,21 @@ def _effect(short: str, label: str, *patterns: str, also: tuple = ()) -> Part:
 UI_TEXTURES = "UI/Layout2Archive/Common.Product.100.Nin_Ounce_NVN2.bntx.zs"
 
 PARTS = {
-    "kokiri_tunic": Part("Kokiri Tunic", "Kokiri Tunic (and cap)", (
-        "Mt_Vest_Player_Adult_Alb", "Mt_Angin_Acs_Player_Adult_Alb", "Mt_Vest_Player_Child_Alb",
-        "Mt_Cloth_Parts_Player_Child_Alb", "Mt_PantsParts_Player_Child_Alb", "Angin_Tile_A_Alb",
-        "Angin_Tile_A_Dark_Alb"), GREEN),
+    # the cloth (tiled texture, with the hems): cap's tip, sleeves, shirt and skirt; the vest's atlas also paints
+    # the top of the cap (adult and child)
+    "kokiri_cloth": Part("Kokiri Tunic (cloth)", "Kokiri Tunic: cloth (cap, sleeves, skirt)", (
+        "Angin_Tile_A_Alb", "Angin_Tile_A_Dark_Alb", "Mt_Angin_Acs_Player_Adult_Alb",
+        "Mt_Cloth_Parts_Player_Child_Alb", "Mt_PantsParts_Player_Child_Alb"), GREEN),
+    "kokiri_vest": Part("Kokiri Tunic (vest)", "Kokiri Tunic: vest (and the top of the cap)", (
+        "Mt_Vest_Player_Adult_Alb", "Mt_Vest_Player_Child_Alb"), GREEN),
+    # with the gauntlets on, Link's gloves are the gauntlets' models (one glove texture for both)
+    "gloves": Part("Gloves", "Gloves (adult)", (
+        "Mt_Glove_Player_Adult_Alb", "Mt_Glove_Armor_Adult_Gauntlet_Silver_Alb"), LEATHER, 0.15),
+    "boots": Part("Boots", "Boots", ("Mt_Boots_Player_Adult_Alb", CHILD_LEATHER), LEATHER, 0.15,
+                  regions=(Region("child", ("Boots_Cover",), (-1.0, 0.3)),)),
+    "belts": Part("Belts", "Belts and straps (and the red belt)", ("Mt_Leater_Upper_Player_Adult_Alb", CHILD_LEATHER),
+                  (340.0, 45.0), 0.15,
+                  regions=(Region("child", ("Boots_Cover",), (0.4, 0.75)), Region("child", ("ShoulderBelt",)))),
     "goron_tunic": Part("Goron Tunic", "Goron Tunic", (
         "Mt_Vest_Armor_Adult_Goron_Alb", "Mt_Angin_Armor_Adult_Goron_Alb", "Mt_Inner_Armor_Adult_Goron_Alb"),
         (325.0, 16.0), 0.2),
@@ -73,6 +97,16 @@ PARTS = {
             Constant("Weapon_Sword_Master", "Mt_Weapon_Sword_Master", 0x1B0, (0.0225, 0.3182, 0.4024)),)),
     "master_sword_blade": Part("Master Sword blade", "Master Sword (blade)", ("Mt_Weapon_Sword_Master_Alb",), None),
     "kokiri_sword_blade": Part("Kokiri Sword blade", "Kokiri Sword (blade)", ("Mt_Weapon_Sword_Kokiri_Alb",), None),
+    "slingshot": Part("Fairy Slingshot", "Fairy Slingshot (wood)", ("Mt_Weapon_Range_SlingShot_Alb",), (12.0, 50.0),
+                      0.25),
+    # the boomerang's stripes are its own albedo times a colour constant (dark purple, brown, teal): they follow
+    "boomerang": Part("Boomerang", "Boomerang (wood)", ("Mt_Item_Boomerang_Alb",), (12.0, 50.0), 0.25),
+    "bow": Part("Fairy Bow", "Fairy Bow (wood)", ("Mt_Weapon_Range_Bow_Alb",), (12.0, 50.0), 0.25),
+    "hookshot": Part("Hookshot", "Hookshot and Longshot (purple and blue)", ("Mt_Body_Item_Hookshot_Alb",),
+                     (190.0, 335.0), 0.15),
+    "hammer": Part("Megaton Hammer", "Megaton Hammer", ("Mt_Item_Hammer_Alb",), (12.0, 50.0), 0.15),
+    "skulltula_token": Part("Skulltula Tokens", "Gold Skulltula Tokens", ("Mt_Obj_Token_Gold_Alb",), (10.0, 65.0),
+                            0.1),
     "hylian_shield": Part("Hylian Shield", "Hylian Shield (blue field)", ("Mt_Weapon_Shield_Hylian_Alb",), BLUE),
     "bomb": Part("Bombs", "Bombs", ("Mt_Obj_Bomb_Alb",), (200.0, 275.0)),
     "bombchu": Part("Bombchu (blue)", "Bombchu (blue)", ("Mt_Item_Bombchu_Alb",), (200.0, 275.0)),
@@ -80,10 +114,18 @@ PARTS = {
     "spin_attack": _effect("Spin Attack", "Spin Attack (release)", "Ply_Attack_Rotation_*"),
     "spin_charge": _effect("Spin charge", "Spin Attack charge (first level)", "Ply_ChargeLv2_*"),
     "spin_charge_full": _effect("Great Spin charge", "Spin Attack charge (second level)", "Ply_ChargeLv3_*"),
-    "navi": _effect("Navi", "Navi", "Npc_Navi_Wait_*", "Npc_Navi_Trail_00", "Npc_Navi_Attention_*",
-                    "Npc_Navi_Talk_00", also=(("Dm_Npc_Navi", ("Npc_Navi_*",)),)),
-    "navi_target": _effect("Navi on a target", "Navi locked on a target", "Npc_Navi_LockOn_*",
-                           "Npc_Navi_Trail_01", "Npc_Navi_Talk_01"),
+    # Navi's ball is her model (Npc_Navi; Dm_Npc_Navi in cutscenes): the colour constant of its body materials sets
+    # it, over a plain pale albedo and a grey fur texture; a red albedo is swapped in by the model's animations (when
+    # she targets an enemy?). Her effects (Npc_Navi_Wait_*, Trail_00, Attention_*, Talk_00) only make the light she
+    # casts around her: left white (the player's choice)
+    "navi": Part("Navi", "Navi", ("Npc_Navi_Body_Alb.00", "Mt_Body_Npc_Navi2_Alb"), None, constants=(
+                        Constant("Npc_Navi", "Mt_Body", 0x1C0, (0.731, 0.677, 0.595)),
+                        Constant("Npc_Navi", "Mt_Body_AlphaMask", 0x1C0, (0.731, 0.677, 0.595)),
+                        Constant("Npc_Navi.Dm_Npc_Navi", "Mt_Body_Dm", 0x1C0, (0.72, 0.67, 0.59)),
+                        Constant("Npc_Navi.Dm_Npc_Navi", "Mt_Hair_Dm", 0x1C0, (0.72, 0.67, 0.59)))),
+    "navi_target": replace(_effect("Navi on a target", "Navi locked on a target", "Npc_Navi_LockOn_*",
+                                   "Npc_Navi_Trail_01", "Npc_Navi_Talk_01"),
+                           textures=("Npc_Navi_Body_Alb.01",), hue=(340.0, 20.0)),
     "bomb_fuse": _effect("Bomb fuse", "Lit bomb sparks", "Wpn_Bomb_Lit_*"),
     "bombchu_trail": _effect("Bombchu trail", "Bombchu trail", "Wpn_Trail_Bombchu_*"),
     "dins_fire": _effect("Din's Fire", "Din's Fire", "Ply_Magic_DinFire_*"),
@@ -101,18 +143,44 @@ PRIVATE_TEXTURES = {"Angin_Tile_A_Alb": "Angin_Tile_Y_Alb", "Angin_Tile_A_Dark_A
 PRIVATE_MODELS = ("Player_Adult", "Player_Child", "Player_Child_Op")
 
 
-def parse(entries: list[str] | None) -> dict[str, tuple[int, int, int]]:
-    """`PART=#RRGGBB` command line values -> {part: (r, g, b)}."""
+RANDOM = "random"  # value of a part whose colour the seed draws (`--color PART=random`)
+
+
+def parse(entries: list[str] | None) -> dict[str, tuple[int, int, int] | str]:
+    """`PART=#RRGGBB` (or `PART=random`) command line values -> {part: (r, g, b) or RANDOM}."""
     colours = {}
     for entry in entries or []:
         part, _, value = entry.partition("=")
         part, value = part.strip(), value.strip().lstrip("#")
         if part not in PARTS:
             raise ValueError(f"unknown part {part!r} (one of: {', '.join(PARTS)})")
+        if value.lower() == RANDOM:
+            colours[part] = RANDOM
+            continue
         if not re.fullmatch(r"[0-9a-fA-F]{6}", value):
-            raise ValueError(f"{part}: a colour is written #RRGGBB")
+            raise ValueError(f"{part}: a colour is written #RRGGBB (or random)")
         colours[part] = tuple(bytes.fromhex(value))
     return colours
+
+
+def random_colour(seed: int, part: str) -> tuple[int, int, int]:
+    """The colour the seed draws for a part: a lively one (no grey, no near-black), the same for the same seed;
+    its own generator per part, so neither the other parts nor the logic change it."""
+    import colorsys
+    import random
+    rng = random.Random(f"ootrr-colour:{seed}:{part}")
+    hue, sat, val = rng.random(), rng.uniform(0.45, 1.0), rng.uniform(0.55, 1.0)
+    return tuple(round(c * 255) for c in colorsys.hsv_to_rgb(hue, sat, val))
+
+
+def resolve(colours: dict, seed: int) -> dict[str, tuple[int, int, int]]:
+    """Parts set to RANDOM get the colour the seed draws for them."""
+    return {part: random_colour(seed, part) if value == RANDOM else value for part, value in colours.items()}
+
+
+def model_file(name: str) -> str:
+    """File of a model in Model/: `<name>.<name>`, or `<project>.<model>` when the name has a dot."""
+    return f"{name if '.' in name else f'{name}.{name}'}.bfres.zs"
 
 
 def romfs_files() -> set[str]:
@@ -121,7 +189,7 @@ def romfs_files() -> set[str]:
     models = {*PRIVATE_MODELS, *(c.model for p in PARTS.values() for c in p.constants)}
     names |= {effect_file(e) for p in PARTS.values() for e, _ in p.effects}
     names.add(UI_TEXTURES)
-    return names | {f"Model/{m}.{m}.bfres.zs" for m in models}
+    return names | {f"Model/{model_file(m)}" for m in models}
 
 
 # ---- pixels ---------------------------------------------------------------------------------------------------------
@@ -146,12 +214,15 @@ def mask_of(rgb, part: Part):
 
 
 def recolour(rgb, edits):
-    """`edits`: (part, target colour, reference luma). Returns (new pixels, changed mask)."""
+    """`edits`: (part, target colour, reference luma[, where: bool array shaped like the pixels, the part's
+    region]). Returns (new pixels, changed mask)."""
     import numpy as np
     out = rgb.copy()
     changed = np.zeros(rgb.shape[:-1], bool)
-    for part, target, reference in edits:
+    for part, target, reference, *where in edits:
         mask = mask_of(rgb, part) & ~changed
+        if where and where[0] is not None:
+            mask &= where[0]
         shade = (rgb[mask] @ np.array(LUMA, np.float32)) / max(reference, 1.0)
         out[mask] = np.clip(shade[:, None] * np.array(target, np.float32), 0, 255)
         changed |= mask
@@ -196,6 +267,35 @@ def recolour_bc1(blocks, edits, always_four: bool):
     return out
 
 
+def fit(where, rows: int, cols: int):
+    """A texture-space mask resampled (nearest) to rows x cols; None stays None."""
+    import numpy as np
+    if where is None:
+        return None
+    r = np.minimum((np.arange(rows) + 0.5) * where.shape[0] / rows, where.shape[0] - 1).astype(np.int64)
+    c = np.minimum((np.arange(cols) + 0.5) * where.shape[1] / cols, where.shape[1] - 1).astype(np.int64)
+    return where[r][:, c]
+
+
+def region_masks(romfs: Path, codec, part: Part, cache: dict | None = None) -> dict[str, object]:
+    """Texture name -> texel mask of the part's regions in it (textures without a region are not listed)."""
+    import numpy as np
+    from . import preview3d
+    cache = {} if cache is None else cache
+    masks: dict[str, object] = {}
+    for region in part.regions:
+        if region.age not in cache:
+            cache[region.age] = preview3d.load(romfs, region.age, codec, hidden=True)
+        for draw in cache[region.age]:
+            if not draw.shape.startswith(region.shapes) or draw.texture not in part.textures:
+                continue
+            height = draw.positions[draw.triangles].mean(1)[:, 1]
+            pick = np.nonzero((height >= region.y[0]) & (height <= region.y[1]))[0]
+            mask = preview3d.uv_mask(draw, pick)
+            masks[draw.texture] = masks[draw.texture] | mask if draw.texture in masks else mask
+    return masks
+
+
 # ---- textures -------------------------------------------------------------------------------------------------------
 
 ASTC_QUALITY = 60.0  # astcenc "medium"
@@ -236,8 +336,8 @@ class Image:
         context.decompress(blocks.tobytes(), image, swizzle)
         return np.frombuffer(image.data, np.uint8).reshape(mip.height, mip.width, 4)
 
-    def reference(self, part: Part) -> tuple[float, int]:
-        """(sum of the lumas, count) of the part's pixels in the first mip."""
+    def reference(self, part: Part, where=None) -> tuple[float, int]:
+        """(sum of the lumas, count) of the part's pixels in the first mip (in `where`, a texel mask)."""
         import numpy as np
         mip = self.tex.mips[0]
         blocks = self.data[self.offsets(mip)]
@@ -246,6 +346,9 @@ class Image:
         else:
             rgb = _expand565(blocks[:, -8:-4].copy().view("<u2"))
         mask = mask_of(rgb, part)
+        if where is not None:
+            mask &= (fit(where, mip.height, mip.width) if self.kind in bntx.ASTC
+                     else fit(where, mip.blocks_y, mip.blocks_x).reshape(-1, 1))
         return float((rgb[mask] @ np.array(LUMA, np.float32)).sum()), int(mask.sum())
 
     def apply(self, edits) -> None:
@@ -255,13 +358,18 @@ class Image:
         for mip in self.tex.mips:
             where = self.offsets(mip)
             blocks = self.data[where]
+            if self.kind in bntx.ASTC:
+                mip_edits = [(p, t, r, fit(w[0] if w else None, mip.height, mip.width)) for p, t, r, *w in edits]
+            else:
+                mip_edits = [(p, t, r, None if not w or w[0] is None else
+                              fit(w[0], mip.blocks_y, mip.blocks_x).reshape(-1, 1)) for p, t, r, *w in edits]
             if self.kind == bntx.BC1:
-                new = recolour_bc1(blocks, edits, False)
+                new = recolour_bc1(blocks, mip_edits, False)
             elif self.kind == bntx.BC3:
                 new = blocks.copy()
-                new[:, 8:] = recolour_bc1(blocks[:, 8:], edits, True)
+                new[:, 8:] = recolour_bc1(blocks[:, 8:], mip_edits, True)
             else:
-                new = self._recolour_astc(mip, blocks, edits)
+                new = self._recolour_astc(mip, blocks, mip_edits)
             self.data[where] = new
 
     def _recolour_astc(self, mip: bntx.Mip, blocks, edits):
@@ -355,18 +463,20 @@ def write(romfs: Path, out_romfs: Path, codec, restbl, colours: dict[str, tuple[
         return []
     images: dict[str, Image] = {}
     edits: dict[str, list] = {}
+    link_models: dict = {}  # preview3d draws of Link's models, read once for the regions
     for part_name, target in colours.items():
         part = PARTS[part_name]
+        where = region_masks(romfs, codec, part, link_models)
         total, count = 0.0, 0
         for name in part.textures:
             if name not in images:
                 images[name] = Image(codec.decompress(romfs / "Tex" / f"{name}.bntx.zs"))
-            luma, pixels = images[name].reference(part)
+            luma, pixels = images[name].reference(part, where.get(name))
             total, count = total + luma, count + pixels
         if part.textures and not count:
             raise ValueError(f"{part_name}: no pixel of this part found (another version of the game?)")
         for name in part.textures:
-            edits.setdefault(name, []).append((part, target, total / count))
+            edits.setdefault(name, []).append((part, target, total / count, where.get(name)))
     _write_effects(romfs, out_romfs, codec, colours)
     _write_ui(romfs, out_romfs, codec, colours)
     renamed = {}
@@ -381,7 +491,7 @@ def write(romfs: Path, out_romfs: Path, codec, restbl, colours: dict[str, tuple[
 
     def model(name: str) -> bytes:
         if name not in models:
-            rel = Path("Model") / f"{name}.{name}.bfres.zs"
+            rel = Path("Model") / model_file(name)
             source = out_romfs / rel if (out_romfs / rel).is_file() else romfs / rel
             models[name] = codec.decompress(source)
         return models[name]
@@ -395,7 +505,7 @@ def write(romfs: Path, out_romfs: Path, codec, restbl, colours: dict[str, tuple[
         for constant in PARTS[part_name].constants:
             models[constant.model] = set_constant(model(constant.model), constant, target)
     for name, raw in models.items():
-        _save(out_romfs / "Model" / f"{name}.{name}.bfres.zs", raw, codec)
+        _save(out_romfs / "Model" / model_file(name), raw, codec)
     return [f"Colours: {', '.join(f'{n} #{bytes(c).hex().upper()}' for n, c in colours.items())}"]
 
 

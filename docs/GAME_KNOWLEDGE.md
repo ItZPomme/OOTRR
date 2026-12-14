@@ -1634,12 +1634,34 @@ frozen with his gift, Ice Cavern reached over the kept ice sheet, lake still ful
   is the exception, below). `Angin_Tile_A_Alb` /
   `_Dark_Alb` (the cap's cloth) are shared with Mido, Dark Link and the fairy ocarina's holder: Link gets renamed
   copies.
+- **[game]** (2026-12-14) Kokiri Tunic textures: `Angin_Tile_A_Alb` (tiled cloth) paints the adult's cap tip, sleeves
+  and skirt and the child's shirt, collar, sleeves, skirt and cap tip; `Mt_Vest_Player_Adult_Alb` (atlas) the adult's
+  quilted vest **and the top of his cap** (shape `Hood_A`), `Mt_Vest_Player_Child_Alb` the child's vest and the top
+  of his cap; `Mt_Angin_Acs_Player_Adult_Alb` / `Mt_Cloth_Parts_Player_Child_Alb` the hems and cords
+  (`Mt_PantsParts_Player_Child_Alb` not seen). The cap shares its textures and meshes with the tunic:
+  the vertex colour `_c1` is ignored by the shader, and moving the cap's triangles into new shapes with copied
+  materials (new arrays at the end of the model) lost the torso and blackened part of the cap. Hence two colours:
+  `kokiri_cloth` and `kokiri_vest`. The armour's hiding of Link's own clothes goes by material names
+  (`EquipmentUserParam.HiddenMaterialGroupList`, `G_Angin` = `Mt_Angin`...).
+- **[game]** Leather (2026-12-15, Longshot, adult and child): adult gloves `Mt_Glove_Player_Adult_Alb`, boots
+  `Mt_Boots_Player_Adult_Alb`, belts and the red belt `Mt_Leater_Upper_Player_Adult_Alb` (also Dark Link's and
+  `Obj_Armor_Adult_Normal`); the child's boots, belts and pouch share `Mt_Leather_Player_Child_Alb`, mostly through one shape (`Boots_Cover`: boots below
+  0.25 m, belt and pouch around 0.45-0.65 m). Colours there are limited to the texels the shape's triangles at those
+  heights cover (`cosmetics.Region`, UV footprint drawn by `preview3d.uv_mask`). Each atlas also holds red wraps and
+  yellow fur, left alone by the brown hue range.
 - **[files]** Effects: `Effect/<name>.Nin_Ounce_NVN2.vsetb.byml.zs` = BYML `{Esets: names, PtclBin, Textures}`;
   colours are edited in `PtclBin` (`ootrr/formats/vfx.py`, `docs/FORMATS.md`). In `static`: spin attack
   `Ply_Attack_Rotation_00/01` (+ `_Light`), sword charge `Ply_ChargeLv2_*` / `Lv3_*`, Navi `Npc_Navi_*`, spells
   `Ply_Magic_DinFire_*` / `FaroreWind_*` / `NayruLove_*` (+ `Chm_Magic_Item_NayruLove_00`), lit bomb
   `Wpn_Bomb_Lit_*`, Bombchu trail `Wpn_Trail_Bombchu_00`; sword blur in `Weapon_Sword_<name>`. Navi also in
   `Dm_Npc_Navi` (cutscenes).
+- **[game]** (2026-12-15) Navi's ball is not an effect but her model `Npc_Navi` (`Npc_Navi.Dm_Npc_Navi` in
+  cutscenes): its colour is the constant at +0x1C0 of the parameters of `Mt_Body` / `Mt_Body_AlphaMask`
+  ((0.731, 0.677, 0.595); `Mt_Body_Dm` / `Mt_Hair_Dm` (0.72, 0.67, 0.59)), over a plain albedo
+  (`Npc_Navi_Body_Alb.00`). Recolouring the textures alone left it white; with the constant it turned green.
+  `Npc_Navi_Body_Alb.01` (red) is not named by the models: swapped in by an animation (when she targets an
+  enemy?, not seen yet). Her effects (`Npc_Navi_Wait_*`...) only make the light around her: the `navi`
+  colour leaves them white (a coloured light on the scenery was not liked).
 - **[game]** (2026-12-14) Editing the colour values of the data changes the effects' **lights** only (red ground
   light of the spin attack, green light of Navi). The particle colours are compiled into the file's shaders
   (`BNSH`); with those constants rewritten too (`vfx.patch_shaders`), the spin attack's swirl turned red. The sets are

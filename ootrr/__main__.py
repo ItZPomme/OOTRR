@@ -366,7 +366,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--mod-name", default="OoTRR", help="nom du dossier du mod (défaut : OoTRR)")
     p.add_argument("--mod-out", help="copie aussi le mod dans ce dossier")
     p.add_argument("--color", action="append", default=[], metavar="PART=#RRGGBB",
-                   help="cosmetic colour, repeatable; parts: " + ", ".join(cosmetics.PARTS))
+                   help="cosmetic colour, repeatable (PART=random: drawn by the seed); parts: "
+                        + ", ".join(cosmetics.PARTS))
     p.add_argument("--test-pickup", action="append", default=[], metavar="HASH=OBJET",
                    help="test : remplace l'acteur HASH par un objet ramassable qui donne OBJET (hors logique)")
     p.add_argument("--test-chest", action="append", default=[], metavar="HASH=OBJET[@ÉVÉNEMENT]",
@@ -484,7 +485,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.romfs:
         build_mod(patch, Path(args.romfs), args.mod_name, args.install,
                   Path(args.mod_out) if args.mod_out else None, args.test_pickup, args.test_chest, args.test_set, args.test_flag, args.test_drop, args.test_start, args.test_give, args.test_scrub,
-                  colours)
+                  cosmetics.resolve(colours, seed))  # colours set to random: drawn by the seed
     return 0
 
 

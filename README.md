@@ -111,17 +111,26 @@ Test options (outside the logic, for in-game experiments): `--test-chest`, `--te
 
 ## Colours
 
-The **Colours** tab of the desktop app (click a part to pick its colour, right-click for the original one), or
-`--color PART=#RRGGBB` (repeatable):
+The **Colours** tab of the desktop app (click a part to pick its colour; right-click makes it **Random**, again for
+the original one; **All Random** for every part; **Save…** / **Load…** keep colour sets in files, in
+`OoTRR/colours` of the app's data folder by default; **3D Preview** shows Link, adult or child, with the colours of
+his clothes: drag to turn him), or `--color PART=#RRGGBB` (repeatable). `--color PART=random`: the colour is drawn
+when the seed is built, by the seed (the same seed draws the same colours, without changing anything else in it); the
+build log prints the colours drawn:
 
-- gear: `kokiri_tunic`, `goron_tunic`, `zora_tunic`, `master_sword_hilt`, `master_sword_blade`, `kokiri_sword_blade`,
-  `hylian_shield`, `bomb`, `bombchu`, `bombchu_body`;
-- effects: `spin_attack`, `spin_charge`, `spin_charge_full`, `navi`, `navi_target`, `bomb_fuse`, `bombchu_trail`,
+- gear: `kokiri_cloth` (the cloth: cap, sleeves, shirt, skirt), `kokiri_vest` (the vest and the top of the
+  cap), `gloves` (adult, also under the gauntlets), `boots`, `belts` (with the pouch and the adult's red belt),
+  `goron_tunic`, `zora_tunic`, `master_sword_hilt`, `master_sword_blade`, `kokiri_sword_blade`, `hylian_shield`,
+  `slingshot` (wood), `boomerang` (wood, with its tinted stripes), `bow` (wood), `hookshot` (Hookshot and Longshot: purple and blue), `hammer`, `bomb`, `bombchu`, `bombchu_body`,
+  `skulltula_token`, `navi` (her ball; her light stays white);
+- effects: `spin_attack`, `spin_charge`, `spin_charge_full`, `navi_target` (Navi's light and ball on a target), `bomb_fuse`, `bombchu_trail`,
   `dins_fire`, `farores_wind`, `nayrus_love`;
 - HUD: `hearts`, `magic`.
 
 Cosmetic only: not part of the settings or the seed. Multiworld and Archipelago builds do not take colours yet.
-Needs numpy and astc-encoder-py (`requirements.txt`). Gear, hearts, magic and the spin attack (swirl and its ground light) **validated in game** (Longshot, 2026-12-14);
+Needs numpy and astc-encoder-py (`requirements.txt`). Gear, hearts, magic, the spin attack (swirl and its ground
+light), Navi's ball, the slingshot, boomerang, bow, Hookshot / Longshot, hammer, gloves under the gauntlets,
+Skulltula tokens and colours drawn by the seed (`random`) **validated in game** (Longshot, 2026-12-14 / 15);
 the other effects are verified in the files only. Effects sharing a compiled shader take the same colour (the spin
 attack's sparks and the sword charge's).
 

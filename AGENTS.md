@@ -88,6 +88,7 @@ python -m ootrr.tools.make_icon                          # redraws the logo: oot
 | `ootrr/longshot_profile.py` | Longshot 4 layout: profile, `Longshot.exe play`, mod switched on in `profile.json`, RomFS read from the .nup (`--romfs <profile>`, cached once) |
 | `ootrr/longshot_control.py` | Longshot's control pipe (`HOS_CONTROL`): JSON commands, GameData events, guest memory, GameData Int lookup |
 | `ootrr/hints.py` | Hints (setting `hints`): gossip stone and Ganondorf hints, chosen per player (multiworld: over every world); texts written by `ModBuilder._hint_texts` |
+| `ootrr/preview3d.py` | 3D preview of Link with the colours (software rasteriser, numpy); `tools/preview_window.py` is the app's window |
 | `ootrr/patch.py` | Result -> JSON patch (everything the builder must apply) |
 | `ootrr/race.py` | Races: settings string (format 2, frozen field order: bump `FORMAT` when the shown settings change) and the 5 hash symbols; `tools/seed_icons.py` draws them |
 | `ootrr/updates.py` | Desktop app updates: latest GitHub release vs `__version__` (bump it for every release); the exe / AppImage downloads it, checks its SHA-256, replaces itself and restarts |

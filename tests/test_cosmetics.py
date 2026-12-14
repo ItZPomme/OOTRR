@@ -12,16 +12,69 @@ except ModuleNotFoundError:  # only needed when a colour is set
     np = None
 
 
+@unittest.skipIf(np is None, "numpy not installed")
+class RegionTest(unittest.TestCase):
+    def test_where_limits_the_recolour(self):
+        rgb = np.full((2, 2, 3), (40.0, 160.0, 40.0), np.float32)  # green: the Kokiri Tunic's hue
+        where = np.array([[True, False], [False, False]])
+        part = cosmetics.PARTS["kokiri_cloth"]
+        out, changed = cosmetics.recolour(rgb, [(part, (255, 0, 0), 120.0, where)])
+        self.assertEqual(changed.tolist(), where.tolist())
+        self.assertGreater(out[0, 0, 0], out[0, 0, 1])
+        self.assertEqual(out[1, 1].tolist(), [40.0, 160.0, 40.0])
+
+    def test_fit_resamples(self):
+        where = np.zeros((4, 4), bool)
+        where[:2, :2] = True
+        self.assertEqual(cosmetics.fit(where, 2, 2).tolist(), [[True, False], [False, False]])
+        self.assertIsNone(cosmetics.fit(None, 2, 2))
+
+
 class ParseTest(unittest.TestCase):
     def test_values(self):
-        self.assertEqual(cosmetics.parse(["kokiri_tunic=#8030c0", "bomb=A02020"]),
-                         {"kokiri_tunic": (128, 48, 192), "bomb": (160, 32, 32)})
+        self.assertEqual(cosmetics.parse(["kokiri_cloth=#8030c0", "bomb=A02020"]),
+                         {"kokiri_cloth": (128, 48, 192), "bomb": (160, 32, 32)})
         self.assertEqual(cosmetics.parse(None), {})
 
     def test_bad_values(self):
         for entry in ("hat=#000000", "bomb=red", "bomb=#12345", "bomb"):
             with self.assertRaises(ValueError, msg=entry):
                 cosmetics.parse([entry])
+
+
+class RandomTest(unittest.TestCase):
+    def test_random_is_drawn_by_the_seed(self):
+        colours = cosmetics.parse(["bow=random", "navi=RANDOM", "bomb=#A02020"])
+        self.assertEqual(colours, {"bow": cosmetics.RANDOM, "navi": cosmetics.RANDOM, "bomb": (160, 32, 32)})
+        drawn = cosmetics.resolve(colours, 1234)
+        self.assertEqual(drawn, cosmetics.resolve(colours, 1234))  # same seed, same colours
+        self.assertEqual(drawn["bomb"], (160, 32, 32))
+        self.assertNotEqual(drawn["bow"], drawn["navi"])
+        self.assertNotEqual(cosmetics.resolve(colours, 1235)["bow"], drawn["bow"])
+        # one part's draw does not depend on which other parts are random
+        self.assertEqual(cosmetics.resolve({"bow": cosmetics.RANDOM}, 1234)["bow"], drawn["bow"])
+        for part in cosmetics.PARTS:
+            rgb = cosmetics.random_colour(7, part)
+            self.assertTrue(all(0 <= c <= 255 for c in rgb) and max(rgb) >= 140, (part, rgb))
+
+
+class SavedColoursTest(unittest.TestCase):
+    def test_saved_file_round_trip(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from ootrr.tools import longshot_app
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "set.json"
+            path.write_text(json.dumps({"ootrr_colours": 1, "colours": {
+                "navi": "#20ff40", "bow": "Random", "hat": "#000000", "bomb": "red"}}), encoding="utf-8")
+            self.assertEqual(longshot_app.read_colours(path), {"navi": "#20FF40", "bow": "random"})
+            path.write_text(json.dumps({"hat": "#000000"}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                longshot_app.read_colours(path)
+            path.write_text("[1, 2]", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                longshot_app.read_colours(path)
 
 
 class GobTest(unittest.TestCase):

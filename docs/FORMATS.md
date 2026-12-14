@@ -61,6 +61,14 @@ is validated in game, 2026-12-07):
   count @0x5B. FMAT: textures (names) @0x20, u8 texture count @0xA3. Item models' vertices: `_p0` half x4,
   `_n0` / `_t0` 10-10-10-2 SNORM, `_u0` UNORM16 x2, `_i0` u8 x4, stride 24; textures are separate files named by
   the material (`Mt_<item>_Alb` / `_Nrm` / `_Rgh` / `_AO`).
+- Link's models (`Player_Adult` / `Player_Child`, read by `ootrr/preview3d.py`): `_p0` float x3, `_u0` UNORM16 /
+  SNORM16 / half x2 (format 0x1201 / 0x1202 / 0x1205). FSHP: vertex buffer @0x10, bone list u16 @0x20, u16 index
+  @0x50, material u16 @0x52, vertex buffer index u16 @0x56, u16 bone count @0x58, u8 skin count @0x5A. Shapes with a
+  skin count above 1 are stored in model space (bind pose), rigid ones (skin count 1: the eyes, the child's headband)
+  in their bone's space; their `_i0` (u8) picks a bone of the shape's list. FSKL @FMDL+0x18: bones @0x10 (0x58 each:
+  name, u16 parent @0x22, s16 smooth / rigid matrix @0x24 / 0x26, u32 flags @0x2C with bit 12 = Euler XYZ, scale
+  @0x30, rotation @0x3C (4 floats), translation @0x4C), u16 bone / smooth / rigid counts @0x38. The iris texture
+  is drawn shrunk inside the eye's white by the shader. Hair and the child's face are BC7 (format 0x20).
 - BNTX texture info `BRTI`: mip count u16 @0x16, format u32 @0x1C (kind << 8 | 1 UNORM / 2 SNORM / 6 SRGB: 0x34 ASTC
   8x8 albedo, 0x2F ASTC 5x5 normal, 0x1D BC4 roughness / AO), width / height @0x24 / 0x28, block height log2 in GOBs
   @0x34 (0 for the item textures), name @0x60, mip offsets @0x70. Block linear (GOBs), each mip on its own. Inside a GOB the
