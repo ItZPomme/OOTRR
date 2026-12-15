@@ -345,7 +345,15 @@ Longshot refuses our own GameData names in a mod (`UnknownNameError` for `OoTRR.
   [game, 2026-12-15] new game saved, six items received (a Piece of Heart among them), the game killed, the save loaded: `Longshot gives
   7 grant(s) again: #1 #5 #6 #9 #13 #17 #21`, the six repeated requests answered "already given in this save", the piece still 1.
   Again with `Ack = -Req` (same day): the bridge logged "already in this save, not given again" for the six, no balloon.
-  Left: a mod restarted in the middle of a game (its files changed) still gets Longshot's replay of items the game already has.
+- **A mod restarted in the middle of a game** (its files changed, the mods menu): Longshot undoes the mod's unsaved writes (its `Ack`)
+  and gives all its grants since the last save again, at each restart (its log: "a save was loaded: N grant(s) … given again"; see
+  `mod_stopped` and `items_apply` in Longshot's sources). Tools and bags given again change nothing; hearts count again. None can be
+  taken back: `items.remove` takes no container and took no piece, `PlayerStatus.MaxLife` is on Longshot's deny list for mods, and a
+  queued write of it over the pipe changes nothing. So the mod, seeing at its first look a save in play with grants already
+  waiting, counts the hearts among its last grants (`log` keeps each one's item) as owed (`heartDebt` in `storage.save`, in pieces:
+  1 a piece, 4 a container), and the next hearts received pay it: not given, or a container given as the pieces it still adds. Link
+  keeps the extra hearts until then. [game, 2026-12-15: 4 pieces (the 4th made a heart) and 2 containers given again by a restart,
+  +3 hearts; 12 pieces owed, the next 3 containers not given, the piece after them given]
 **Validated in game 2026-12-15**, real room (local server, a bot as the other player), the bridge and the mod through the flags: Goron
 Bracelet, Slingshot with its bag (30 seeds), wallet, bomb bag, Silver Gauntlets and a Piece of Heart (exactly 1) arrived with no button
 pressed, no mod reload; the game's autosave from before them loaded from the file select: all six given again, once (piece still 1).
