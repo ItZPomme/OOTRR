@@ -334,14 +334,21 @@ Longshot refuses our own GameData names in a mod (`UnknownNameError` for `OoTRR.
 - **Longshot's replay is not what its docs say.** The docs: a grant given since the last save is given again when a save is loaded. Seen:
   a Piece of Heart granted after a save, that save loaded from the file select: **not** given again (no log line), the piece was lost;
   but given again when the mod restarts, and at the first save loaded after the game starts (grants of an earlier session went into a
-  new game). So the bridge does not count on it: the received counter in the save says what to ask for again. Left open: a heart granted
-  after the last save, the game quit and restarted: Longshot gives it again at the first load and the bridge asks for it again (the counter
-  of that save lacks it), so it may be given twice (the `granted` event does not report hearts, the mod cannot see the replay).
+  new game). So the bridge does not count on it: the received counter in the save says what to ask for again.
+- **Longshot's own replays are noted, not given twice.** After a quit without saving, the first load replays the grants made since the
+  save, and the bridge asks for them again (the save's counter lacks them). The `granted` event does not report hearts, so the mod
+  cannot see what Longshot gives; but those are its latest grants. The mod keeps `log` (storage.global: `Room` and `Seq` of each grant
+  it makes); grants waiting in Longshot's queue that it did not ask for itself (`items.pending()` minus its own) are the last ones of
+  `log`, noted in `replayed` (storage.save), and their requests are answered without a grant. The bridge writes `Room` (31 bits of the
+  room hash, `longshot_profile.grant_room`) with each request so another room's grants are never taken for this one's.
+  [game, 2026-12-15] new game saved, six items received (a Piece of Heart among them), the game killed, the save loaded: `Longshot gives
+  7 grant(s) again: #1 #5 #6 #9 #13 #17 #21`, the six repeated requests answered "already given in this save", the piece still 1.
+  Left: a mod restarted in the middle of a game (its files changed) still gets Longshot's replay of items the game already has.
 **Validated in game 2026-12-15**, real room (local server, a bot as the other player), the bridge and the mod through the flags: Goron
 Bracelet, Slingshot with its bag (30 seeds), wallet, bomb bag, Silver Gauntlets and a Piece of Heart (exactly 1) arrived with no button
 pressed, no mod reload; the game's autosave from before them loaded from the file select: all six given again, once (piece still 1).
 Earlier, through the file version: the Slingshot arrived during a fight, Navi normal. **Still to validate:** the Silver Gauntlets
-lifting a block, a heart received then the game quit without saving (the open case above).
+lifting a block.
 
 #### Tried and removed: received items given by a game scene (2026-11-20)
 

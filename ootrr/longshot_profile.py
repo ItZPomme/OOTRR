@@ -221,6 +221,15 @@ def grant_flag(name: str, mod_id: str = GRANT_MOD_ID) -> str:
     return f"M{h:08x}.{name}"
 
 
+def grant_room(room_hash: str) -> int:
+    """The room as the grant mod's `Room` flag holds it: 31 bits of its hash (a positive Int)."""
+    try:
+        value = int(room_hash, 16)
+    except ValueError:
+        value = int(grant_flag("", room_hash)[1:9], 16)
+    return value & 0x7FFFFFFF
+
+
 @functools.lru_cache(maxsize=1)
 def grant_codes() -> tuple[str, ...]:
     """The grant mod's item list: an item's code is 1 + its index."""

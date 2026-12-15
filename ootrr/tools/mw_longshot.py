@@ -47,7 +47,7 @@ from ..ap_logic import REWARD_ACTORS, REWARD_FLAG
 from .. import mw_protocol as P
 from ..formats.gamedata import flag_hash
 from ..longshot_control import ControlError
-from ..longshot_profile import grant_codes, grant_flag
+from ..longshot_profile import grant_codes, grant_flag, grant_room
 from ..mw_items import DEATH_REQUEST, POUCH_ACTION_ACK, ItemGiver, pouch_request
 from ..mw_log import Log, labeller, plain_label
 from ..mw_navi import Announcer, layout
@@ -92,7 +92,8 @@ class _PendingGrant:
     warned: bool = False
 
 
-# The grant mod's flags (`longshot_profile.grant_flag`): Code = 1 + the item's index in grants.json, Seq = which grant
+# The grant mod's flags (`longshot_profile.grant_flag`): Room = the room (`grant_room`: the mod tells Longshot's own
+# replays of another room's grants apart), Code = 1 + the item's index in grants.json, Seq = which grant
 # (received index * GRANT_PARTS + part + 1: the mod skips one its save already had), Req = a new number per request,
 # Ack = the mod's answer (Req once taken: in play only)
 GRANT_PARTS = 4
@@ -429,7 +430,7 @@ class Bridge:
         """The grant mod's flags are in the game (the mod ran its content stage), looked once: else Navi gives."""
         if self.grant_ok is None:
             values = [self.game.get_int(grant_flag(n)) for n in ("Req", "Ack")]
-            self.grant_ok = None not in values
+            self.grant_ok = None not in values and self.game.get_int(grant_flag("Room")) is not None
             if self.grant_ok:
                 self.grant_req = max(values)
             else:
@@ -452,6 +453,7 @@ class Bridge:
                 return True
         codes = grant_codes()
         self.grant_req += 1
+        self.game.set_int(grant_flag("Room"), grant_room(self.room_hash))
         self.game.set_int(grant_flag("Code"), codes.index(grant.actors[grant.part]) + 1)
         self.game.set_int(grant_flag("Seq"), grant.index * GRANT_PARTS + grant.part + 1)
         self.game.set_int(grant_flag("Req"), self.grant_req)  # last: the mod reads the others when Req changes

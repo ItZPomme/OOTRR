@@ -831,7 +831,7 @@ class GrantModTest(unittest.TestCase):
         from ootrr.longshot_profile import grant_codes, grant_flag
         BridgeTest.setUp(self)
         self.flag, self.codes = grant_flag, grant_codes()
-        for name in ("Req", "Seq", "Code", "Ack"):
+        for name in ("Room", "Req", "Seq", "Code", "Ack"):
             self.game.ints[grant_flag(name)] = 0
         for name in ("Item_Range_SlingShot", "Item_BulletBag_Small", "Item_Quiver_Small", "Item_Range_Bow"):
             self.game.bools.setdefault(f"IsGet.{name}", False)
@@ -853,6 +853,8 @@ class GrantModTest(unittest.TestCase):
         self.bridge.on_server([P.ITEM, "0", "1", "Item_Ocarina_Fairy", "Ocarina Check"])
         self.assertEqual(self.bridge.apply(), 0)
         self.assertEqual(self._asked(), ("Item_Ocarina_Fairy", 1, 1))
+        from ootrr.longshot_profile import grant_room
+        self.assertEqual(self.game.ints[self.flag("Room")], grant_room(self.room.hash))
         self.assertEqual(self.game.ints[mw.RECEIVED_COUNTER], 0)  # counted once the mod took it
         self.assertEqual(self.bridge.apply(), 0)  # no answer yet: asked once, nothing more
         self.assertEqual(self._asked(), ("Item_Ocarina_Fairy", 1, 1))
@@ -926,7 +928,7 @@ class GrantModTest(unittest.TestCase):
         self.assertEqual(sum("has not taken it yet" in line for line in self.said), 1)
 
     def test_mod_not_running_navi_is_used(self):
-        for name in ("Req", "Seq", "Code", "Ack"):
+        for name in ("Room", "Req", "Seq", "Code", "Ack"):
             del self.game.ints[self.flag(name)]
         self.bridge.on_server([P.ITEM, "0", "1", "Item_Ocarina_Fairy", "Ocarina Check"])
         self.bridge.apply()
@@ -946,6 +948,11 @@ class GrantModTest(unittest.TestCase):
 
 
 class GrantModInstallTest(unittest.TestCase):
+    def test_room_is_a_positive_int(self):
+        from ootrr.longshot_profile import grant_room
+        self.assertEqual(grant_room("26614638E7"), 0x26614638E7 & 0x7FFFFFFF)
+        self.assertTrue(0 <= grant_room("not hex") <= 0x7FFFFFFF)
+
     def test_flag_names_are_longshots(self):
         from ootrr.longshot_profile import grant_flag
         self.assertEqual(grant_flag("Req", "local/ootrr-flagtest"), "Mc586548a.Req")  # seen in Longshot's log
