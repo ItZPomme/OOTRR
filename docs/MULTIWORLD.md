@@ -349,8 +349,8 @@ Longshot refuses our own GameData names in a mod (`UnknownNameError` for `OoTRR.
 **Validated in game 2026-12-15**, real room (local server, a bot as the other player), the bridge and the mod through the flags: Goron
 Bracelet, Slingshot with its bag (30 seeds), wallet, bomb bag, Silver Gauntlets and a Piece of Heart (exactly 1) arrived with no button
 pressed, no mod reload; the game's autosave from before them loaded from the file select: all six given again, once (piece still 1).
-Earlier, through the file version: the Slingshot arrived during a fight, Navi normal. **Still to validate:** the Silver Gauntlets
-lifting a block.
+Earlier, through the file version: the Slingshot arrived during a fight, Navi normal. Silver Gauntlets granted through the flags (after
+the Goron Bracelet) to an adult save with no gauntlets: the silver rock of the Goron City maze lifted [game, 2026-12-15].
 
 #### Tried and removed: received items given by a game scene (2026-11-20)
 
