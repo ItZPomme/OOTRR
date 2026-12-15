@@ -866,6 +866,13 @@ The five bottles that exist in the game files (scan of every `Event/EventFlow` s
   an unknown name): it is used as a marker, an inserted query sells the token. The field one sells directly (`Secret`
   entry). Name in the message: shop tag `[2:3 Shop_SelectItemName]` (set before the sale), resolved by the inner
   lookup `0xa6b060` (not `0xa6afe0`) where the token's text is redirected.
+- **Treasure chest game [files]** (2026-12-14): the last chest is `Obj_HrlCity_Shop_TBox_A_02` 16881481538337649070
+  (Market child map), shown until `MiniGame_ChoiceTreasure_IsClear`; a second actor at the same place
+  (6781536951709667179, red rupee) takes over afterwards and is left alone. Its event
+  `MiniGame_ChoiceTreasure_OpenClearTreasureBox` gives `Drop__DropActor` through `Dm_SY_Treasurebox:SuccessForMiniGame`,
+  so it is kept. The actor type belongs to the minigame logic: `fixed_actor` in chests.json bars the items that need
+  a conditional chest (progressive chains, bomb bundles) and there is no ice trap. `DropViewActor` (the content shown
+  by the Lens of Truth) is removed when the item changes.
 - A Piece of Heart added under another name (token) is **not counted**: the module increments
   `PouchData.Obj_Heart_Piece.StockNum` (going to 4 pieces -> container: not verified).
 - **Hookshot / Boomerang on dropped items [files]** (2026-11-29, reported in game: an item dropped high up by a Gold

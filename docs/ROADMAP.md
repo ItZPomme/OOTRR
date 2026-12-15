@@ -160,11 +160,15 @@ Bugs and improvements found during test sessions. Tick when fixed **and** valida
   the logic thinks.
 - [ ] Heart pieces given by scripts and minigames, fixed today (no hash, not shuffled), found in the files through the
   `HeartPieceAnchor` map icons (`HeartPieceAnchor_GameDataPath` = the flag set when it is obtained): Skull Kid,
-  Skull Kid memory game, treasure chest game (chest `Obj_HrlCity_Shop_TBox_A_02`, hash 16881481538337649070),
-  bombchu bowling, lost dog, child fishing, lab dive (`Npc_Hylia_045_Child`, a **child** diving challenge: the rule
+  Skull Kid memory game, bombchu bowling, lost dog, child fishing, lab dive (`Npc_Hylia_045_Child`, a **child** diving challenge: the rule
   is probably wrong), frogs (two), horseback archery, Goron City pot. Gerudo Valley waterfall: own actor
   `Obj_GerudoValley_Heart_Piece` (hash 16129198288828948135), not linked to its location yet. No heart piece
   actor exists for the old HF Tektite grotto, Lon Lon Ranch and Ice Cavern locations (removed on 2026-11-16).
+- [ ] Treasure chest game: the last chest is shuffled (2026-12-14, GAME_KNOWLEDGE "Treasure chest game"),
+  **to validate in game**.
+- [ ] KF Deku Scrub Brothers Chest and Kak Roof Chest (found by scanning every map for chests missing from the data,
+  2026-12-15): rules are guesses (Song of Storms / Hookshot), **to validate in game**. Left out on purpose: the
+  Kokiri Forest cliff chest at (-132, 124, -16), which belongs to the fake Lost Woods scene on the bridge.
 - [ ] Zelda's Lullaby in the pool (starting song with skipped child Zelda and random songs): already the case in the
   generator (`Song from Impa` is a shuffled song location and the start gives the item found there; verified on 8
   Python seeds); **to validate in game with the menu**.

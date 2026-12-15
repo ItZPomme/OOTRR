@@ -1041,7 +1041,9 @@ class LogTest(unittest.TestCase):
     def test_server_and_bridge_lines(self):
         result = mw.generate([mw.Player("A", settings.build({})), mw.Player("B", settings.build({}))], 4)
         room = Room(result, label=lambda item: f"<{item}>")
-        loc, (owner, item) = next((l, p) for l, p in sorted(result.sent(0).items()) if p[0] == 1)
+        # not a Piece of Heart: it is only given when Navi is called, the test wants the immediate "given in game" line
+        loc, (owner, item) = next((l, p) for l, p in sorted(result.sent(0).items())
+                                  if p[0] == 1 and p[1] != "Obj_Heart_Piece")
         ev = room.check(0, loc)
         self.assertEqual(ev.info, [f"A -> B: <{item}> ({loc})"])
         # B's bridge logs the server's line, then the item once given in its game

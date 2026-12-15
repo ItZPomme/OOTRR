@@ -565,6 +565,8 @@ KEEP_EVENTS = {
                                             "MiniGame_DampeRace_OpenGoalTBox"),
     "Graveyard Dampe Race Heart Piece Chest": ("MiniGame_DampeRace_OpenGoalTBox", "MiniGame_DampeRace",
                                                "MiniGame_DampeRace_OpenGoalTBox"),
+    "Market Treasure Chest Game": ("MiniGame_ChoiceTreasure_OpenClearTreasureBox", "MiniGame_SequentialChoiceTreasure",
+                                   "MiniGame_SequentialChoiceTreasure_OpenClearTreasureBox"),
     "Jabu Jabus Belly Boomerang Chest": ("InsideJabuJabuBelly_TreasureBoxWithRuto09", "InsideJabuJabuBelly_FocusGimmick",
                                          "TreasureBox_WithRuto_Room09"),
     "Jabu Jabus Belly Compass Chest": ("InsideJabuJabuBelly_TreasureBoxWithRuto12", "InsideJabuJabuBelly_FocusGimmick",

@@ -8,7 +8,7 @@ from typing import Any
 from . import __version__
 from .fill import Result
 from . import keys as keys_mod
-from .world import ICE_TRAP, SONG_OF_TIME_LOCATION, Location, World
+from .world import BOMB_ITEM_PREFIX, ICE_TRAP, SONG_OF_TIME_LOCATION, Location, World
 
 PATCH_FORMAT = "ootrr-patch"
 PATCH_VERSION = 4
@@ -59,6 +59,7 @@ def build_patch(world: World, result: Result, seed_hash: str, remote_chains: boo
             "event": loc.event,
             "conditional": loc.conditional,
             "trap": loc.trap,
+            "fixed_actor": loc.fixed_actor,
             "pickup": loc.pickup,
             "scrub": loc.scrub,
             "skulltula": loc.skulltula,
@@ -200,7 +201,6 @@ def progressive_chest(item: str, chains: list[list[str]], pouch: dict[str, str] 
 # the bag). The chest becomes conditional, as the native menu does at the source: "Link owns bombs (Item_Bomb in the
 # pouch)? the bombs : a blue rupee". The pouch only counts the biggest bomb bag, so the bag cannot be the test; with a
 # bag and no bomb left the chest gives the rupee [files].
-BOMB_ITEM_PREFIX = ("Item_BombBundle", "Item_BombchuBundle")
 BOMB_CHEST_TEST, BOMB_CHEST_FALLBACK = "Item_Bomb", "TBox_Rupee_Blue"
 
 
@@ -382,6 +382,8 @@ def chest_changes(patch: dict[str, Any]) -> dict[int, dict]:
                     changes[int(h)] = {"GetEventName": chest["own_event"]}
             continue
         change = {"Drop__DropActor": chest["item"]}
+        if chest.get("fixed_actor"):
+            change["DropViewActor"] = None  # the Lens of Truth would still show the vanilla item
         # a progressive chest may give another item than the placed one: no item event (drop) either way
         if chest["event"] == "drop" and (chest["item"] != chest["vanilla"] or progressive):
             change["GetEventName"] = None

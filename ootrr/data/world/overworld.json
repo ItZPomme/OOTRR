@@ -303,7 +303,6 @@
     },
     "Market": {
       "locations": {
-        "Market Treasure Chest Game":          {"rule": "is_child and can_use(Lens_of_Truth)", "vanilla": "Obj_Heart_Piece"},
         "Market Bombchu Bowling First Prize":  {"rule": "is_child and Bomb_Bag", "vanilla": "Item_BombBag_Large", "gift": true},
         "Market Bombchu Bowling Second Prize": {"rule": "is_child and Bomb_Bag", "vanilla": "Obj_Heart_Piece", "gift": true},
         "Market Shooting Gallery Reward":      {"rule": "is_child", "vanilla": "Item_BulletBag_Large", "gift": true},

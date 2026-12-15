@@ -40,6 +40,8 @@ JUNK_REPLACEMENT = "TBox_Rupee_Green"
 # pool. The levels above "normal" also turn green and blue rupees of the pool into traps, up to that share of the most
 # traps possible: every green and blue rupee, as far as there are chests for them.
 ICE_TRAP = "Ice_Trap"
+# Items a chest only gives when Link already has the bag (patch.bomb_chest)
+BOMB_ITEM_PREFIX = ("Item_BombBundle", "Item_BombchuBundle")
 ICE_TRAP_OFF = "TBox_Rupee_Blue"
 ICE_TRAP_EXTRA = ("TBox_Rupee_Green", "TBox_Rupee_Blue")
 ICE_TRAP_LEVELS = {"chilly": 0.25, "frozen": 0.5, "blizzard": 0.75, "ice_age": 1.0}  # share of the most traps
@@ -992,6 +994,7 @@ class Location:
     conditional: bool = False  # coffre A_06 à contenu conditionnel
     trap: bool = False  # vanilla ice trap chest (Obj_TBox_A_04); a plain chest when it gets another item
     trap_ok: bool = False  # may hold an ice trap: a vanilla trap chest or a chest of data/ice_traps.json
+    fixed_actor: bool = False  # a minigame's own chest actor: never turned into a conditional chest (can_place)
     pickup: str | None = None  # "freestanding" | "boss": hearts; "item": ground gift; "key": vanilla ground-key check
     actor: str | None = None  # pickup "item" : type de l'acteur posé au sol (ex. Obj_Arrow_Fire)
     no_progression: bool = False  # emplacement incertain : jamais d'objet nécessaire pour finir
@@ -1474,6 +1477,7 @@ class World:
             event=event,
             dungeon_item=lbody.get("dungeon_item"),
             conditional=bool(lbody.get("conditional", False)), trap=bool(lbody.get("trap", False)),
+            fixed_actor=bool(lbody.get("fixed_actor", False)),
             pickup=lbody.get("pickup"),
             actor=lbody.get("actor"),
             no_progression=bool(lbody.get("no_progression", False)),
@@ -2138,6 +2142,8 @@ class World:
         key = self._can_hold_key(item, loc)
         if key is not None:
             return key and not (loc.no_progression and self.is_progression(item))
+        if loc.fixed_actor and (item.startswith(BOMB_ITEM_PREFIX) or any(item in c for c in self.progressive)):
+            return False  # those need a conditional chest (patch.chest_changes): it would replace the actor
         if loc.pickup and item not in self.ground and item not in self.ground_native:
             return False
         if loc.skulltula and item not in self.ground and item not in self.ground_native:
