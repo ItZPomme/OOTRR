@@ -5,7 +5,8 @@
 // Longshot reloads a mod whenever one of its files changes and then gives again every grant made since the last save,
 // which doubled Pieces of Heart when the requests came in a file [game, 2026-12-15].
 //   Code: 1 + the item's index in grants.json;  Seq: which grant it is (received item index * 4 + part + 1);
-//   Req:  a new number for each request (the bridge counts it up); the mod answers Ack = Req once it took it.
+//   Req:  a new number for each request (the bridge counts it up); the mod answers Ack = Req once it took it and
+//         granted it, Ack = -Req when it took it without a grant (that save already had it, see below).
 //   Room: the room (31 bits of its hash), written with each request.
 // A request is taken only in play (a flag write is refused elsewhere) and while none of this mod's grants waits.
 // `done` (storage.save, kept with the save slot and rolled back with it) is the last Seq granted: a request the save
@@ -56,19 +57,20 @@ time.every(0.25, () => {
   if (codes === null) return;
   try { noteReplays(); } catch (e) { log.warn(`[ootrr-grant] replays not noted yet: ${e}`); }
   const req = game.flags.get(":Req");
-  if (req === 0 || req === game.flags.get(":Ack")) return;
+  if (req === 0 || Math.abs(game.flags.get(":Ack")) === req) return;
   if (items.pending() > 0) return; // a grant still waits (maybe Longshot's own, given again after a load)
   const room = game.flags.get(":Room");
   const seq = game.flags.get(":Seq");
   const item = codes[game.flags.get(":Code") - 1];
   const done = (storage.save.get("done") as number | null) ?? 0;
   const replayed = (storage.save.get("replayed") as Grant[] | null) ?? [];
-  if (!game.flags.set(":Ack", req)) return; // not in play: asked again at the next look
+  const skip = item !== undefined && (seq <= done || replayed.some((r) => r.room === room && r.seq === seq));
+  if (!game.flags.set(":Ack", skip ? -req : req)) return; // not in play: asked again at the next look
   if (item === undefined) {
     log.warn(`[ootrr-grant] #${seq}: unknown code ${game.flags.get(":Code")}`);
     return;
   }
-  if (seq <= done || replayed.some((r) => r.room === room && r.seq === seq)) {
+  if (skip) {
     log.info(`[ootrr-grant] #${seq}: ${item} already given in this save`);
     return;
   }

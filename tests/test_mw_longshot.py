@@ -910,8 +910,27 @@ class GrantModTest(unittest.TestCase):
         self.assertEqual(self._asked(), ("Item_Ocarina_Fairy", 1, 2))
         self.assertEqual(self.game.ints[mw.RECEIVED_COUNTER], 0)
 
+    def test_skipped_by_the_mod_is_not_said_given(self):
+        self.bridge.on_server([P.ITEM, "0", "1", "Item_Range_SlingShot", "Sling Check"])
+        self.bridge.apply()
+        self.game.ints[self.flag("Ack")] = -self.game.ints[self.flag("Req")]  # the save had the slingshot
+        self.bridge.apply()
+        self._take()  # the bag is granted
+        self.assertEqual(self.bridge.apply(), 1)
+        self.assertTrue(self.said[-1].startswith("  given by the grant mod: "), self.said[-1])
+        self.assertTrue(self.said[-1].endswith("Sling Check; Item_BulletBag_Small; already in this save: "
+                                               "Item_Range_SlingShot)"), self.said[-1])
+        self.bridge.on_server([P.ITEM, "1", "1", "Item_Ocarina_Fairy", "Ocarina Check"])
+        self.bridge.apply()
+        self.game.ints[self.flag("Ack")] = -self.game.ints[self.flag("Req")]
+        self.assertEqual(self.bridge.apply(), 1)  # counted all the same
+        self.assertTrue(self.said[-1].startswith("  already in this save, not given again: "), self.said[-1])
+        self.assertTrue(self.said[-1].endswith("(from A, Ocarina Check)"), self.said[-1])
+        self.assertEqual(self.game.ints[mw.RECEIVED_COUNTER], 2)
+
     def test_request_numbers_go_on_from_the_running_game(self):
-        self.game.ints[self.flag("Req")] = self.game.ints[self.flag("Ack")] = 7  # a bridge restarted, the game ran on
+        self.game.ints[self.flag("Req")] = 7  # a bridge restarted, the game ran on
+        self.game.ints[self.flag("Ack")] = -7
         self.bridge.on_server([P.ITEM, "0", "1", "Item_Ocarina_Fairy", "Ocarina Check"])
         self.bridge.apply()
         self.assertEqual(self._asked()[2], 8)

@@ -90,12 +90,13 @@ class _PendingGrant:
     req: int = 0  # its request number (0: not asked yet)
     asked: float = 0.0
     warned: bool = False
+    skipped: list[str] | None = None  # actors the mod answered without a grant (its save already had them)
 
 
 # The grant mod's flags (`longshot_profile.grant_flag`): Room = the room (`grant_room`: the mod tells Longshot's own
 # replays of another room's grants apart), Code = 1 + the item's index in grants.json, Seq = which grant
 # (received index * GRANT_PARTS + part + 1: the mod skips one its save already had), Req = a new number per request,
-# Ack = the mod's answer (Req once taken: in play only)
+# Ack = the mod's answer (in play only): Req once granted, -Req when taken without a grant (its save already had it)
 GRANT_PARTS = 4
 GRANT_SLOW = 60.0  # seconds without an answer before the bridge says so (in a menu or a cutscene the mod waits)
 
@@ -328,9 +329,16 @@ class Bridge:
             self.pending.pop(grant.index, None)
             count = grant.index + 1
             given += 1
-            self.navi.add(grant.finder - 1, grant.received_item)
-            self.say(f"  given by the grant mod: {self.label(grant.received_item)} (from "
-                     f"{self.names[grant.finder - 1]}, {grant.location}; {', '.join(grant.actors)})")
+            skipped = grant.skipped or []
+            given_now = [a for a in grant.actors if a not in skipped]
+            where = f"from {self.names[grant.finder - 1]}, {grant.location}"
+            if given_now:
+                self.navi.add(grant.finder - 1, grant.received_item)
+                self.say(f"  given by the grant mod: {self.label(grant.received_item)} ({where}; {', '.join(given_now)}"
+                         + (f"; already in this save: {', '.join(skipped)})" if skipped else ")"))
+            else:
+                # an older save asked again, or Longshot gave it again by itself after a load: nothing given twice
+                self.say(f"  already in this save, not given again: {self.label(grant.received_item)} ({where})")
         if self.pouch_action is not None:
             action = self.pouch_action
             ack = self.game.get_int(POUCH_ACTION_ACK)
@@ -432,7 +440,7 @@ class Bridge:
             values = [self.game.get_int(grant_flag(n)) for n in ("Req", "Ack")]
             self.grant_ok = None not in values and self.game.get_int(grant_flag("Room")) is not None
             if self.grant_ok:
-                self.grant_req = max(values)
+                self.grant_req = max(abs(v) for v in values)
             else:
                 self.say("grant mod: on in the profile but its flags are not in the game (it starts with the game: "
                          "restart Longshot); received ocarinas, strength and hearts go through Navi")
@@ -442,7 +450,10 @@ class Bridge:
         """Asks the mod for the grant's actors one by one; True once the last one was taken (Ack = its Req)."""
         now = time.monotonic()
         if grant.req:
-            if self.game.get_int(grant_flag("Ack")) != grant.req:
+            ack = self.game.get_int(grant_flag("Ack"))
+            if ack == -grant.req:
+                grant.skipped = (grant.skipped or []) + [grant.actors[grant.part]]
+            elif ack != grant.req:
                 if not grant.warned and now - grant.asked >= GRANT_SLOW:
                     grant.warned = True
                     self.say(f"  {self.label(grant.received_item)}: the grant mod has not taken it yet (it does in "

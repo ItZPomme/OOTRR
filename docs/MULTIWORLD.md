@@ -321,7 +321,8 @@ Longshot refuses our own GameData names in a mod (`UnknownNameError` for `OoTRR.
   are **not saved** (they live while the game runs).
 - The bridge (`Bridge._grant_step`) asks for one actor at a time: `Code`, `Seq` (received index * 4 + part + 1), then `Req` (a new number per
   request, counted on from the running game's). The mod, in play only (`game.flags.set` refuses outside play) and while none of its grants
-  waits (`items.pending()`), writes `Ack = Req`, then grants it, unless its save already had that `Seq` (`storage.save` `done`, rolled back
+  waits (`items.pending()`), writes `Ack = Req` and grants it, or `Ack = -Req` without a grant (the bridge then logs "already in this
+  save, not given again", no Navi balloon) when its save already had that `Seq` (`storage.save` `done`, rolled back
   with the save: after an older save is loaded the bridge asks again from the received counter, and a part given just before the save is
   not given twice). The item is counted received once every part was taken. If the flags are not in the game (the mod did not start),
   the Navi route is used, as without the mod (Eden, older installs).
@@ -343,6 +344,7 @@ Longshot refuses our own GameData names in a mod (`UnknownNameError` for `OoTRR.
   room hash, `longshot_profile.grant_room`) with each request so another room's grants are never taken for this one's.
   [game, 2026-12-15] new game saved, six items received (a Piece of Heart among them), the game killed, the save loaded: `Longshot gives
   7 grant(s) again: #1 #5 #6 #9 #13 #17 #21`, the six repeated requests answered "already given in this save", the piece still 1.
+  Again with `Ack = -Req` (same day): the bridge logged "already in this save, not given again" for the six, no balloon.
   Left: a mod restarted in the middle of a game (its files changed) still gets Longshot's replay of items the game already has.
 **Validated in game 2026-12-15**, real room (local server, a bot as the other player), the bridge and the mod through the flags: Goron
 Bracelet, Slingshot with its bag (30 seeds), wallet, bomb bag, Silver Gauntlets and a Piece of Heart (exactly 1) arrived with no button
