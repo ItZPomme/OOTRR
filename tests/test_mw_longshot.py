@@ -717,21 +717,62 @@ class BridgeTest(unittest.TestCase):
             self.assertEqual(self.game.calls, [])
             self.bridge.map = "Banc/HyruleField"  # + the age: HyruleField_Child
             self.bridge.apply()
+            self.assertEqual(self.game.calls, [])  # not on the write's frame
+            clock[0] += 1.0
+            self.bridge.apply()
             self.bridge.apply()  # not again at once
             self.assertEqual(self.game.calls, [press])
-            clock[0] += mw_longshot.POUCH_ACTION_PRESS_EVERY
+            # the call did nothing: the request is not left written (Navi buggy for minutes, 2026-12-15) ...
+            clock[0] += mw_longshot.ATTEMPT_WINDOW
             self.bridge.apply()
-            self.assertEqual(self.game.calls, [press, press])
+            self.assertEqual(self.game.ints[POUCH_ACTION_REQUEST], 0)
+            clock[0] += 1.0
+            self.bridge.apply()
+            self.assertEqual(self.game.ints[POUCH_ACTION_REQUEST], 0)  # backing off
+            # ... and written again later, then Navi called again
             self.bridge.map, self.bridge.age = "Banc/ForestTemple", ""  # dungeons have no age
-            clock[0] += mw_longshot.POUCH_ACTION_PRESS_EVERY
+            clock[0] += mw_longshot.ATTEMPT_BACKOFF
             self.bridge.apply()
-            self.assertEqual(len(self.game.calls), 3)
+            self.assertEqual(self.game.ints[POUCH_ACTION_REQUEST], POUCH_ACTION_CODES["Item_Ocarina_Fairy"])
+            clock[0] += 1.0
+            self.bridge.apply()
+            self.assertEqual(len(self.game.calls), 2)
             self.game.ints[POUCH_ACTION_REQUEST] = 0
             self.game.ints[POUCH_ACTION_ACK] = POUCH_ACTION_CODES["Item_Ocarina_Fairy"]
             self.game.bools["IsGet.Item_Ocarina_Fairy"] = True
             clock[0] += mw_longshot.POUCH_ACTION_PRESS_EVERY
             self.assertEqual(self.bridge.apply(), 1)
-            self.assertEqual(len(self.game.calls), 3)  # acknowledged: no more presses
+            self.assertEqual(len(self.game.calls), 2)  # acknowledged: no more presses
+
+    def test_pouch_request_not_left_written_in_a_fight(self):
+        """Link took damage lately: the request is not written (or is taken back) and Navi is not called; it is
+        armed once Link has been calm for CALM_AFTER seconds."""
+        from unittest import mock
+        from ootrr.tools import mw_longshot
+        self.bridge.on_server([P.ITEM, "0", "1", "Item_Ocarina_Fairy", "Ocarina Check"])
+        code = POUCH_ACTION_CODES["Item_Ocarina_Fairy"]
+        clock = [100.0]
+        with mock.patch.object(mw_longshot.time, "monotonic", lambda: clock[0]):
+            self.bridge.map, self.bridge.age = "Banc/HyruleField", "child"
+            self.bridge.on_game({"life": 12})
+            self.bridge.apply()
+            self.bridge.apply()
+            self.assertEqual(self.game.ints[POUCH_ACTION_REQUEST], code)  # calm: armed
+            self.bridge.on_game({"life": 8})  # a fight starts
+            self.bridge.apply()
+            self.assertEqual(self.game.ints[POUCH_ACTION_REQUEST], 0)
+            for life in (7, 6, 5, 4, 3):  # still fighting, hit again every 10 s: nothing written, nobody called
+                clock[0] += mw_longshot.POUCH_ACTION_PRESS_EVERY
+                self.bridge.on_game({"life": life})
+                self.bridge.apply()
+                self.assertEqual(self.game.ints[POUCH_ACTION_REQUEST], 0)
+            self.assertEqual(self.game.calls, [])
+            clock[0] += mw_longshot.CALM_AFTER
+            self.bridge.apply()
+            self.assertEqual(self.game.ints[POUCH_ACTION_REQUEST], code)
+            clock[0] += 1.0
+            self.bridge.apply()
+            self.assertEqual(len(self.game.calls), 1)
 
     def test_lost_pouch_request_is_written_again(self):
         """The request Int lost without an acknowledgement (a chest opened as it was written): Navi would only ask
@@ -781,6 +822,107 @@ class BridgeTest(unittest.TestCase):
         del self.game.ints[mw.RECEIVED_COUNTER]
         with self.assertRaises(BridgeError):
             self.bridge.on_server([P.WELCOME, "2", "2", "A", "B"])
+
+
+class MailboxTest(unittest.TestCase):
+    """Pouch action items go to the grant mod's inbox (Longshot's `items.grant`), not through Navi."""
+
+    def setUp(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        BridgeTest.setUp(self)
+        self._json = json
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.inbox = Path(self._tmp.name) / "inbox.json"
+        for name in ("Item_Range_SlingShot", "Item_BulletBag_Small", "Item_Quiver_Small", "Item_Range_Bow"):
+            self.game.bools.setdefault(f"IsGet.{name}", False)
+            self.game.ints.setdefault(f"PouchData.{name}.StockNum", 0)
+        self.bridge = Bridge(self.game, self.watch, self.room.hash, 2, ["A", "B"], lambda *f: None, self.said.append,
+                             mailbox=self.inbox)
+        self.bridge.ready = True
+
+    def _inbox(self):
+        return self._json.loads(self.inbox.read_text(encoding="utf-8"))
+
+    def test_ocarina_goes_to_the_inbox_without_navi(self):
+        self.bridge.on_server([P.ITEM, "0", "1", "Item_Ocarina_Fairy", "Ocarina Check"])
+        self.assertEqual(self.bridge.apply(), 1)
+        body = self._inbox()
+        self.assertEqual((body["v"], body["room"]), (1, self.room.hash))
+        self.assertEqual(body["items"], [{"n": 0, "grants": [["Item_Ocarina_Fairy", 1]]}])
+        self.assertEqual(self.game.ints[mw.RECEIVED_COUNTER], 1)  # counted at once
+        self.assertEqual(self.game.ints[POUCH_ACTION_REQUEST], 0)  # no request for Navi's event
+        self.assertIsNone(self.bridge.pouch_action)
+        self.assertEqual(self.game.calls, [])  # no D-pad press
+        self.assertTrue(any("grant mod" in line for line in self.said))
+
+    def test_slingshot_without_a_bag_brings_its_bag(self):
+        self.bridge.on_server([P.ITEM, "0", "1", "Item_Range_SlingShot", "Sling Check"])
+        self.bridge.apply()
+        self.assertEqual(self._inbox()["items"][0]["grants"], [["Item_Range_SlingShot", 1], ["Item_BulletBag_Small", 1]])
+
+    def test_slingshot_with_a_bag_gives_the_next_bag(self):
+        self.game.bools["IsGet.Item_BulletBag_Small"] = True
+        self.game.ints["PouchData.Item_BulletBag_Small.StockNum"] = 1
+        self.bridge.on_server([P.ITEM, "0", "1", "Item_Range_SlingShot", "Sling Check"])
+        self.bridge.apply()
+        # `adjusted`: a slingshot received while holding the small bag is the next bag of its chain
+        self.assertEqual(self._inbox()["items"], [{"n": 0, "grants": [["Item_BulletBag_Medium", 1]]}])
+
+    def test_hearts_go_to_the_inbox(self):
+        self.bridge.on_server([P.ITEM, "0", "1", "Obj_Heart_Container", "Heart Check"])
+        self.bridge.on_server([P.ITEM, "1", "1", "Obj_Heart_Piece", "Piece Check"])
+        self.bridge.apply()
+        self.assertEqual(self._inbox()["items"], [{"n": 0, "grants": [["Obj_Heart_Container", 1]]},
+                                                  {"n": 1, "grants": [["Obj_Heart_Piece", 1]]}])
+        self.assertIsNone(self.bridge.pouch_action)
+
+    def test_inbox_written_once_when_connected_then_on_new_items(self):
+        from unittest import mock
+        wall = [5000.0]
+        with mock.patch.object(_mw_longshot.time, "time", lambda: wall[0]):
+            self.bridge.on_game({"event": True})
+            self.assertEqual(self._inbox()["ts"], 5000.0)  # the mod ignores an inbox older than the running game
+            wall[0] += 60.0
+            self.bridge.on_game({"event": True})
+            self.assertEqual(self._inbox()["ts"], 5000.0)  # no timer: Longshot reloads a mod when its files change
+            self.bridge.on_server([P.ITEM, "0", "1", "Item_Ocarina_Fairy", "Ocarina Check"])
+            self.bridge.apply()
+            self.assertEqual(self._inbox()["ts"], 5060.0)
+
+    def test_without_the_mod_navi_is_used(self):
+        bridge = Bridge(self.game, self.watch, self.room.hash, 2, ["A", "B"], lambda *f: None, self.said.append)
+        bridge.on_server([P.ITEM, "0", "1", "Item_Ocarina_Fairy", "Ocarina Check"])
+        bridge.apply()
+        self.assertIsNotNone(bridge.pouch_action)
+
+
+class GrantModInstallTest(unittest.TestCase):
+    def test_install_and_find_the_mailbox(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from ootrr import longshot_profile as lp
+        with tempfile.TemporaryDirectory() as tmp:
+            profile = Path(tmp)
+            (profile / "profile.json").write_text(json.dumps({"mods": [
+                {"id": "local/OoTRR", "on": True, "path": "mods/OoTRR"}]}), encoding="utf-8")
+            self.assertIsNone(lp.grant_mailbox(profile))
+            self.assertTrue(lp.install_grant_mod(profile))
+            box = lp.grant_mailbox(profile)
+            self.assertEqual(box, profile / "mods" / "ootrr-grant" / "inbox.json")
+            self.assertTrue((profile / "mods" / "ootrr-grant" / "src" / "main.ts").is_file())
+            mods = json.loads((profile / "profile.json").read_text(encoding="utf-8"))["mods"]
+            self.assertEqual([m["on"] for m in mods], [True, True])  # the OoTRR mod stays on
+            box.write_text('{"live": 1}', encoding="utf-8")
+            self.assertTrue(lp.install_grant_mod(profile))
+            self.assertEqual(box.read_text(encoding="utf-8"), '{"live": 1}')  # a live inbox is never replaced
+            self.assertTrue(lp.enable_mod(profile, "OoTRR-Archipelago"))  # the OoTRR family switch leaves it on
+            mods = {m["id"]: m["on"] for m in json.loads((profile / "profile.json").read_text(encoding="utf-8"))["mods"]}
+            self.assertTrue(mods["local/ootrr-grant"])
+            self.assertFalse(mods["local/OoTRR"])
 
 
 if __name__ == "__main__":

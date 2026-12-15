@@ -1,0 +1,14 @@
+#:schema https://longshot.magicbean.dev/schemas/mod.schema.json
+id = "local/ootrr-grant"
+name = "OoTRR item grants"
+description = "Gives the items other players send in an OoTRR multiworld / Archipelago game, through the game's own item action, at a moment when Link can take them."
+version = "0.1.0"
+api = "0.1"
+license = "MIT"
+runtime = "js"
+entry = "src/main.ts"
+permissions = ["items.grant", "storage"]
+multiplayer = "all"
+
+[game]
+builds = ["*"]

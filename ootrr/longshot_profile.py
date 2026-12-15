@@ -201,6 +201,69 @@ def enable_mod(profile: Path, mod_name: str, family: str = "OoTRR") -> bool:
     return True
 
 
+# ---- the grant mod (Longshot script mod, multiworld / Archipelago) --------------------------------------------------------
+GRANT_MOD = "ootrr-grant"  # lower case on purpose: `enable_mod` only switches `local/OoTRR*` mods off
+GRANT_SOURCE = Path(__file__).parent / "data" / "longshot_mod" / GRANT_MOD
+MAILBOX = "inbox.json"
+
+
+def install_grant_mod(profile: Path) -> bool:
+    """Copies the grant mod into the profile (`mods/ootrr-grant`, never over a live `inbox.json`) and lists it on.
+    It gives received items through Longshot's own `items.grant` instead of Navi's way-back event. False when the
+    profile's list cannot be read or written."""
+    dest = profile / "mods" / GRANT_MOD
+    try:
+        for src in GRANT_SOURCE.rglob("*"):
+            target = dest / src.relative_to(GRANT_SOURCE)
+            if src.is_dir():
+                target.mkdir(parents=True, exist_ok=True)
+            elif not (src.name == MAILBOX and target.exists()):
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(src, target)
+        path = profile / PROFILE_FILE
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+        mods = data.setdefault("mods", [])
+        mod_id = f"local/{GRANT_MOD}"
+        entry = next((m for m in mods if isinstance(m, dict) and m.get("id") == mod_id), None)
+        if entry is None:
+            mods.append({"id": mod_id, "on": True, "path": f"mods/{GRANT_MOD}"})
+        elif entry.get("on") is True:
+            return True
+        else:
+            entry["on"] = True
+            entry.pop("copied", None)
+        tmp = path.with_name(PROFILE_FILE + ".ootrr-tmp")
+        tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        os.replace(tmp, path)
+        return True
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def grant_mailbox(profile: Path | None) -> Path | None:
+    """The grant mod's `inbox.json` when the profile lists the mod as on and its folder is there, else None."""
+    if profile is None:
+        return None
+    try:
+        data = json.loads((profile / PROFILE_FILE).read_text(encoding="utf-8-sig"))
+        entries = [m for m in data.get("mods", []) if isinstance(m, dict) and m.get("id") == f"local/{GRANT_MOD}"]
+    except (OSError, ValueError, AttributeError):
+        return None
+    folder = profile / "mods" / GRANT_MOD
+    if entries and entries[0].get("on") is True and (folder / "mod.toml").is_file():
+        return folder / MAILBOX
+    return None
+
+
+def write_mailbox(path: Path, room: str, entries: dict[int, list[list]], now: float) -> None:
+    """The inbox, replaced whole (the mod reads it at any time): `entries` = received index -> [[item, count], ...]."""
+    body = {"v": 1, "room": room, "ts": now,
+            "items": [{"n": n, "grants": entries[n]} for n in sorted(entries)]}
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(body), encoding="utf-8")
+    os.replace(tmp, path)
+
+
 # ---- RomFS from the .nup ------------------------------------------------------------------------------------------
 class RomfsIndex:
     """`longshot_romfs.idx`: where each RomFS file lies in the .nup."""

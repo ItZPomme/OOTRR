@@ -262,6 +262,16 @@ class ItemGiver:
             return None
         return POUCH_ACTION_CODES.get(real)
 
+    def mailbox_grants(self, real: str) -> list[list] | None:
+        """[[actor, count], ...] for Longshot's `items.grant` (the grant mod, `longshot_profile.GRANT_MOD`) when `real`
+        (an `adjusted` item) is a pouch action item, else None (written instead). The grant adds only the item it is
+        given [game, 2026-12-15]: a slingshot or bow brings its small bag only when Link has none, as the game's own
+        action did (`pouch_action_code`); a bag grant fills its ammunition; a Heart Container adds 4 to PlayerStatus.MaxLife
+        and four Pieces of Heart make a container [game, 2026-12-15, exact counts logged]."""
+        if self.pouch_action_code(real) is None:
+            return None
+        return [[actor, 1] for actor in POUCH_ACTIONS[real]]
+
     def _drop_lower_bags(self, bag: str) -> None:
         """The smaller bags of `bag`'s chain leave the pouch (StockNum 0), as when the game adds a bigger bag; their
         IsGet flags stay (`adjusted` reads them). Only used when the game's pouch action did not run [hypothesis: a

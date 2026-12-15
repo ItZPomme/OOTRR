@@ -333,6 +333,10 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
             if is_profile(keep_dir.parent) and enable_mod(keep_dir.parent, mod_name):
                 # Longshot 4: a mod folder copied in later starts off unless the profile's list switches it on
                 print(f"Mod switched on in {keep_dir.parent / 'profile.json'}")
+                if patch.get("multiworld"):
+                    from .longshot_profile import install_grant_mod
+                    if install_grant_mod(keep_dir.parent):  # received items given by Longshot, not by Navi
+                        print("Grant mod (ootrr-grant) installed and switched on")
         if load_dir is not None:
             test_mod = load_dir / "OoTRR-test"
             dest = load_dir / mod_name

@@ -71,6 +71,9 @@ class _PendingPouchAction:
     phase: str = "clear"
     started: float = 0.0
     pressed: float = 0.0  # last D-pad right pressed for the player
+    armed: bool = False  # the request Int is written (the way back's event gives the item when Navi is called)
+    retry_at: float = 0.0  # not armed again before then (a call that did nothing)
+    attempt_end: float = 0.0  # armed by the bridge: disarmed then if the item was not given (0: no press yet)
 
 
 # seconds without an acknowledgement: the item is written to GameData instead (an ocarina written so cannot be
@@ -79,6 +82,14 @@ POUCH_ACTION_TIMEOUT = 300.0
 # The bridge calls Navi itself (pipe `press`, D-pad right) on the maps that have a way-back event, while Link is free,
 # again after this many seconds without an acknowledgement
 POUCH_ACTION_PRESS_EVERY = 10.0
+# The request is only left written while Link is calm. A fight (or any state where Navi's call does nothing) used to
+# leave it set for the whole POUCH_ACTION_TIMEOUT, with D-pad right pressed every 10 s: Navi stayed buggy for ~5
+# minutes (reported 2026-12-15, cause not reproduced in game). Now: armed only once Link took no damage for
+# CALM_AFTER seconds; disarmed when a fight starts, or when ATTEMPT_WINDOW seconds after the bridge's press the item
+# was still not given, then tried again after ATTEMPT_BACKOFF seconds.
+CALM_AFTER = 20.0
+ATTEMPT_WINDOW = 5.0
+ATTEMPT_BACKOFF = 15.0
 # seconds between two rounds of the work that reads the game (received items, Navi, DeathLink). A GameData read takes
 # ~100 ms (7-8 pipe calls, one game frame each). Seen 2026-12-07 (Archipelago, Longshot v4.0.0): deaths sent ~5
 # minutes late. The scan after each loading read every watched value one by one (15-40 s, events piling up), then
@@ -106,8 +117,13 @@ class Bridge:
                  send: Callable[..., None], say: Callable[[str], None] = print,
                  label: Callable[[str], str] | None = None, fixed: Iterable[str] = (),
                  incoming: Iterable[tuple[int, str]] = (), death_link: bool = False,
-                 rewards: bool = False) -> None:
+                 rewards: bool = False, mailbox: Path | None = None) -> None:
         self.game, self.send, self.say = game, send, say
+        # the grant mod's inbox (`longshot_profile.grant_mailbox`): pouch action items go there, given by Longshot's
+        # `items.grant` when the game can take them, instead of Navi's way-back event
+        self.mailbox = mailbox
+        self.mailbox_entries: dict[int, list[list]] = {}
+        self.mailbox_written = False
         # saved Int or Bool -> location (found once it is above 0 / true); Archipelago, an Int counting the sales of
         # one item -> its locations, the first n found when it reads n (multiworld._report_own)
         self.watch = watch
@@ -135,6 +151,8 @@ class Bridge:
         # DeathLink
         self.death_link = death_link
         self.life: int | None = None  # last life seen (quarter hearts)
+        self.life_seen: int | None = None  # same, kept even without DeathLink (see `_calm`)
+        self.hurt_at = float("-inf")  # last time Link's life went down
         self.zero_since: float | None = None  # Link's life at 0 since then: dying, or a fairy brings him back
         self.death_in: tuple[str, str] | None = None  # (source, cause) of a received death not applied yet
         self.death_asked = 0.0  # DEATH_REQUEST written then (0: not written)
@@ -222,9 +240,25 @@ class Bridge:
         elif cmd == P.ERROR:
             raise BridgeError(f"server: {' '.join(args)}")
 
+    def _flush_mailbox(self, force: bool = False) -> None:
+        """Writes the inbox: once when the bridge is connected to the running game (the mod ignores an inbox written
+        before the game started: a file of an earlier session), then when an entry was added. Not on a timer:
+        Longshot reloads a mod whenever one of its files changes."""
+        if self.mailbox is None or not self.ready or (self.mailbox_written and not force):
+            return
+        from ..longshot_profile import write_mailbox
+        try:
+            write_mailbox(self.mailbox, self.room_hash, self.mailbox_entries, time.time())
+        except OSError as exc:
+            self.say(f"  grant mod inbox not written: {exc}")
+            return
+        self.mailbox_written = True
+
     def on_game(self, game: dict[str, Any]) -> None:
         """One `oot` event (its "game" object): found locations, then received items if Link is free."""
+        self._flush_mailbox()
         self.map, self.age = str(game.get("map") or self.map), str(game.get("age") or self.age)
+        self._note_life(game.get("life"))
         if self.death_link:
             self._watch_life(game.get("life"))
         for h, value in (game.get("changed") or {}).items():
@@ -283,22 +317,37 @@ class Bridge:
                 if ack != 0:
                     self.game.set_int(POUCH_ACTION_ACK, 0)
                     return 0
-                self.game.set_int(*pouch_request(action.code))
                 action.phase = "await"
                 action.started = time.monotonic()
-                return 0
             if ack == action.code:
                 action.writes = [w.replace("waiting for the game's pouch action", "given by the game's pouch action")
                                  for w in action.writes]
             else:
-                if time.monotonic() - action.started < POUCH_ACTION_TIMEOUT:
+                now = time.monotonic()
+                if now - action.started < POUCH_ACTION_TIMEOUT:
                     name, value = pouch_request(action.code)
+                    if not self._calm() or (action.attempt_end and now >= action.attempt_end):
+                        # a fight, or a call that did nothing: the request is not left written
+                        if action.armed:
+                            self.game.set_int(name, 0)
+                            action.armed = False
+                            if action.attempt_end:
+                                action.retry_at = now + ATTEMPT_BACKOFF
+                            action.attempt_end = 0.0
+                        return 0
+                    if not action.armed:
+                        if now < action.retry_at:
+                            return 0
+                        self.game.set_int(name, value)
+                        action.armed = True
+                        action.pressed = now - POUCH_ACTION_PRESS_EVERY + 1.0  # a press on the write's frame does nothing
+                        return 0
                     if self.game.get_int(name) != value:
                         # the request is gone without an acknowledgement: a chest opened as it was written (seen in
                         # an Archipelago room, 2026-12-08) and Navi only asked "What do you need?". Written again,
                         # Navi called 1 s later (a press on the write's frame does nothing)
                         self.game.set_int(name, value)
-                        action.pressed = time.monotonic() - POUCH_ACTION_PRESS_EVERY + 1.0
+                        action.pressed = now - POUCH_ACTION_PRESS_EVERY + 1.0
                         return 0
                     self._call_navi(action)
                     return 0
@@ -326,6 +375,20 @@ class Bridge:
                 given += 1
                 continue
             received = self.giver.adjusted(item)
+            grants = self.giver.mailbox_grants(received) if self.mailbox is not None else None
+            if grants is not None:
+                # the grant mod gives it when the game can take it (no Navi, no button): counted at once, as a
+                # written item; an older save loaded gives it again (the mod keeps its progress per save slot)
+                self.mailbox_entries[count] = grants
+                self._flush_mailbox(force=True)
+                self._counted(count)
+                del self.pending[count]
+                count += 1
+                given += 1
+                self.navi.add(finder - 1, received)
+                self.say(f"  sent to the grant mod: {self.label(received)} (from {self.names[finder - 1]}, {loc}; "
+                         f"{', '.join(g for g, _ in grants)})")
+                continue
             action_code = self.giver.pouch_action_code(received)
             if action_code is not None:
                 writes = self.giver.give(item, defer_pouch_action=True)
@@ -353,6 +416,8 @@ class Bridge:
         if not self._on_navi_map() or now - action.pressed < POUCH_ACTION_PRESS_EVERY:
             return
         action.pressed = now
+        if not action.attempt_end:
+            action.attempt_end = now + ATTEMPT_WINDOW
         self.game.call("press", buttons=["right"], frames=2)
 
     def _on_navi_map(self) -> bool:
@@ -372,6 +437,17 @@ class Bridge:
         elif value:
             self.game.set_int(DEATH_REQUEST, 0)
         self.death_asked = 0.0
+
+    def _note_life(self, life: Any) -> None:
+        if not isinstance(life, int) or isinstance(life, bool):
+            return
+        if self.life_seen is not None and life < self.life_seen:
+            self.hurt_at = time.monotonic()
+        self.life_seen = life
+
+    def _calm(self) -> bool:
+        """No damage taken lately: the closest the game's files give to "not in a fight" (no combat flag is known)."""
+        return time.monotonic() - self.hurt_at >= CALM_AFTER
 
     def _watch_life(self, life: Any) -> None:
         if not isinstance(life, int) or isinstance(life, bool):
@@ -540,9 +616,12 @@ def run(args, echo: Callable[[str], None] = print, stop: threading.Event | None 
         raise Retry(f"cannot reach the server {server}: {exc}") from None
     log = Log(args.log or Path(args.file).with_name(f"{Path(args.file).stem}_p{slot}.log"), echo=echo)
     from ..ap_client import death_link
+    from ..longshot_profile import default_profile, grant_mailbox
+    mailbox = grant_mailbox(default_profile())
     bridge = Bridge(game, watch, data.room_hash, slot, data.names, link.send, say=log, label=labeller(args.romfs),
                     fixed=mw.fixed_chains(data), incoming=data.incoming, death_link=bool(ap) and death_link(ap),
-                    rewards=bool(ap))
+                    rewards=bool(ap), mailbox=mailbox)
+    echo(f"grant mod: {mailbox if mailbox else 'not installed, received ocarinas / strength go through Navi'}")
     echo(f"{'Archipelago' if ap else 'multiworld'} {bridge.room_hash}, player {slot} {bridge.names[slot - 1]}: "
          f"{len(watch)} locations watched{', DeathLink on' if bridge.death_link else ''}")
     bridge.hello()

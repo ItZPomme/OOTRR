@@ -299,6 +299,33 @@ The **PC bridge** (`ootrr/tools/mw_longshot.py`): Longshot pipe <-> multiworld s
   `versions/<id>/Longshot.exe play --profile <profile>` (see `ootrr/longshot_profile.py`; HOS_CONTROL through that
   command not yet checked in game).
 
+#### Received items given by Longshot's own grant (2026-12-15) — `ootrr-grant` mod
+
+The Navi route above has a flaw: it needs a press at a moment Link is free, and it misbehaved during fights. Longshot's
+mod API has `items.grant(item, {count})` (`longshot/items`): it queues the item and gives it through the game's own pouch
+action at the next frame where the game can take one (in play, not in a cutscene, not loading), the queue is kept on the PC.
+**Validated in game** (Longshot 4, 2026-12-15, a throwaway test mod, adult Link in Kakariko): the Fairy Ocarina, Ocarina of
+Time, Goron / Silver / Gold Gauntlets and Silver Scale arrived **equipped** (D-pad / equipment), the Zora Tunic (`Armor_Adult_Zora`) was
+added (`IsGet` = 1, not seen on screen), bags too: `Item_BulletBag_Small` brought **30 seeds**, `Item_Quiver_Large` 50 arrows.
+Not what one might expect: `Item_Range_SlingShot` alone gave no seed bag (grant the bag after it, as `POUCH_ACTIONS` lists);
+a grant of ammunition alone (`Item_DekuSeed`, `Item_Arrow_Normal`) settles `given` and changes nothing; a quiver is not a bow.
+Longshot refuses our own GameData names in a mod (`UnknownNameError` for `OoTRR.MW.*`), so the bridge talks to the mod through a file:
+- `ootrr/data/longshot_mod/ootrr-grant/` is a script mod (`mod.toml`, `src/main.ts`, permissions `items.grant` and `storage`). It is
+  copied to `<profile>/mods/ootrr-grant` and switched on by `build_mod` for a multiworld / Archipelago patch
+  (`longshot_profile.install_grant_mod`; the id is lower case so `enable_mod` leaves it on). The player is asked to accept its
+  permissions at the first start.
+- The bridge (`Bridge._flush_mailbox`) rewrites its `inbox.json` (`{"v": 1, "room", "ts", "items": [{"n": received index, "grants":
+  [[actor, count], ...]}]}`) once when it is connected to the running game and whenever an item is added. **Not on a timer**: Longshot
+  reloads a mod each time one of its files changes (seen 2026-12-15, a 5 s heartbeat reloaded it every time). The mod ignores an inbox
+  whose `ts` is before `time.gameStarted()` (an earlier session's file, maybe another room). The mod remembers the room and the next
+  index in `storage.save` (per save slot, rolled back with the game's own save), so an older save loaded gives the later items again,
+  as the received counter does. An item is counted received as soon as it is in the inbox.
+- `ItemGiver.mailbox_grants` decides what goes there: the items of `POUCH_ACTIONS` (hearts too: a container added exactly 4 quarter hearts to
+  `PlayerStatus.MaxLife` and every fourth piece 4 more, the piece counter back to 0, **validated in game** 2026-12-15), a slingshot / bow with its small bag only when Link has none. Everything else is still written to GameData; when the mod is
+  not installed or switched on (`grant_mailbox` is None) the Navi route above is used, so Eden and older installs keep working.
+**Still to validate in game:** the whole path with a real room (bridge writing the inbox, mod reading it, a save reload giving the
+items again), a first start of the mod's permission prompt, the Silver Gauntlets lifting a block.
+
 #### Tried and removed: received items given by a game scene (2026-11-20)
 
 To get the chest's get-item animation, received items were given by a scene of our own: the bridge wrote the item's
@@ -325,6 +352,14 @@ the way back's script (`OoTRR_Return`, see GAME_KNOWLEDGE "Way back") first bran
 question; a code -> clear the request, `PouchSystemActor.EventTriggerAddOrRemovePouchContent` as Saria's scene does
 (no get window), then `OoTRR.MW.PouchActionAck` = the code. The bridge does not advance `OoTRR.MW.Received` before
 the acknowledgement, and falls back to GameData writes after 5 minutes (an ocarina given so cannot be equipped).
+**Fight / busy state (2026-12-15, reported: Navi buggy for ~5 minutes after an item arrived in a fight; the 5 minutes
+are `POUCH_ACTION_TIMEOUT`, **verified in the files**, the exact in-game cause is **not reproduced**).** The request Int
+used to be written at once and left set up to 5 minutes, D-pad right pressed every 10 s whatever Link was doing. Now the
+bridge writes it only when Link took no damage for `CALM_AFTER` (20 s; no combat flag is known, damage is the proxy),
+takes it back as soon as he is hit again, and after its own press gives the call `ATTEMPT_WINDOW` (5 s): if the item is
+not given, it writes 0 and waits `ATTEMPT_BACKOFF` (15 s) before the next try. Off the way-back maps the request stays
+written while calm (the player presses). The DeathLink request (`_apply_death`) is not gated this way. To test in game:
+receive an ocarina / bag during a fight, check Navi stays normal and the item arrives some seconds after the fight.
 Fairy Ocarina received this way: on the D-pad, Navi asks nothing **[validated in game]** (Longshot v3.2.0,
 2026-11-30, acknowledged 12 s after the prompt); not tested yet: save + reload, the Ocarina of Time, Gauntlets.
 Tried before (Longshot, 2026-11-29/30): the request in Link's root AI never fired (an
