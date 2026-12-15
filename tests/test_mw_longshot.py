@@ -824,44 +824,55 @@ class BridgeTest(unittest.TestCase):
             self.bridge.on_server([P.WELCOME, "2", "2", "A", "B"])
 
 
-class MailboxTest(unittest.TestCase):
-    """Pouch action items go to the grant mod's inbox (Longshot's `items.grant`), not through Navi."""
+class GrantModTest(unittest.TestCase):
+    """Pouch action items are asked of the grant mod through its flags (Longshot's `items.grant`), not of Navi."""
 
     def setUp(self):
-        import json
-        import tempfile
-        from pathlib import Path
+        from ootrr.longshot_profile import grant_codes, grant_flag
         BridgeTest.setUp(self)
-        self._json = json
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.inbox = Path(self._tmp.name) / "inbox.json"
+        self.flag, self.codes = grant_flag, grant_codes()
+        for name in ("Req", "Seq", "Code", "Ack"):
+            self.game.ints[grant_flag(name)] = 0
         for name in ("Item_Range_SlingShot", "Item_BulletBag_Small", "Item_Quiver_Small", "Item_Range_Bow"):
             self.game.bools.setdefault(f"IsGet.{name}", False)
             self.game.ints.setdefault(f"PouchData.{name}.StockNum", 0)
         self.bridge = Bridge(self.game, self.watch, self.room.hash, 2, ["A", "B"], lambda *f: None, self.said.append,
-                             mailbox=self.inbox)
+                             grant_mod=True)
         self.bridge.ready = True
 
-    def _inbox(self):
-        return self._json.loads(self.inbox.read_text(encoding="utf-8"))
+    def _asked(self):
+        """The request written: (actor, Seq, Req)."""
+        i = self.game.ints
+        return self.codes[i[self.flag("Code")] - 1], i[self.flag("Seq")], i[self.flag("Req")]
 
-    def test_ocarina_goes_to_the_inbox_without_navi(self):
+    def _take(self):
+        """The mod takes the request (in play)."""
+        self.game.ints[self.flag("Ack")] = self.game.ints[self.flag("Req")]
+
+    def test_ocarina_is_asked_of_the_mod_without_navi(self):
         self.bridge.on_server([P.ITEM, "0", "1", "Item_Ocarina_Fairy", "Ocarina Check"])
+        self.assertEqual(self.bridge.apply(), 0)
+        self.assertEqual(self._asked(), ("Item_Ocarina_Fairy", 1, 1))
+        self.assertEqual(self.game.ints[mw.RECEIVED_COUNTER], 0)  # counted once the mod took it
+        self.assertEqual(self.bridge.apply(), 0)  # no answer yet: asked once, nothing more
+        self.assertEqual(self._asked(), ("Item_Ocarina_Fairy", 1, 1))
+        self._take()
         self.assertEqual(self.bridge.apply(), 1)
-        body = self._inbox()
-        self.assertEqual((body["v"], body["room"]), (1, self.room.hash))
-        self.assertEqual(body["items"], [{"n": 0, "grants": [["Item_Ocarina_Fairy", 1]]}])
-        self.assertEqual(self.game.ints[mw.RECEIVED_COUNTER], 1)  # counted at once
+        self.assertEqual(self.game.ints[mw.RECEIVED_COUNTER], 1)
         self.assertEqual(self.game.ints[POUCH_ACTION_REQUEST], 0)  # no request for Navi's event
         self.assertIsNone(self.bridge.pouch_action)
         self.assertEqual(self.game.calls, [])  # no D-pad press
         self.assertTrue(any("grant mod" in line for line in self.said))
 
-    def test_slingshot_without_a_bag_brings_its_bag(self):
+    def test_slingshot_without_a_bag_asks_for_both(self):
         self.bridge.on_server([P.ITEM, "0", "1", "Item_Range_SlingShot", "Sling Check"])
         self.bridge.apply()
-        self.assertEqual(self._inbox()["items"][0]["grants"], [["Item_Range_SlingShot", 1], ["Item_BulletBag_Small", 1]])
+        self.assertEqual(self._asked(), ("Item_Range_SlingShot", 1, 1))
+        self._take()
+        self.assertEqual(self.bridge.apply(), 0)
+        self.assertEqual(self._asked(), ("Item_BulletBag_Small", 2, 2))
+        self._take()
+        self.assertEqual(self.bridge.apply(), 1)
 
     def test_slingshot_with_a_bag_gives_the_next_bag(self):
         self.game.bools["IsGet.Item_BulletBag_Small"] = True
@@ -869,28 +880,58 @@ class MailboxTest(unittest.TestCase):
         self.bridge.on_server([P.ITEM, "0", "1", "Item_Range_SlingShot", "Sling Check"])
         self.bridge.apply()
         # `adjusted`: a slingshot received while holding the small bag is the next bag of its chain
-        self.assertEqual(self._inbox()["items"], [{"n": 0, "grants": [["Item_BulletBag_Medium", 1]]}])
+        self.assertEqual(self._asked()[0], "Item_BulletBag_Medium")
 
-    def test_hearts_go_to_the_inbox(self):
+    def test_hearts_go_through_the_mod(self):
         self.bridge.on_server([P.ITEM, "0", "1", "Obj_Heart_Container", "Heart Check"])
         self.bridge.on_server([P.ITEM, "1", "1", "Obj_Heart_Piece", "Piece Check"])
         self.bridge.apply()
-        self.assertEqual(self._inbox()["items"], [{"n": 0, "grants": [["Obj_Heart_Container", 1]]},
-                                                  {"n": 1, "grants": [["Obj_Heart_Piece", 1]]}])
+        self.assertEqual(self._asked(), ("Obj_Heart_Container", 1, 1))
+        self._take()
+        self.bridge.apply()
+        self.assertEqual(self._asked(), ("Obj_Heart_Piece", 1 * _mw_longshot.GRANT_PARTS + 1, 2))
+        self._take()
+        self.bridge.apply()
+        self.assertEqual(self.game.ints[mw.RECEIVED_COUNTER], 2)
         self.assertIsNone(self.bridge.pouch_action)
 
-    def test_inbox_written_once_when_connected_then_on_new_items(self):
+    def test_an_older_save_asks_again_with_a_new_request(self):
+        self.bridge.on_server([P.ITEM, "0", "1", "Item_Ocarina_Fairy", "Ocarina Check"])
+        self.bridge.apply()
+        self._take()
+        self.bridge.apply()
+        self.game.ints[mw.RECEIVED_COUNTER] = 0  # an older save loaded
+        self.bridge.reloaded()
+        self.bridge.on_server([P.ITEM, "0", "1", "Item_Ocarina_Fairy", "Ocarina Check"])
+        self.bridge.apply()
+        # the same grant (Seq 1: the mod skips it if that save had it), a new request (Req 2: Ack 1 is not an answer)
+        self.assertEqual(self._asked(), ("Item_Ocarina_Fairy", 1, 2))
+        self.assertEqual(self.game.ints[mw.RECEIVED_COUNTER], 0)
+
+    def test_request_numbers_go_on_from_the_running_game(self):
+        self.game.ints[self.flag("Req")] = self.game.ints[self.flag("Ack")] = 7  # a bridge restarted, the game ran on
+        self.bridge.on_server([P.ITEM, "0", "1", "Item_Ocarina_Fairy", "Ocarina Check"])
+        self.bridge.apply()
+        self.assertEqual(self._asked()[2], 8)
+
+    def test_slow_answer_is_said_once(self):
         from unittest import mock
-        wall = [5000.0]
-        with mock.patch.object(_mw_longshot.time, "time", lambda: wall[0]):
-            self.bridge.on_game({"event": True})
-            self.assertEqual(self._inbox()["ts"], 5000.0)  # the mod ignores an inbox older than the running game
-            wall[0] += 60.0
-            self.bridge.on_game({"event": True})
-            self.assertEqual(self._inbox()["ts"], 5000.0)  # no timer: Longshot reloads a mod when its files change
+        clock = [1000.0]
+        with mock.patch.object(_mw_longshot.time, "monotonic", lambda: clock[0]):
             self.bridge.on_server([P.ITEM, "0", "1", "Item_Ocarina_Fairy", "Ocarina Check"])
             self.bridge.apply()
-            self.assertEqual(self._inbox()["ts"], 5060.0)
+            clock[0] += _mw_longshot.GRANT_SLOW + 1
+            self.bridge.apply()
+            self.bridge.apply()
+        self.assertEqual(sum("has not taken it yet" in line for line in self.said), 1)
+
+    def test_mod_not_running_navi_is_used(self):
+        for name in ("Req", "Seq", "Code", "Ack"):
+            del self.game.ints[self.flag(name)]
+        self.bridge.on_server([P.ITEM, "0", "1", "Item_Ocarina_Fairy", "Ocarina Check"])
+        self.bridge.apply()
+        self.assertIsNotNone(self.bridge.pouch_action)
+        self.assertTrue(any("flags are not in the game" in line for line in self.said))
 
     def test_without_the_mod_navi_is_used(self):
         bridge = Bridge(self.game, self.watch, self.room.hash, 2, ["A", "B"], lambda *f: None, self.said.append)
@@ -898,9 +939,18 @@ class MailboxTest(unittest.TestCase):
         bridge.apply()
         self.assertIsNotNone(bridge.pouch_action)
 
+    def test_codes_cover_every_pouch_action_item(self):
+        from ootrr.mw_items import POUCH_ACTIONS
+        self.assertEqual(set(self.codes), {a for actors in POUCH_ACTIONS.values() for a in actors})
+        self.assertLessEqual(max(len(a) for a in POUCH_ACTIONS.values()), _mw_longshot.GRANT_PARTS)
+
 
 class GrantModInstallTest(unittest.TestCase):
-    def test_install_and_find_the_mailbox(self):
+    def test_flag_names_are_longshots(self):
+        from ootrr.longshot_profile import grant_flag
+        self.assertEqual(grant_flag("Req", "local/ootrr-flagtest"), "Mc586548a.Req")  # seen in Longshot's log
+
+    def test_install_and_switch_on(self):
         import json
         import tempfile
         from pathlib import Path
@@ -908,17 +958,26 @@ class GrantModInstallTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             profile = Path(tmp)
             (profile / "profile.json").write_text(json.dumps({"mods": [
-                {"id": "local/OoTRR", "on": True, "path": "mods/OoTRR"}]}), encoding="utf-8")
-            self.assertIsNone(lp.grant_mailbox(profile))
+                {"id": "local/OoTRR", "on": True, "path": "mods/OoTRR"},
+                {"id": "local/ootrr-grant", "on": False, "path": "mods/ootrr-grant", "granted": ["items.grant"]}]}),
+                encoding="utf-8")
+            folder = profile / "mods" / "ootrr-grant"
+            folder.mkdir(parents=True)
+            (folder / "inbox.json").write_text("{}", encoding="utf-8")  # an older build's mailbox
+            self.assertFalse(lp.grant_mod_on(profile))
             self.assertTrue(lp.install_grant_mod(profile))
-            box = lp.grant_mailbox(profile)
-            self.assertEqual(box, profile / "mods" / "ootrr-grant" / "inbox.json")
-            self.assertTrue((profile / "mods" / "ootrr-grant" / "src" / "main.ts").is_file())
-            mods = json.loads((profile / "profile.json").read_text(encoding="utf-8"))["mods"]
-            self.assertEqual([m["on"] for m in mods], [True, True])  # the OoTRR mod stays on
-            box.write_text('{"live": 1}', encoding="utf-8")
+            self.assertTrue(lp.grant_mod_on(profile))
+            for name in ("mod.toml", "grants.json", "src/main.ts", "src/content.ts"):
+                self.assertTrue((folder / name).is_file(), name)
+            self.assertFalse((folder / "inbox.json").exists())
+            mods = {m["id"]: m for m in json.loads((profile / "profile.json").read_text(encoding="utf-8"))["mods"]}
+            self.assertTrue(mods["local/OoTRR"]["on"])  # the OoTRR mod stays on
+            # granted before the game starts: its content stage (the flags) runs at the first start
+            self.assertEqual(mods["local/ootrr-grant"]["granted"], ["items.grant"] + [
+                p for p in lp.GRANT_PERMISSIONS if p != "items.grant"])
+            stamp = (folder / "src" / "main.ts").stat().st_mtime_ns
             self.assertTrue(lp.install_grant_mod(profile))
-            self.assertEqual(box.read_text(encoding="utf-8"), '{"live": 1}')  # a live inbox is never replaced
+            self.assertEqual((folder / "src" / "main.ts").stat().st_mtime_ns, stamp)  # unchanged: not written again
             self.assertTrue(lp.enable_mod(profile, "OoTRR-Archipelago"))  # the OoTRR family switch leaves it on
             mods = {m["id"]: m["on"] for m in json.loads((profile / "profile.json").read_text(encoding="utf-8"))["mods"]}
             self.assertTrue(mods["local/ootrr-grant"])

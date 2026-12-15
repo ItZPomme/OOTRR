@@ -309,22 +309,39 @@ Time, Goron / Silver / Gold Gauntlets and Silver Scale arrived **equipped** (D-p
 added (`IsGet` = 1, not seen on screen), bags too: `Item_BulletBag_Small` brought **30 seeds**, `Item_Quiver_Large` 50 arrows.
 Not what one might expect: `Item_Range_SlingShot` alone gave no seed bag (grant the bag after it, as `POUCH_ACTIONS` lists);
 a grant of ammunition alone (`Item_DekuSeed`, `Item_Arrow_Normal`) settles `given` and changes nothing; a quiver is not a bow.
-Longshot refuses our own GameData names in a mod (`UnknownNameError` for `OoTRR.MW.*`), so the bridge talks to the mod through a file:
-- `ootrr/data/longshot_mod/ootrr-grant/` is a script mod (`mod.toml`, `src/main.ts`, permissions `items.grant` and `storage`). It is
-  copied to `<profile>/mods/ootrr-grant` and switched on by `build_mod` for a multiworld / Archipelago patch
-  (`longshot_profile.install_grant_mod`; the id is lower case so `enable_mod` leaves it on). The player is asked to accept its
-  permissions at the first start.
-- The bridge (`Bridge._flush_mailbox`) rewrites its `inbox.json` (`{"v": 1, "room", "ts", "items": [{"n": received index, "grants":
-  [[actor, count], ...]}]}`) once when it is connected to the running game and whenever an item is added. **Not on a timer**: Longshot
-  reloads a mod each time one of its files changes (seen 2026-12-15, a 5 s heartbeat reloaded it every time). The mod ignores an inbox
-  whose `ts` is before `time.gameStarted()` (an earlier session's file, maybe another room). The mod remembers the room and the next
-  index in `storage.save` (per save slot, rolled back with the game's own save), so an older save loaded gives the later items again,
-  as the received counter does. An item is counted received as soon as it is in the inbox.
-- `ItemGiver.mailbox_grants` decides what goes there: the items of `POUCH_ACTIONS` (hearts too: a container added exactly 4 quarter hearts to
-  `PlayerStatus.MaxLife` and every fourth piece 4 more, the piece counter back to 0, **validated in game** 2026-12-15), a slingshot / bow with its small bag only when Link has none. Everything else is still written to GameData; when the mod is
-  not installed or switched on (`grant_mailbox` is None) the Navi route above is used, so Eden and older installs keep working.
-**Still to validate in game:** the whole path with a real room (bridge writing the inbox, mod reading it, a save reload giving the
-items again), a first start of the mod's permission prompt, the Silver Gauntlets lifting a block.
+Longshot refuses our own GameData names in a mod (`UnknownNameError` for `OoTRR.MW.*`), so the mod makes flags of its own:
+- `ootrr/data/longshot_mod/ootrr-grant/` is a script mod: `mod.toml`, `src/content.ts` (its content module, run while the game starts:
+  four Int flags `Req`, `Seq`, `Code`, `Ack` added to the game's own flag list with `content.flag`), `src/main.ts`, `grants.json` (the
+  items it gives: code = 1 + index). `build_mod` copies it to `<profile>/mods/ootrr-grant` for a multiworld / Archipelago patch, only the
+  files that changed, and switches it on with its permissions granted in `profile.json` (`longshot_profile.install_grant_mod`; the id is
+  lower case so `enable_mod` leaves it on). Granted at the game's prompt instead, the permissions come after the content stage: the flags
+  only exist from the next start [game, 2026-12-15].
+- Longshot names a mod's flags `M` + FNV-1a (32 bits) of the mod id + `.` + id (`local/ootrr-flagtest` -> `Mc586548a.Req`, seen in its
+  log); `longshot_profile.grant_flag` makes the name. They are real GameData: the control pipe finds and writes them like ours, and they
+  are **not saved** (they live while the game runs).
+- The bridge (`Bridge._grant_step`) asks for one actor at a time: `Code`, `Seq` (received index * 4 + part + 1), then `Req` (a new number per
+  request, counted on from the running game's). The mod, in play only (`game.flags.set` refuses outside play) and while none of its grants
+  waits (`items.pending()`), writes `Ack = Req`, then grants it, unless its save already had that `Seq` (`storage.save` `done`, rolled back
+  with the save: after an older save is loaded the bridge asks again from the received counter, and a part given just before the save is
+  not given twice). The item is counted received once every part was taken. If the flags are not in the game (the mod did not start),
+  the Navi route is used, as without the mod (Eden, older installs).
+- **Why not a file.** A first version (2026-12-15) wrote the requests into an `inbox.json` in the mod's folder. Longshot reloads a mod each
+  time one of its files changes, and **gives again every grant made since the last save each time the mod reloads** (`items: a save was
+  loaded: N grant(s) ... will be given again`, logged right after `reloading (its files changed)`). Harmless for tools and bags, not for
+  hearts: four Pieces of Heart sent one at a time gave 2 pieces and 24 `MaxLife` instead of 0 and 16. A grant `key` does not stop it; a
+  leading dot or a junction in the mod folder is refused by `files.json`. Through the flags, the same four pieces gave exactly one heart
+  (12 -> 16 `MaxLife`, pieces back to 0), acknowledged in 0.07-0.4 s, no reload [game, 2026-12-15].
+- **Longshot's replay is not what its docs say.** The docs: a grant given since the last save is given again when a save is loaded. Seen:
+  a Piece of Heart granted after a save, that save loaded from the file select: **not** given again (no log line), the piece was lost;
+  but given again when the mod restarts, and at the first save loaded after the game starts (grants of an earlier session went into a
+  new game). So the bridge does not count on it: the received counter in the save says what to ask for again. Left open: a heart granted
+  after the last save, the game quit and restarted: Longshot gives it again at the first load and the bridge asks for it again (the counter
+  of that save lacks it), so it may be given twice (the `granted` event does not report hearts, the mod cannot see the replay).
+**Validated in game 2026-12-15**, real room (local server, a bot as the other player), the bridge and the mod through the flags: Goron
+Bracelet, Slingshot with its bag (30 seeds), wallet, bomb bag, Silver Gauntlets and a Piece of Heart (exactly 1) arrived with no button
+pressed, no mod reload; the game's autosave from before them loaded from the file select: all six given again, once (piece still 1).
+Earlier, through the file version: the Slingshot arrived during a fight, Navi normal. **Still to validate:** the Silver Gauntlets
+lifting a block, a heart received then the game quit without saving (the open case above).
 
 #### Tried and removed: received items given by a game scene (2026-11-20)
 

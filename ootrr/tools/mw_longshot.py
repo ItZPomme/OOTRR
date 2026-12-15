@@ -47,6 +47,7 @@ from ..ap_logic import REWARD_ACTORS, REWARD_FLAG
 from .. import mw_protocol as P
 from ..formats.gamedata import flag_hash
 from ..longshot_control import ControlError
+from ..longshot_profile import grant_codes, grant_flag
 from ..mw_items import DEATH_REQUEST, POUCH_ACTION_ACK, ItemGiver, pouch_request
 from ..mw_log import Log, labeller, plain_label
 from ..mw_navi import Announcer, layout
@@ -74,6 +75,28 @@ class _PendingPouchAction:
     armed: bool = False  # the request Int is written (the way back's event gives the item when Navi is called)
     retry_at: float = 0.0  # not armed again before then (a call that did nothing)
     attempt_end: float = 0.0  # armed by the bridge: disarmed then if the item was not given (0: no press yet)
+
+
+@dataclass
+class _PendingGrant:
+    """A received item given by the grant mod: its actors asked one by one through the mod's flags."""
+    index: int
+    finder: int
+    item: str
+    location: str
+    received_item: str
+    actors: list[str]
+    part: int = 0  # the actor being asked
+    req: int = 0  # its request number (0: not asked yet)
+    asked: float = 0.0
+    warned: bool = False
+
+
+# The grant mod's flags (`longshot_profile.grant_flag`): Code = 1 + the item's index in grants.json, Seq = which grant
+# (received index * GRANT_PARTS + part + 1: the mod skips one its save already had), Req = a new number per request,
+# Ack = the mod's answer (Req once taken: in play only)
+GRANT_PARTS = 4
+GRANT_SLOW = 60.0  # seconds without an answer before the bridge says so (in a menu or a cutscene the mod waits)
 
 
 # seconds without an acknowledgement: the item is written to GameData instead (an ocarina written so cannot be
@@ -117,13 +140,15 @@ class Bridge:
                  send: Callable[..., None], say: Callable[[str], None] = print,
                  label: Callable[[str], str] | None = None, fixed: Iterable[str] = (),
                  incoming: Iterable[tuple[int, str]] = (), death_link: bool = False,
-                 rewards: bool = False, mailbox: Path | None = None) -> None:
+                 rewards: bool = False, grant_mod: bool = False) -> None:
         self.game, self.send, self.say = game, send, say
-        # the grant mod's inbox (`longshot_profile.grant_mailbox`): pouch action items go there, given by Longshot's
-        # `items.grant` when the game can take them, instead of Navi's way-back event
-        self.mailbox = mailbox
-        self.mailbox_entries: dict[int, list[list]] = {}
-        self.mailbox_written = False
+        # the grant mod is on in the profile (`longshot_profile.grant_mod_on`): pouch action items are given by
+        # Longshot's `items.grant` when the game can take them, instead of Navi's way-back event, once its flags are
+        # seen in the game (`_grant_ready`)
+        self.grant_mod = grant_mod
+        self.grant_ok: bool | None = None  # its flags are in the game (None: not looked yet)
+        self.grant_req = 0  # last request number written
+        self.grant: _PendingGrant | None = None
         # saved Int or Bool -> location (found once it is above 0 / true); Archipelago, an Int counting the sales of
         # one item -> its locations, the first n found when it reads n (multiworld._report_own)
         self.watch = watch
@@ -240,23 +265,8 @@ class Bridge:
         elif cmd == P.ERROR:
             raise BridgeError(f"server: {' '.join(args)}")
 
-    def _flush_mailbox(self, force: bool = False) -> None:
-        """Writes the inbox: once when the bridge is connected to the running game (the mod ignores an inbox written
-        before the game started: a file of an earlier session), then when an entry was added. Not on a timer:
-        Longshot reloads a mod whenever one of its files changes."""
-        if self.mailbox is None or not self.ready or (self.mailbox_written and not force):
-            return
-        from ..longshot_profile import write_mailbox
-        try:
-            write_mailbox(self.mailbox, self.room_hash, self.mailbox_entries, time.time())
-        except OSError as exc:
-            self.say(f"  grant mod inbox not written: {exc}")
-            return
-        self.mailbox_written = True
-
     def on_game(self, game: dict[str, Any]) -> None:
         """One `oot` event (its "game" object): found locations, then received items if Link is free."""
-        self._flush_mailbox()
         self.map, self.age = str(game.get("map") or self.map), str(game.get("age") or self.age)
         self._note_life(game.get("life"))
         if self.death_link:
@@ -308,6 +318,18 @@ class Bridge:
         if self.written is not None:
             count = max(count, self.written)
         given = 0
+        if self.grant is not None:
+            grant = self.grant
+            if not self._grant_step(grant):
+                return 0
+            self.grant = None
+            self._counted(grant.index)
+            self.pending.pop(grant.index, None)
+            count = grant.index + 1
+            given += 1
+            self.navi.add(grant.finder - 1, grant.received_item)
+            self.say(f"  given by the grant mod: {self.label(grant.received_item)} (from "
+                     f"{self.names[grant.finder - 1]}, {grant.location}; {', '.join(grant.actors)})")
         if self.pouch_action is not None:
             action = self.pouch_action
             ack = self.game.get_int(POUCH_ACTION_ACK)
@@ -375,20 +397,13 @@ class Bridge:
                 given += 1
                 continue
             received = self.giver.adjusted(item)
-            grants = self.giver.mailbox_grants(received) if self.mailbox is not None else None
-            if grants is not None:
-                # the grant mod gives it when the game can take it (no Navi, no button): counted at once, as a
-                # written item; an older save loaded gives it again (the mod keeps its progress per save slot)
-                self.mailbox_entries[count] = grants
-                self._flush_mailbox(force=True)
-                self._counted(count)
-                del self.pending[count]
-                count += 1
-                given += 1
-                self.navi.add(finder - 1, received)
-                self.say(f"  sent to the grant mod: {self.label(received)} (from {self.names[finder - 1]}, {loc}; "
-                         f"{', '.join(g for g, _ in grants)})")
-                continue
+            actors = self.giver.mod_grants(received) if self.grant_mod and self._grant_ready() else None
+            if actors is not None:
+                # the grant mod gives it when the game can take it (no Navi, no button); counted once every part was
+                # taken (an older save loaded asks for it again: the mod skips what that save already had)
+                self.grant = _PendingGrant(count, finder, item, loc, received, actors[:GRANT_PARTS])
+                self._grant_step(self.grant)
+                break
             action_code = self.giver.pouch_action_code(received)
             if action_code is not None:
                 writes = self.giver.give(item, defer_pouch_action=True)
@@ -409,6 +424,39 @@ class Bridge:
         for index in [i for i in self.pending if i < count]:
             del self.pending[index]  # already applied (an older copy sent again)
         return given
+
+    def _grant_ready(self) -> bool:
+        """The grant mod's flags are in the game (the mod ran its content stage), looked once: else Navi gives."""
+        if self.grant_ok is None:
+            values = [self.game.get_int(grant_flag(n)) for n in ("Req", "Ack")]
+            self.grant_ok = None not in values
+            if self.grant_ok:
+                self.grant_req = max(values)
+            else:
+                self.say("grant mod: on in the profile but its flags are not in the game (it starts with the game: "
+                         "restart Longshot); received ocarinas, strength and hearts go through Navi")
+        return self.grant_ok
+
+    def _grant_step(self, grant: _PendingGrant) -> bool:
+        """Asks the mod for the grant's actors one by one; True once the last one was taken (Ack = its Req)."""
+        now = time.monotonic()
+        if grant.req:
+            if self.game.get_int(grant_flag("Ack")) != grant.req:
+                if not grant.warned and now - grant.asked >= GRANT_SLOW:
+                    grant.warned = True
+                    self.say(f"  {self.label(grant.received_item)}: the grant mod has not taken it yet (it does in "
+                             "play, out of menus and cutscenes)")
+                return False
+            grant.part, grant.req = grant.part + 1, 0
+            if grant.part >= len(grant.actors):
+                return True
+        codes = grant_codes()
+        self.grant_req += 1
+        self.game.set_int(grant_flag("Code"), codes.index(grant.actors[grant.part]) + 1)
+        self.game.set_int(grant_flag("Seq"), grant.index * GRANT_PARTS + grant.part + 1)
+        self.game.set_int(grant_flag("Req"), self.grant_req)  # last: the mod reads the others when Req changes
+        grant.req, grant.asked = self.grant_req, now
+        return False
 
     def _call_navi(self, action: _PendingPouchAction) -> None:
         """Presses D-pad right for the player (the way back's event gives the item) on a map that has the event."""
@@ -520,6 +568,9 @@ class Bridge:
         self.sent.clear()
         self.written = None
         self.navi.reloaded()
+        # another save: its received counter says what to give again; a request already written may still be taken
+        # (the mod skips a part that save already had)
+        self.grant = None
         if self.ready:
             self.send(P.SYNC, self.received_count())
             self.scan()
@@ -616,12 +667,13 @@ def run(args, echo: Callable[[str], None] = print, stop: threading.Event | None 
         raise Retry(f"cannot reach the server {server}: {exc}") from None
     log = Log(args.log or Path(args.file).with_name(f"{Path(args.file).stem}_p{slot}.log"), echo=echo)
     from ..ap_client import death_link
-    from ..longshot_profile import default_profile, grant_mailbox
-    mailbox = grant_mailbox(default_profile())
+    from ..longshot_profile import default_profile, grant_mod_on
+    grant_mod = grant_mod_on(default_profile())
     bridge = Bridge(game, watch, data.room_hash, slot, data.names, link.send, say=log, label=labeller(args.romfs),
                     fixed=mw.fixed_chains(data), incoming=data.incoming, death_link=bool(ap) and death_link(ap),
-                    rewards=bool(ap), mailbox=mailbox)
-    echo(f"grant mod: {mailbox if mailbox else 'not installed, received ocarinas / strength go through Navi'}")
+                    rewards=bool(ap), grant_mod=grant_mod)
+    echo("grant mod: " + ("on: received ocarinas, strength and hearts are given by Longshot's items.grant" if grant_mod
+                          else "not installed, received ocarinas, strength and hearts go through Navi"))
     echo(f"{'Archipelago' if ap else 'multiworld'} {bridge.room_hash}, player {slot} {bridge.names[slot - 1]}: "
          f"{len(watch)} locations watched{', DeathLink on' if bridge.death_link else ''}")
     bridge.hello()

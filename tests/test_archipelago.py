@@ -215,7 +215,9 @@ class BuildTest(unittest.TestCase):
                          "ootrr_core/assets/archipelago/logo_mesh.bin",
                          # the Longshot grant mod the client installs into the profile
                          "ootrr_core/data/longshot_mod/ootrr-grant/mod.toml",
-                         "ootrr_core/data/longshot_mod/ootrr-grant/src/main.ts"):
+                         "ootrr_core/data/longshot_mod/ootrr-grant/src/main.ts",
+                         "ootrr_core/data/longshot_mod/ootrr-grant/src/content.ts",
+                         "ootrr_core/data/longshot_mod/ootrr-grant/grants.json"):
                 self.assertIn(f"ootrr_remake/{name}", names)
             self.assertTrue([n for n in names if n.startswith("ootrr_remake/lib/zstandard-")])
             self.assertFalse([n for n in names if n.endswith(".pyc") or "/tools/" in n and "app" in n.rsplit("/", 1)[1]])
