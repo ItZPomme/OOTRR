@@ -212,7 +212,10 @@ class BuildTest(unittest.TestCase):
             # the client: the mod builder, the bridge, the libraries Archipelago does not ship
             for name in ("client.py", "ootrr_core/modbuild.py", "ootrr_core/ap_play.py", "ootrr_core/formats/zs.py",
                          "ootrr_core/tools/mw_longshot.py", "ootrr_core/tools/events.py",
-                         "ootrr_core/assets/archipelago/logo_mesh.bin"):
+                         "ootrr_core/assets/archipelago/logo_mesh.bin",
+                         # the Longshot grant mod the client installs into the profile
+                         "ootrr_core/data/longshot_mod/ootrr-grant/mod.toml",
+                         "ootrr_core/data/longshot_mod/ootrr-grant/src/main.ts"):
                 self.assertIn(f"ootrr_remake/{name}", names)
             self.assertTrue([n for n in names if n.startswith("ootrr_remake/lib/zstandard-")])
             self.assertFalse([n for n in names if n.endswith(".pyc") or "/tools/" in n and "app" in n.rsplit("/", 1)[1]])

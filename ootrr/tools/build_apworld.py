@@ -63,6 +63,10 @@ def files() -> list[tuple[Path, str]]:
     data = PACKAGE / "data"
     for path in sorted(data.rglob("*.json")):
         out.append((path, f"{NAME}/{CORE}/data/{path.relative_to(data).as_posix()}"))
+    # the Longshot grant mod (scripts, not json): the client installs it into the profile (longshot_profile.install_grant_mod)
+    for path in sorted((data / "longshot_mod").rglob("*")):
+        if path.is_file() and path.suffix != ".json":
+            out.append((path, f"{NAME}/{CORE}/data/{path.relative_to(data).as_posix()}"))
     for asset in ASSETS:
         out.append((PACKAGE / "assets" / asset, f"{NAME}/{CORE}/assets/{asset}"))
     return out
