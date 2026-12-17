@@ -360,6 +360,39 @@ DARUNIA_JOY_STEP_GATES = {
         "C11": {"condition": "Get_StoneOfFire_IsAfter_DodongoCavernOpne_Exp", "before": "164", "skip_to": "47"},
     },
 }
+# A first win of Zora's diving game sets Get_StoneOfWater back to Step05 (event 28 of StoneOfWater_ClearDivingGame).
+# Ruto's letter can be shown before the Silver Scale dive with shuffled items, so King Zora came back in front of his
+# door (reported 2026-12-17): the step is left alone once he has moved, read as his own AI does. "skip_to" None: the
+# entry ends there.
+KING_ZORA_STEP_GATES = {
+    "Get_StoneOfWater": {
+        "StoneOfWater_ClearDivingGame": {"condition": "Get_StoneOfWater_IsAfter_Step06_Exp", "before": "28",
+                                         "skip_to": None},
+    },
+}
+# Adult Mido says nothing (asked for). HaveTalked_..._Event24 is set from the start, so both scripts take their short
+# "already met" path, and the talking steps of that path are skipped ("#N": step N of the script) [files]:
+MIDO_MET_FLAG = "HaveTalked_Special.SageOfForest_ForestTemple_SageOfForest_StopInFrontOfForestTemple_Event24"
+MIDO_QUIET_STEPS = {
+    # walking up to him: no talk camera, no conversation, no autosave; he still blocks the way
+    "Npc_Kokiri_Mido_Adult": ("#37", "#84", "#85", "#23", "#16"),
+    # Saria's Song played to him: straight to the song, without his two conversations
+    "SageOfForest": ("#44", "#47"),
+}
+# skip_cutscenes=safe: temple scenes the game does not let the player skip, replaced like the skippable ones (asked for;
+# their lasting state is kept, ModBuilder.TIMELINE_EFFECTS): {parent script: scenes}, and those needing a fade-in. Here
+# and not in data/cutscenes.json, which tools.cutscenes regenerates.
+TEMPLE_SCENES = {"ForestTemple_OpenDoor_Room01To02": ("Dm_ForestTemple_0010",),  # the Poe Sisters
+                 "SageOfForest": ("Dm_LostWood_0015", "Dm_LostWood_0025"),  # Mido after Saria's Song (0021 is skippable)
+                 "GimmickFlow_RoyalFamilyTomb": ("Dm_Graveyard_0010",),  # the royal tomb blown open
+                 "SageOfFire": ("Dm_FireTemple_0010",),  # Darunia
+                 "SageOfWater": ("Dm_WaterTemple_0015",)}  # Ruto
+TEMPLE_FADE_IN = ("Dm_FireTemple_0010", "Dm_WaterTemple_0015")
+# Setting planted_beans: the 11 soft soils read as planted from the new game. The members of the GameData struct
+# IsPlantedMagicBean_SmallFarm (one per soil) point to these unnamed Bools.
+PLANTED_BEAN_FLAGS = tuple(f"#{h}" for h in (
+    1352759134, 1445964662, 706500814, 1592410278, 659258941, 1628352828,
+    4073634450, 1589607563, 3042626269, 2956424759, 3887824687))
 OCARINA_OF_TIME_ACTOR = 2802436684568022035  # Obj_Ocarina_Time_A_01, douves (HyruleField_Child_Static)
 # La scène de Zelda dans les douves ne se déclenche pas avec la porte ouverte, et un ocarina
 # ramassé au sol n'est pas jouable (seuls les « dons » des scènes et des coffres le sont).
@@ -1545,6 +1578,8 @@ class World:
                 src = self._key_terms(src)
                 region.exits.append(Exit(rname, target, c.compile(src, f"sortie {rname} -> {target}"), str(src)))
             for ename, src in body.get("events", {}).items():
+                if ename.endswith("_Bean_Planted") and self.settings.get("planted_beans"):
+                    src = "True"  # the soil is planted from the new game, no bean to buy
                 written = str(src)  # its own key count, before _key_terms may turn it into True
                 src = self._key_terms(self._vanilla_boss(src, ename))
                 kd = self._key_region.get(rname)
@@ -1679,6 +1714,13 @@ class World:
         flags.update(EPONA_OWNED_FLAGS)
         # D-pad guide shown from the start: see NAVI_GUIDE_FLAG
         flags[NAVI_GUIDE_FLAG] = True
+        # adult Mido listens to Saria's Song without being talked to first: his interest in the ocarina is excluded
+        # until this flag is set (Npc_Kokiri_Mido_Adult_OcarinaReactionStop_BoolExp = NOT flag), which a Lost Woods
+        # logic module does once he stands at his post [files; to validate in game]
+        flags["Npc_Kokiri_Mido_Adult_OcarinaReactionStop"] = True
+        flags[MIDO_MET_FLAG] = True  # MIDO_QUIET_STEPS
+        if self.settings.get("planted_beans"):
+            flags.update(dict.fromkeys(PLANTED_BEAN_FLAGS, True))
         if self.settings.get("cheap_great_fairies"):  # the price shown in the fountains' messages
             flags.update({name: CHEAP_FAIRY_PRICE for name in FAIRY_PRICE_FLAGS})
         if self.settings.get("maps_compasses") == "start_with":
@@ -1739,6 +1781,8 @@ class World:
         if self.settings.get("starting_age") == "adult":
             # comme Market_Child_Field_ChildToAdult (l'âge suit ce drapeau et la carte d'arrivée)
             flags[ADULT_FLAG] = False
+            # the sword the intro adds to the pouch (ADULT_START_ITEMS) is not equipped by the add
+            flags["PlayerStatus.EquipWeapon"] = ADULT_START_ITEMS[0]
         if self.settings.get("open_door_of_time"):
             # posés par le jeu quand la porte s'ouvre (événement DoorOfTime_OpenDoor)
             flags["Market_Child_TimeTempleDoor_Opened"] = True
@@ -1893,7 +1937,7 @@ class World:
     def event_entry_gates(self) -> dict[str, dict[str, dict[str, str]]]:
         """Conditions inserted in scripts: call an existing entry ("entry") or jump to an event ("skip_to") when true."""
         return {flow: {entry: dict(gate) for entry, gate in entries.items()}
-                for flow, entries in DARUNIA_JOY_STEP_GATES.items()}
+                for flow, entries in {**DARUNIA_JOY_STEP_GATES, **KING_ZORA_STEP_GATES}.items()}
 
     def event_strings(self) -> dict[str, list[tuple[int, str, str, str]]]:
         """Text parameters of precise script events: {flow: [(event, parameter, vanilla text, new text)]}."""
@@ -2086,6 +2130,8 @@ class World:
             # the Great Deku Tree's meeting: its entry is replaced by ModBuilder._skip_deku_meeting (this skip only
             # lists the script and switches that on)
             skips.setdefault("Meet_DekuTree", []).append("Dm_Kokiri_0070")
+        for flow, steps in MIDO_QUIET_STEPS.items():
+            skips.setdefault(flow, []).extend(steps)
         # cycle jour / nuit (tous réglages) : voir FIELD_FIRST_PALETTE_STEP
         skips.setdefault(FIELD_FIRST_PALETTE_STEP[0], []).append(FIELD_FIRST_PALETTE_STEP[1])
         # Hyrule Field music after leaving the forest (all settings): see FIELD_BGM_STOP_STEP
@@ -2118,14 +2164,15 @@ class World:
                 if k.startswith("HavePlayedEvent.") and v is True}
         table = {flow: list(scenes) for flow, scenes in data.get("timeline_skips", {}).items()}
         table.setdefault(FIELD_OWL_SCENES[0], []).extend(s for s in FIELD_OWL_SCENES[1] if s not in table[FIELD_OWL_SCENES[0]])
-        for flow, scenes in ZONE_INTRO_PARENTS.items():
+        for flow, scenes in (*ZONE_INTRO_PARENTS.items(), *TEMPLE_SCENES.items()):
             table.setdefault(flow, []).extend(s for s in scenes if s not in table.get(flow, []))
         # the owl's scenes stay replaced even when seen at the start (FIELD_BGM_RANGE_END): its transitions would play them
-        keep = set(FIELD_OWL_SCENES[1])
+        keep = set(FIELD_OWL_SCENES[1]) | {"Dm_LostWood_0025"}
         skips = {flow: [s for s in scenes if s not in seen or s in keep] for flow, scenes in table.items()}
         skips = {flow: scenes for flow, scenes in skips.items() if scenes}
         played = {s for scenes in skips.values() for s in scenes}
         fade = set(data.get("timeline_fade_in", [])) | {s for v in ZONE_INTRO_PARENTS.values() for s in v}
+        fade |= set(TEMPLE_FADE_IN)
         return skips, sorted(s for s in fade if s in played)
 
     def scene_stubs(self) -> dict[str, str]:

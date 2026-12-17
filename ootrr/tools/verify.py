@@ -15,6 +15,7 @@ import zstandard
 from ..formats.byml import read_byml
 from ..formats.restbl import Restbl
 from ..formats.zs import ZsCodec
+from .. import chests as chest_looks
 from ..patch import ICE_TRAP_CHEST, PROGRESSIVE_CHEST, chest_changes, pickup_changes, progressive_chest_gyaml
 
 
@@ -53,7 +54,22 @@ def main(argv=None) -> int:
                 errors += 1
                 continue
             dyn = actor.get("Dynamic", {})
+            look = changes[h].get(chest_looks.LOOK)
+            gyaml = actor.get("Gyaml", "")
+            if look and chest_looks.is_chest(chest_looks.unskinned(gyaml)):
+                kept = h in chest_looks.KEPT
+                skin = chest_looks.SKINS.get(chest_looks.skin_for(chest_looks.unskinned(gyaml), look, kept=kept))
+                painted = gyaml[len(chest_looks.unskinned(gyaml)):]
+                wanted = {f"_Csmc{skin.letter}" if skin else ""}
+                if look == chest_looks.JUNK and not kept:  # repainted only when its colours were changed: not in the patch
+                    wanted.add(f"_Csmc{chest_looks.SKINS[look].letter}")
+                if painted not in wanted:
+                    print(f"ERREUR {f.name} {h}: {gyaml} pour l'apparence {look}")
+                    errors += 1
+                actor = dict(actor, Gyaml=chest_looks.unskinned(gyaml))
             for key, value in changes[h].items():
+                if key == chest_looks.LOOK:
+                    continue
                 if key == PROGRESSIVE_CHEST:  # conditional chest type, chosen by the builder
                     key, value = "Gyaml", progressive_chest_gyaml(value, actor.get("Gyaml", ""))
                 if key == ICE_TRAP_CHEST:  # turned into a trap chest (ModBuilder)

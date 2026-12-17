@@ -125,9 +125,14 @@ def _bones(res: NxRes, skeleton: int) -> list:
 
 def load(romfs: Path, age: str, codec, hidden: bool = False) -> list[Draw]:
     """The visible shapes of Link's model (`hidden`: every shape), first LOD."""
-    import numpy as np
     name = MODELS[age]
-    res = NxRes(codec.decompress(Path(romfs) / "Model" / f"{name}.{name}.bfres.zs"))
+    return load_model(codec.decompress(Path(romfs) / "Model" / f"{name}.{name}.bfres.zs"), hidden)
+
+
+def load_model(model: bytes, hidden: bool = False) -> list[Draw]:
+    """The shapes of a BFRES model that have an albedo texture, first LOD."""
+    import numpy as np
+    res = NxRes(model)
     fm = res.u64(0x28)
     shapes, mats, skeleton = res.u64(fm + 0x28), res.u64(fm + 0x38), res.u64(fm + 0x18)
     _, n_shape, _ = struct.unpack_from("<HHH", res.data, fm + 0x68)
@@ -141,7 +146,7 @@ def load(romfs: Path, age: str, codec, hidden: bool = False) -> list[Draw]:
             continue
         mat = mats + 0xB0 * res.u16(sh + 0x52)
         names = [res.ptr_string(res.u64(mat + 0x20) + 8 * j) for j in range(res.data[mat + 0xA3])]
-        texture = next((t for t in names if t.endswith("_Alb")), None)
+        texture = next((t for t in names if t.endswith(("_Alb", "_Alb.00"))), None)  # .00: the big chest
         if texture is None:
             continue
         vb = res.u64(sh + 0x10)
@@ -159,7 +164,8 @@ def load(romfs: Path, age: str, codec, hidden: bool = False) -> list[Draw]:
             if bones is None:
                 bones = _bones(res, skeleton)
             # the shape's bone list (@+0x20, u16); a vertex's index (u8 _i0) picks one, in the same order
-            listed = [res.u16(res.u64(sh + 0x20) + 2 * j) for j in range(max(res.u16(sh + 0x58), 1))]
+            listed = [res.u16(res.u64(sh + 0x20) + 2 * j) for j in range(res.u16(sh + 0x58))]
+            listed = listed or [res.u16(sh + 0x54)]  # no list: the shape's own bone (chests)
             if skin == 0 or "_i0" not in attr:
                 index = np.full(n, listed[0])
             else:

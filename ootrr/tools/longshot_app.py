@@ -44,7 +44,7 @@ from pathlib import Path
 from tkinter import font as tkfont
 from tkinter import ttk
 
-from .. import __version__, cosmetics, race, updates
+from .. import __version__, chests, cosmetics, race, updates
 from .. import settings as settings_mod
 from .. import settings_ui
 from . import seed_icons, start_items
@@ -75,7 +75,8 @@ W, H = 1180, 712
 PAGES = settings_ui.PAGES
 ITEMS_TAB = len(PAGES)  # the "Starting Items" tab, after the setting categories
 COLOURS_TAB = ITEMS_TAB + 1  # then the cosmetic colours (ootrr.cosmetics)
-TABS = [name for name, _ in PAGES] + ["Starting Items", "Colours"]
+CHESTS_TAB = COLOURS_TAB + 1  # then the chests: setting chest_appearance and their colours (ootrr.chests)
+TABS = [name for name, _ in PAGES] + ["Starting Items", "Colours", "Chests"]
 ROW_Y, ROW_STEP = 244, 48  # first setting row, distance between rows
 BRIDGE_MAX = settings_ui.BRIDGE_MAX
 
@@ -97,6 +98,9 @@ ITEMS_HINT = ("Items Link has from a new game, several copies allowed; they leav
               "to add or remove it.")
 COLOURS_HINT = ("Colours of Link's gear, effects and HUD, for your game only: they change neither the seed nor the race hash. Click to "
                 "pick a colour; right-click: Random (drawn when the seed is built), then the original colour.")
+CHESTS_HINT = ("With Chest Looks on, a chest shows what it holds. Click a colour to change it (your game only, like "
+               "the Colours tab); right-click: Random, then the default. Boss key chests are the game's own.")
+CHEST_PREVIEW = (60, 490, 630, 630)  # the picture of the five chests
 COLOURS_DIR = APP_DIR / "colours"  # colour sets saved by the player (Save / Load)
 
 
@@ -184,6 +188,12 @@ class App:
         self.log_parts: list[str] = []
         self.item_names: dict[str, str] | None = None  # filled when the Starting Items tab is first opened
         self.items_shown: list[str] = []  # items of the rows of the available list
+        # Chests tab picture: colours asked for / drawn, the renderer (romfs, chests.Preview), the Tk image
+        self._chest_wanted = self._chest_shown = None
+        self._chest_working = False
+        self._chest_preview = None
+        self._chest_image = None
+        self._chest_message = "Drawing the chests…"
         self.regions: list[dict] = []
         self.hover: str | None = None
         self.hint = DEFAULT_HINT
@@ -488,15 +498,17 @@ class App:
         self.hint = self._default_hint()
 
     def _default_hint(self) -> str:
-        return {ITEMS_TAB: ITEMS_HINT, COLOURS_TAB: COLOURS_HINT}.get(self.page, DEFAULT_HINT)
+        return {ITEMS_TAB: ITEMS_HINT, COLOURS_TAB: COLOURS_HINT,
+                CHESTS_TAB: CHESTS_HINT}.get(self.page, DEFAULT_HINT)
 
     # ---- colours tab ----------------------------------------------------------------------------------------
     def _colours_page(self):
         """One row per part, two columns: its name, then its colour (or "Original")."""
-        rows = (len(cosmetics.PARTS) + 1) // 2
+        parts = [(part, info) for part, info in cosmetics.PARTS.items() if not info.chest]
+        rows = (len(parts) + 1) // 2
         step = min(36, (640 - 27 - (ROW_Y - 4)) // max(rows - 1, 1))  # every row above the buttons
         h = min(31, step - 4)  # row height
-        for i, (part, info) in enumerate(cosmetics.PARTS.items()):
+        for i, (part, info) in enumerate(parts):
             x, y = 60 + (i // rows) * 290, ROW_Y - 4 + (i % rows) * step
             rid = f"colour:{part}"
             value = self.colours.get(part)
@@ -528,6 +540,102 @@ class App:
                  "shield, bombs, effects nor the HUD.")):
             self._small_button(box, label, rid, fn, not self.busy or rid == "preview", hint)
 
+    # ---- chests tab -----------------------------------------------------------------------------------------
+    def _chests_page(self):
+        """The setting, the two colours of each chest and a picture of the five chests."""
+        on = self.values["chest_appearance"] == "contents"
+        x0, _, x1, _ = self._cell_row(244, settings_ui.title("chest_appearance"), "chest_looks", h=36)
+        mid = (x0 + x1) / 2
+        for value, sx0, sx1, label in (("contents", x0 + 4, mid, "On"), ("vanilla", mid, x1 - 4, "Off")):
+            active = self.values["chest_appearance"] == value
+            rid = f"chest_looks:{value}"
+            if active:
+                self.rect(sx0 + 1, 248, sx1 - 1, 276, fill=AMBER, outline=AMBER_LO)
+            self.text((sx0 + sx1) / 2, 262, label, self.f_row, "#ffffff" if active else FAINT, anchor="center")
+            if self.hover == rid:
+                self.focus_ring(sx0 + 1, 248, sx1 - 1, 276)
+            self.add_region((sx0, 244, sx1, 280), rid, lambda v=value: self.set_chest_looks(v), None,
+                            settings_ui.caption("chest_appearance"))
+        self.text(385, 296, "Wood", self.f_small, DIM, anchor="center")
+        self.text(520, 296, "Straps", self.f_small, DIM, anchor="center")
+        for i, (look, name) in enumerate(chests.COLOURED.items()):
+            y = 308 + i * 35
+            self.rect(70, y, 320, y + 30, fill=CELL, outline=CELL_EDGE)
+            self.text(82, y + 15, f"{name} chest", self.f_small, CREAM)
+            for surface, sx in (("wood", 325), ("straps", 460)):
+                self._chest_swatch(sx, y, look, surface)
+        self.rect(CHEST_PREVIEW[0], CHEST_PREVIEW[1], CHEST_PREVIEW[2], CHEST_PREVIEW[3], fill=TRACK,
+                  outline=TRACK_EDGE)
+        self._chest_picture()
+        self._small_button((70, 650, 250, 684), "Default colours", "chest_colours", self.reset_chest_colours,
+                           not self.busy, "Give every chest its default colours back.")
+
+    def _chest_swatch(self, x, y, look, surface):
+        part = chests.colour_part(look, surface)
+        rid = f"colour:{part}"
+        value = self.colours.get(part)
+        shown = value
+        if not value:  # the default: the look's colour, or the game's
+            default = chests.SKINS[look].wood if surface == "wood" else chests.SKINS[look].metal
+            shown = "#%02x%02x%02x" % default if default else None
+        self.rect(x, y, x + 120, y + 30, fill=TRACK, outline=TRACK_EDGE)
+        if value == cosmetics.RANDOM:
+            self.text(x + 60, y + 15, "Random", self.f_small, AMBER_HI, anchor="center")
+        elif shown:
+            self.rect(x + 6, y + 4, x + 114, y + 26, fill=shown, outline=CELL_EDGE)
+        else:
+            self.text(x + 60, y + 15, "Original", self.f_small, DIM, anchor="center")
+        if self.hover == rid:
+            self.focus_ring(x, y, x + 120, y + 30)
+        self.add_region((x, y, x + 120, y + 30), rid, lambda: self.pick_colour(part),
+                        lambda: self.clear_colour(part), f"{cosmetics.PARTS[part].label}. {CHESTS_HINT}")
+
+    def set_chest_looks(self, value: str):
+        if self.busy:
+            return
+        self.values["chest_appearance"] = value
+        self.preset = "Custom"
+        self._save_cfg()
+
+    def reset_chest_colours(self):
+        self.colours = {part: v for part, v in self.colours.items() if not cosmetics.PARTS[part].chest}
+        self._save_cfg()
+
+    def _chest_picture(self):
+        """The picture of the chests with the chosen colours, rendered in a thread when they change."""
+        x0, y0, x1, y1 = CHEST_PREVIEW
+        key = tuple(sorted((part, v) for part, v in self.colours.items()
+                           if cosmetics.PARTS[part].chest and v != cosmetics.RANDOM))
+        romfs = self._romfs()
+        if key != self._chest_wanted:
+            self._chest_wanted = key
+        if not self._chest_working and self._chest_wanted != self._chest_shown:
+            self._chest_working = True
+            size = (int((x1 - x0) * self.S), int((y1 - y0) * self.S))
+            threading.Thread(target=self._render_chests, args=(romfs, self._chest_wanted, size), daemon=True).start()
+        if self._chest_image is not None:
+            self.c.create_image(*self.p(x0, y0), image=self._chest_image, anchor="nw", tags="dyn")
+        else:
+            self.text((x0 + x1) / 2, (y0 + y1) / 2, self._chest_message, self.f_small, DIM, anchor="center",
+                      width=x1 - x0 - 20)
+
+    def _render_chests(self, romfs, key, size):
+        try:
+            if romfs is None:
+                raise FileNotFoundError("Pick Longshot (or a RomFS) to see the chests.")
+            from ..formats.zs import ZsCodec
+            from ..longshot_profile import resolve_romfs
+            from ..preview3d import ppm
+            if self._chest_preview is None or self._chest_preview[0] != romfs:
+                folder = resolve_romfs(romfs, log=lambda _line: None)
+                self._chest_preview = (romfs, chests.Preview(folder, ZsCodec(folder)))
+            colours = cosmetics.parse([f"{part}={value}" for part, value in key])
+            image = self._chest_preview[1].render(colours, *size)
+            background = tuple(int(TRACK[i:i + 2], 16) for i in (1, 3, 5))
+            self.q.put(("chests", (key, ppm(image, background), None)))
+        except Exception as error:  # shown in place of the picture: the app keeps working
+            self.q.put(("chests", (key, None, f"No preview: {error}")))
+
     def pick_colour(self, part: str):
         from tkinter import colorchooser
         if self.busy:
@@ -549,7 +657,7 @@ class App:
         self._save_cfg()
 
     def random_colours(self):
-        self.colours = {part: cosmetics.RANDOM for part in cosmetics.PARTS}
+        self.colours.update({part: cosmetics.RANDOM for part, info in cosmetics.PARTS.items() if not info.chest})
         self._save_cfg()
 
     def save_colours(self):
@@ -638,7 +746,8 @@ class App:
             self.text((x0 + x1) / 2, 87, labels[i], self.f_tab, "#ffffff" if on else CREAM, anchor="center")
             if hot:
                 self.focus_ring(x0, 70, x1, 104)
-            hint = {ITEMS_TAB: ITEMS_HINT, COLOURS_TAB: COLOURS_HINT}.get(i, f"Show the {name} options.")
+            hint = {ITEMS_TAB: ITEMS_HINT, COLOURS_TAB: COLOURS_HINT,
+                    CHESTS_TAB: CHESTS_HINT}.get(i, f"Show the {name} options.")
             self.add_region((x0, 70, x1, 104), rid, lambda k=i: self.show_tab(k), None, hint)
 
     def _cell_row(self, y, label, rid, h=40, x0=70, x1=620, split=300):
@@ -697,6 +806,9 @@ class App:
             return
         if self.page == COLOURS_TAB:
             self._colours_page()
+            return
+        if self.page == CHESTS_TAB:
+            self._chests_page()
             return
         defaults = settings_ui.defaults()
         for i, name in enumerate(PAGES[self.page][1]):
@@ -1281,7 +1393,13 @@ class App:
         try:
             while True:
                 kind, data = self.q.get_nowait()
-                if kind == "log":
+                if kind == "chests":
+                    key, picture, message = data
+                    self._chest_working, self._chest_shown = False, key
+                    self._chest_image = tk.PhotoImage(data=picture, format="ppm") if picture else None
+                    self._chest_message = message or ""
+                    self.draw()
+                elif kind == "log":
                     self.log_line(data)
                 elif kind == "update_progress":
                     self.status = (f"Downloading {data[0]}… {data[1]}%", AMBER_HI)

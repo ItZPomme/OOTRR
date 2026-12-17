@@ -260,6 +260,8 @@ confirmed.
   key chests (`ForesetTemple_GetBossKey`, big chest script) **[files]**.
 - **Master Sword [game]** (2026-11-24): equipped at the first change of era but not in the pouch (the Door of Time
   step that adds it is skipped). Added by `ReplaceEquipmentForEraChange` when Link (child) has none **[files]**.
+- **Master Sword at an adult start**: in the pouch from the intro but not equipped (reported 2026-12-17); the new
+  game's `PlayerStatus.EquipWeapon` (String64) is now `Weapon_Sword_Master` **[files]**.
 - **"Already given" tests on the vanilla item**: Dampé's race (script + modules `UnderTheGrave_Prefab_0a7f` / `_6971`:
   Hookshot) and the windmill man (`IsGet.Item_Melody_StormSong`) **[game]** (2026-11-24). They read a saved flag of our
   own set when the check is given (`ModBuilder._given_flag`, PC-built mod) **[files]**.
@@ -1797,6 +1799,51 @@ frozen with his gift, Ice Cavern reached over the kept ice sheet, lake still ful
   swap waits for the area to reload. **Known issue, left as is**: once the item under a grass tuft is taken, the
   original grass shows again under Link (still seen with the lazy presence; the drawing `Obj_Plant_Grass_A_04`, linked
   by `Reference`, is the guess).
+
+## Small quest edits (2026-12-17) **[files]**, none validated in game yet
+
+- **King Zora back after the letter**: the first win of Zora's Domain's diving game (`StoneOfWater_ClearDivingGame`)
+  sets `Get_StoneOfWater` to Step05, and showing Ruto's Letter had set Step07 (`Get_StoneOfWater_IsAfter_Step06_Exp`,
+  which moves the king). With shuffled items the letter can come first: the step is skipped once that expression is
+  true (`world.KING_ZORA_STEP_GATES`). A save already hit by it is not repaired by a rebuilt mod.
+- **Planted beans**: the GameData struct `IsPlantedMagicBean_SmallFarm` points to eleven unnamed Bools
+  (`world.PLANTED_BEAN_FLAGS`).
+- **Adult Mido and Saria's Song**: his interest in the ocarina is excluded by
+  `Npc_Kokiri_Mido_Adult_OcarinaReactionStop_BoolExp` = NOT `Npc_Kokiri_Mido_Adult_OcarinaReactionStop`, a flag a Lost
+  Woods logic module (`LostWood_Adult_Prefab_18a9`) sets once he stands at his post. It is now set from the start. The
+  song's event is `ForestTemple_SageOfForest_BlockerMove` (his `ReplaceEventParam`).
+- **Mido kept quiet** (asked after the first try, he still talked): `HaveTalked_Special..._StopInFrontOfForestTemple_Event24`
+  set from the start and his talking steps skipped (`world.MIDO_QUIET_STEPS`); the scenes after the song
+  (`Dm_LostWood_0015` / `0021` / `0025`) are replaced by their flags with skip_cutscenes=safe. `0025` is in
+  `skippable` (seen at the start) but the script's transition played it anyway.
+- **Royal tomb**: Zelda's Lullaby plays `Dm_Graveyard_0010`, which itself sets `GraveYard_RoyalFamilyTomb_Breaked` and
+  `_Open`; with skip_cutscenes=safe the two flags are set in its place.
+  Quiet Mido and the skipped tomb scene **[game]** (Longshot, 2026-12-17, seed 2026).
+- **Dampé's race**: both reward chests are at the same spot and the module shows the one
+  `Minigame_DampeRace_TreasureBoxState` names.
+- **Saria's gift at the bridge**: `Dm_Kokiri_0155` goes straight from EntryPoint0 to its pouch add; Navi's balloon is
+  asked on the arrival in Hyrule Field (`OoTRR.SariaGift`).
+- **Temple scenes skipped** keep their state: `Dm_ForestTemple_0010` (challenge step, elevator flag),
+  `Dm_FireTemple_0010` (`FireTemple_Room02_CreateChain`), `Dm_WaterTemple_0015` (flag only).
+- **Forest Stage sign**: message `EventFlowMsg/SignboardWood:LostWood_001`; a page break is tag (0, 4).
+
+## Chests: models, looks (`chests.py`, 2026-12-17) **[files]**, not validated in game
+- Chest actors in the maps: `Obj_TBox_A_01` (small), `_02` (big), `_03` (boss key), `_04` (ice trap), `_06`
+  (conditional), their `_NoBake`, `Obj_TBox_A_01_memo11`, `Obj_TBox_GlassTruth_A_01` (Lens of Truth, small only),
+  and `Obj_HrlCity_Shop_TBox_*` (treasure chest game, not repainted).
+- The Forest Temple boss key chest (hash 5306318520835485827, `ForestTemple_Static`) is used by the logic module
+  `ForestTemple_Level_Room_23_Prefab` and turns with the twisted corridor only with its `A_03` components: never
+  resized (`chests.KEPT`); only its ModelInfo changes (the big model, `chests.BIG`). **[game]** (Longshot,
+  2026-12-17, seed 7, a purple rupee in it: painted big chest, turns with its room). Its vanilla event (`ForesetTemple_GetBossKey`) is only the opening scene
+  and a Navi line.
+- Models `Model/Obj_TBox_A.Obj_TBox_A_0{1,2,3}.bfres`, chosen by ModelInfo `ModelProjectName` / `FmdbName`. A copy
+  under another project name (same length) needs its `Obj_TBox_<x>.anim.bfres` too (as the tinted pots).
+- The big chest's ModelInfo plays `Obj_TBox_A_02_Color.fmab`, which switches its textures between `.00` and `.01`
+  by texture name: a repainted copy must drop `ModelVariationAnims`.
+- One material per chest; grey texels of the albedo are the metal, brown ones the wood. The front ring is its own
+  rigid shape (`Ring_01__*`, bone `Ring`, skin count 0: the bone is the shape's u16 @+0x54), vertex stride 20.
+- Textures: albedo and normal ASTC, roughness, AO and metal BC4. Atlas squares no shape but the ring uses:
+  `chests.FREE` (where the emblem colours are painted).
 
 ## Leads not followed through
 

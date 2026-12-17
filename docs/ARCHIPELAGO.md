@@ -237,7 +237,9 @@ Archipelago's cache (`Utils.cache_path("ootrr_remake", <hash of the content>)`).
 
 - **Names and ids**: `ootrr/data/archipelago.json`. English item names (`item_names`, actor -> name; `canonical`
   when two actors share a name), ids for items and shuffled locations. Ids are only ever added (`--ids`), never
-  changed. Location names are the randomizer's. `ap_logic.all_names` lists every shuffled location and item over a
+  changed. The steps of a progressive chain share one name ("Progressive Bomb Bag", "Progressive Hookshot"...), which
+  `canonical` maps to the chain's first actor; `old_names` still reads the names of rooms made by older versions.
+  Location names are the randomizer's. `ap_logic.all_names` lists every shuffled location and item over a
   few settings sets (`NAME_PROBES`); a test checks they all have an id.
 - **Settings**: `generate_early` turns the options into settings (`ap_logic.resolve_settings`: starting age and
   spawn point drawn as `ootrr.__main__` does), builds the `World`, then runs the randomizer's own pre-fill

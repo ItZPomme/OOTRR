@@ -66,7 +66,7 @@ class SessionTest(unittest.TestCase):
         # start inventory: the server's (slot 0), given as our own
         self.s.on_server([{"cmd": "ReceivedItems", "index": 1,
                            "items": [{"item": bow, "location": -2, "player": 0, "flags": 1}]}])
-        self.assertEqual(self.bridge[-1], [P.ITEM, "1", "1", "Item_Longshot", "Starting Inventory"])
+        self.assertEqual(self.bridge[-1], [P.ITEM, "1", "1", "Item_Hookshot", "Starting Inventory"])
         self.bridge.clear()
         self.s.on_bridge([P.SYNC, 1])  # the game counts 1: item 1 again
         self.assertEqual([m[1] for m in self.bridge], ["1"])

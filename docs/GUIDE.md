@@ -285,6 +285,27 @@ Also PC-only: `free_scarecrow` ("Free Scarecrow" on the "Comfort" page). On: whe
 called (the spots with a scarecrow marker, e.g. in the Fire Temple or at Lake Hylia), just take out the ocarina and he
 appears; no need to learn or play the Scarecrow's Song. Validated in game (Lake Hylia).
 
+Also PC-only: `planted_beans` ("Planted Beans" on the "Comfort" page). On: every soft soil is already planted, so
+the bean plants are there as an adult without buying beans. Not yet validated in game.
+
+Also PC-only: `dampe_single_race` ("One Dampe Race" on the "Minigames" page). On: winning Dampé's race once gives both
+rewards, the Hookshot chest and then the Piece of Heart chest. Not yet validated in game. With or without it, talking to
+Dampé at the goal with the Hookshot in hand now offers to race again.
+
+Also PC-only: `chest_appearance` ("Chest Looks (CSMC)" on the "Chests" tab or the "Logic" page). On "Contents", you know what a chest holds
+before opening it: pink with a heart (Piece of Heart or Heart Container), light grey with a key (small key), the boss
+key chest, a big chest with yellow straps and a Triforce (major item), Archipelago's colours and logo (another
+player's item), and the usual small chest for everything else. Not yet validated in game.
+
+On the "Chests" tab you can also pick the wood and straps colour of each of the five chests (click a colour;
+right-click: Random, then the default), with a picture of the result. The colours are yours only, like those of the
+"Colours" tab, and apply when Chest Looks is on. The Forest Temple boss key chest is always big (so that it turns
+with its room as usual) and shows what it holds with its colours and emblem. The boss key chest keeps the game's look. If you recolour the junk
+chest, ice trap chests keep the original brown, which tells them apart.
+
+Always: adult Mido listens to Saria's Song without being talked to first, and the Forest Stage's sign in the Lost Woods
+names, on its second page, what the Skull Mask and the Mask of Truth win. Not yet validated in game.
+
 Also PC-only: `short_memory_game` ("Short Memory Game" on the "Minigames" page). On: the Skull Kids' ocarina game in the
 Lost Woods pays its final reward (the Piece of Heart place) as soon as you win the first phase, instead of 5 rupees
 and two more phases. Validated in game.

@@ -162,7 +162,10 @@ class WorldTests(unittest.TestCase):
         from ootrr.world import ZONE_INTRO_PARENTS
         zones = {s for scenes in ZONE_INTRO_PARENTS.values() for s in scenes}
         self.assertLessEqual(zones, replaced)
-        others = replaced - owl - zones
+        from ootrr.world import TEMPLE_SCENES
+        temples = {s for scenes in TEMPLE_SCENES.values() for s in scenes}  # asked for, not skippable in game
+        self.assertLessEqual(temples, replaced)
+        others = replaced - owl - zones - temples
         self.assertLessEqual(others, set(data["game_skippable"]) | set(data["timeline_gated"]))
         # the Deku Tree arrival event (Navi's tutorial, which unlocks the D-pad guide) must still run
         self.assertIn("Dm_Deku_0000", replaced)
@@ -170,7 +173,8 @@ class WorldTests(unittest.TestCase):
         self.assertFalse(others & set(data["timeline_kept"]))
         seen = {k for k, v in world.start_flags().items() if k.startswith("HavePlayedEvent.") and v is True}
         # (except the owl's first scene: seen at the start for the field music, world.FIELD_BGM_RANGE_END)
-        self.assertEqual({f"HavePlayedEvent.{s}" for s in replaced} & seen, {FIELD_BGM_RANGE_END})
+        self.assertEqual({f"HavePlayedEvent.{s}" for s in replaced} & seen, 
+                         {FIELD_BGM_RANGE_END, "HavePlayedEvent.Dm_LostWood_0025"})
         self.assertIn(FIELD_BGM_RANGE_END, self.world.start_flags())
         # a scene a logic module names is never marked as seen at the start (Dm_FireTemple_BossIn: no floor to
         # Volvagia's arena) nor replaced

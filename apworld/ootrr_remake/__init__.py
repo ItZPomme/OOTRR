@@ -95,6 +95,7 @@ def _import_core():
 
 _core = _import_core()
 from ootrr_core import ap_logic, fill as core_fill, multiworld as core_mw, mw_navi as core_navi  # noqa: E402
+from ootrr_core.patch import progressive_location  # noqa: E402
 from ootrr_core import settings as core_settings  # noqa: E402
 from ootrr_core.rules import AGES  # noqa: E402
 from ootrr_core.search import State  # noqa: E402
@@ -322,10 +323,13 @@ class OoTRRWorld(World):
     def _item_rule(self, loc):
         core, p = self.core, self.player
         remote = core_mw.remote_kind(loc) is not None
+        # a chain the logic uses shares one item name ("Progressive Hookshot"): only where the mod gives the next
+        # step, as in OoTRR's multiworld (multiworld._accepts)
+        strict = () if progressive_location(loc) else {i for chain in core_mw.strict_chains(core) for i in chain}
 
         def rule(item: Item) -> bool:
             if item.player == p and isinstance(item, OoTRRItem):
-                return core.can_place(item.actor, loc)
+                return item.actor not in strict and core.can_place(item.actor, loc)
             return remote and not (loc.no_progression and item.advancement)
         return rule
 

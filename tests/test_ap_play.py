@@ -44,7 +44,7 @@ class HubTest(unittest.TestCase):
                                          [P.ITEM, "0", "1", "Item_Hookshot", "L9/1"]])
         # a new item: only that one; from the server (slot 0): our own slot
         self.hub.set_items([NetworkItem(_id("Item_Hookshot"), 9, 1, 1), NetworkItem(_id("Item_Longshot"), -2, 0, 1)])
-        self.assertEqual(self._drain(), [[P.ITEM, "1", "2", "Item_Longshot", "L-2/2"]])
+        self.assertEqual(self._drain(), [[P.ITEM, "1", "2", "Item_Hookshot", "L-2/2"]])
         # the game counts 1: item 1 again
         link.send(P.SYNC, 1)
         self.assertEqual([m[1] for m in self._drain()], ["1"])
@@ -54,7 +54,7 @@ class HubTest(unittest.TestCase):
         self.hub.set_items([(_id("Item_Hookshot"), 9, 1)])
         self._drain()
         self.hub.set_items([(_id("Item_Longshot"), 3, 1)])  # another list (index 0 again)
-        self.assertEqual([m[:4] for m in self._drain()], [[P.ITEM, "0", "1", "Item_Longshot"]])
+        self.assertEqual([m[:4] for m in self._drain()], [[P.ITEM, "0", "1", "Item_Hookshot"]])
         link.close()
         self.hub.set_items([(_id("Item_Longshot"), 3, 1), (_id("Item_Hookshot"), 4, 1)])
         self.assertEqual(self._drain(), [])  # no bridge: nothing sent, given at its SYNC

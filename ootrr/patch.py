@@ -6,6 +6,7 @@ from collections import Counter
 from typing import Any
 
 from . import __version__
+from . import chests as chests_mod
 from .fill import Result
 from . import keys as keys_mod
 from .world import BOMB_ITEM_PREFIX, ICE_TRAP, SONG_OF_TIME_LOCATION, Location, World
@@ -74,6 +75,9 @@ def build_patch(world: World, result: Result, seed_hash: str, remote_chains: boo
             "start": loc.name in start_names,  # given by the intro (skip_child_zelda, Link's pocket...)
             "key_dungeon": world.location_game_dungeon(loc),
         })
+        if world.settings.get("chest_appearance") == "contents":
+            key = keys_mod.parse_item(item)
+            chests[-1]["look"] = chests_mod.look_of(item, world.is_progression(item), key and key[0])
     key_events = keys_mod.foreign_events(chests)
     rsdb = world.rsdb_changes()
     for table, rows in keys_mod.rsdb_rows(key_events).items():
@@ -107,6 +111,7 @@ def build_patch(world: World, result: Result, seed_hash: str, remote_chains: boo
         "song_gives": world.song_gives(result.placements),
         "fast_songs": world.fast_songs(result.placements),
         "ocarina_guard": not world.settings.get("shuffle_ocarinas"),
+        "saria_quiet": world.settings.get("skip_cutscenes") == "safe",
         "start_warp": _start_warp(world),
         "logic_patches": world.logic_patches(),
         "logic_graph_edits": world.logic_graph_edits(),
@@ -125,6 +130,7 @@ def build_patch(world: World, result: Result, seed_hash: str, remote_chains: boo
         "skip_tower_collapse": bool(world.settings.get("skip_tower_collapse")),
         "free_scarecrow": bool(world.settings.get("free_scarecrow")),
         "short_memory_game": bool(world.settings.get("short_memory_game")),
+        "dampe_single_race": bool(world.settings.get("dampe_single_race")),
         "ignore_b_on_choices": bool(world.settings.get("ignore_b_on_choices")),
         "ground_native": world.ground_native,
         "progressive": world.progressive,
@@ -135,6 +141,7 @@ def build_patch(world: World, result: Result, seed_hash: str, remote_chains: boo
         "ground_chains": ground_chains(chests, world),
         "progressive_remote": remote_chains,
         "chests": chests,
+        "chest_looks": _key_chest_looks(world) if world.settings.get("chest_appearance") == "contents" else {},
     }
     if world.settings.get("hints", "none") != "none":
         if hints is None and not remote_chains:
@@ -405,7 +412,35 @@ def chest_changes(patch: dict[str, Any]) -> dict[int, dict]:
             change["Gyaml"] = TRAP_CHEST_ACTOR
         for h in chest["hashes"]:
             changes[int(h)] = change
+    _chest_looks(patch, changes)
     return changes
+
+
+def _chest_looks(patch: dict[str, Any], changes: dict[int, dict]) -> None:
+    """Setting chest_appearance: the look of every chest (chests.LOOK), another player's item having its own. A trap
+    chest is left alone; the builder ignores the hashes that are not chest actors."""
+    for chest in patch["chests"]:
+        look = chest.get("look")
+        if not look or chest["item"] == ICE_TRAP or any(chest.get(k) for k in ("pickup", "scrub", "skulltula", "pot",
+                                                                              "shop")):
+            continue
+        for h in chest["hashes"]:
+            change = changes.setdefault(int(h), {})
+            change[chests_mod.LOOK] = chests_mod.AP if chest.get("remote") else look
+            if change.get("Gyaml") == TRAP_CHEST_ACTOR:  # the look sets the chest's type
+                del change["Gyaml"]
+    for h, look in (patch.get("chest_looks") or {}).items():
+        changes.setdefault(int(h), {})[chests_mod.LOOK] = look
+
+
+def _key_chest_looks(world: World) -> dict[str, str]:
+    """The key chests that are not locations (vanilla keys): {hash: look}."""
+    looks = {}
+    taken = {int(h) for loc in world.shuffled_locations() for h in loc.hashes}
+    for kd in world._all_key_dungeons.values():
+        for look, entries in ((chests_mod.KEY, kd.small), (chests_mod.BOSS, [kd.boss_key] if kd.boss_key else [])):
+            looks.update({str(e["hash"]): look for e in entries if int(e["hash"]) not in taken})
+    return looks
 
 
 SCRUB_FIELDS = ("ScrubBusiness_ShopItemActorName0", "ScrubBusiness_ShopItemActorName1",

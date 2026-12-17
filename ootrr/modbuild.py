@@ -12,7 +12,7 @@ import re
 import shutil
 import struct
 from pathlib import Path
-from . import cosmetics, pot_tint
+from . import chests as chest_looks, cosmetics, pot_tint
 
 from .formats.zs import ZsCodec, zstandard  # vérifie la présence de zstandard avec un message clair
 from .formats.byml import byml_version, read_byml, write_byml
@@ -228,6 +228,7 @@ class ModBuilder:
             | set(event_entry_gates)
             | {self.FIELD_ARRIVE_FLOW}
             | set(self.scene_stubs)
+            | ({self.SARIA_SCENE} if self.saria_balloon else set())
             | ({self.COLLAPSE_FLOW} if self.skip_collapse else set())
             | ({self.SCARECROW_FLOW} if self.free_scarecrow else set())
             | ({self.SKULLKID_FLOW} if self.short_memory_game else set())
@@ -275,6 +276,9 @@ class ModBuilder:
             if flow in self.mw_keep_entries:  # Archipelago: a chest's own event reports the chest first
                 new, keep_report = self._keep_event_counters(new, self.mw_keep_entries[flow])
                 report += [f"{flow}: {r}" for r in keep_report]
+            if flow == self.SARIA_SCENE and self.saria_balloon:  # first: the later edits of the gift step follow it
+                new, saria_report = self._quiet_saria(new)
+                report += [f"{flow}: {r}" for r in saria_report]
             if flow in self.mw_own_gifts:  # before the progressive steps, which then follow this one
                 new, own_report = self._own_gift_counters(new, self.mw_own_gifts[flow])
                 report += [f"{flow}: {r}" for r in own_report]
@@ -334,6 +338,9 @@ class ModBuilder:
             if flow == self.FIELD_ARRIVE_FLOW:
                 new, bgm_report = self._field_arrival_bgm(new)
                 report += [f"{flow}: {r}" for r in bgm_report]
+                if self.saria_balloon:
+                    new, saria_report = self._saria_arrival_balloon(new)
+                    report += [f"{flow}: {r}" for r in saria_report]
             if flow == self.DEKU_MEETING_FLOW and "Dm_Kokiri_0070" in event_skips.get(flow, ()):
                 new, deku_report = self._skip_deku_meeting(new)
                 report += [f"{flow}: {r}" for r in deku_report]
@@ -426,7 +433,8 @@ class ModBuilder:
                 if "skip_to" in gate:  # condition true: jump over the events up to skip_to
                     nodes = [{"actor": "GameDataActor", "query": "EventQueryIsGameDataBoolExp",
                               "template": (query_flow, query), "set": {"GameDataName": gate["condition"]},
-                              "cases": {0: {"event": int(gate["skip_to"])}, 1: "old"}}]
+                              "cases": {0: None if gate["skip_to"] is None else {"event": int(gate["skip_to"])},
+                                        1: "old"}}]
                 else:
                     nodes = [
                         {"actor": "GameDataActor", "query": "EventQueryIsGameDataBoolExp",
@@ -1244,6 +1252,44 @@ class ModBuilder:
         return flow, report
 
     # Int that a silent gift sets to the code of its item, read where the script ends (_progressive_gift)
+    # skip_cutscenes=safe: Saria's scene at the bridge (Dm_Kokiri_0155) only runs its gift step, then Navi says what
+    # Link got once in Hyrule Field (a balloon asked inside a cutscene never shows [game]). The edits of the gift
+    # step (shuffled ocarina, guard, Archipelago counter) apply as to the scene. [files; to validate in game]
+    SARIA_SCENE = "Dm_Kokiri_0155"
+    SARIA_BALLOON_INT = "OoTRR.SariaGift"  # 1 from the gift to the arrival in the field
+    SARIA_KEY = "saria"
+    saria_balloon: str | None = None  # the item Saria gives, when her scene is skipped (patch "saria_quiet")
+
+    def _quiet_saria(self, flow: bytes) -> tuple[bytes, list[str]]:
+        from .formats.evfl import find_action_event, insert_flow
+
+        step = find_action_event(flow, *self.POUCH_ACTION, "Actor", self.saria_balloon)
+        if step is None:  # before the item replacement (event_changes)
+            step = find_action_event(flow, *self.POUCH_ACTION, "Actor", self.OCARINA_GUARD[1])
+        if step is None:
+            raise KeyError(f"{self.SARIA_SCENE}: gift step not found")
+        flow, set_int = self._gift_int_nodes(flow)
+        flow, _ = insert_flow(flow, "EntryPoint0", [dict(
+            set_int, set={"GameDataName": self.SARIA_BALLOON_INT, "Value": 1}, next={"event": step})])
+        return flow, [f"EntryPoint0 goes straight to the gift step {step}"]
+
+    def _saria_arrival_balloon(self, flow: bytes) -> tuple[bytes, list[str]]:
+        from .formats.evfl import ensure_actor_member, find_query, insert_flow
+
+        flow = ensure_actor_member(flow, "GameDataActor", "query", "EventQueryGameDataIntBranch")
+        flow, set_int = self._gift_int_nodes(flow)
+        src = self.codec.decompress(self.romfs / "Event" / "EventFlow" / f"{self.INT_BRANCH_TEMPLATE}.bfevfl.zs")
+        branch = find_query(src, "GameDataActor", "EventQueryGameDataIntBranch")
+        if branch is None:
+            raise KeyError(f"{self.INT_BRANCH_TEMPLATE}: no EventQueryGameDataIntBranch to copy")
+        flow, navi = self._fast_navi_node(flow, self.SARIA_KEY)
+        flow, _ = insert_flow(flow, self.FIELD_ARRIVE_ENTRY, [
+            {"actor": "GameDataActor", "query": "EventQueryGameDataIntBranch", "template": (src, branch),
+             "set": {"GameDataName": self.SARIA_BALLOON_INT}, "cases": {0: "old", 1: 1}},
+            dict(navi, next=2),
+            dict(set_int, set={"GameDataName": self.SARIA_BALLOON_INT, "Value": 0}, next="old")])
+        return flow, [f"{self.FIELD_ARRIVE_ENTRY}: Navi's balloon of Saria's gift"]
+
     GIFT_BALLOON_INT = "OoTRR.GiftBalloon"
     # Scenes (demos) played by another script's EventTransition: Navi's balloon asked for inside the scene never showed
     # [game, Lost Woods target], so the script that plays the scene asks for it right after the transition (the scene
@@ -1404,6 +1450,17 @@ class ModBuilder:
     # templates: "GameDataActor.EventTriggerSetGameDataBool" and "UISystemActor.EventEventFadeIn" (DoorOfTime)
     TIMELINE_TEMPLATE = "DoorOfTime"
 
+    # lasting state of the scenes replaced by _skip_timelines, applied with their flag (as STUB_EFFECTS)
+    TIMELINE_EFFECTS = {
+        # the Poe Sisters at the start of the Forest Temple: the elevator goes down with them
+        "Dm_ForestTemple_0010": [("progress", "SageOfForest"), ("setb", "ForestTemple_Elevator_BeforeDm0010")],
+        # Darunia in the Fire Temple: the chain of the second room
+        "Dm_FireTemple_0010": [("setb", "FireTemple_Room02_CreateChain")],
+        # the royal tomb: the scene is what marks it broken open (the map's logic module reads the first flag)
+        "Dm_Graveyard_0010": [("setb", "GraveYard_RoyalFamilyTomb_Breaked"),
+                              ("setb", "GraveYard_RoyalFamilyTomb_Open")],
+    }
+
     def _skip_timelines(self, flow: bytes, scenes: list[str], fade_in: set[str]) -> tuple[bytes, list[str]]:
         """Replaces each step that plays one of these skippable timelines (EventTransition) with
         HavePlayedEvent.<scene> = true, then a fade-in for the scenes of `fade_in` (transitions that let the
@@ -1424,12 +1481,13 @@ class ModBuilder:
             if not steps:
                 raise KeyError(f"timeline step not found: {scene}")
             for step in steps:
-                nodes = [{"actor": "GameDataActor", "action": "EventTriggerSetGameDataBool", "template": setb,
-                          "set": {"GameDataName": f"HavePlayedEvent.{scene}", "Value": 1}, "next": "after"}]
+                flow, nodes = self._scene_effect_nodes(flow, scene, self.TIMELINE_EFFECTS)
+                nodes.append({"actor": "GameDataActor", "action": "EventTriggerSetGameDataBool", "template": setb,
+                              "set": {"GameDataName": f"HavePlayedEvent.{scene}", "Value": 1}})
                 if scene in fade_in:
-                    nodes[0]["next"] = 1
-                    nodes.append({"actor": "UISystemActor", "action": "EventEventFadeIn", "template": fade,
-                                  "next": "after"})
+                    nodes.append({"actor": "UISystemActor", "action": "EventEventFadeIn", "template": fade})
+                for k, node in enumerate(nodes):
+                    node["next"] = k + 1 if k + 1 < len(nodes) else "after"
                 flow, _ = insert_flow(flow, None, nodes, before=step)
                 report.append(f"{scene}: step {step} replaced with its flag{' + fade-in' if scene in fade_in else ''}")
         return flow, report
@@ -1458,20 +1516,16 @@ class ModBuilder:
         "Dm_LakeHrl_0005": [("setb", "Npc_Kaepora_LakeHrl_Appeared_FromValley")],
     }
 
-    def _stub_scene(self, flow: bytes, scene: str, kind: str) -> tuple[bytes, list[str]]:
-        """EntryPoint0 of `scene` becomes: [a fade-in, for an arrival scene that starts on the loading fade] then the
-        scene's state steps (STUB_EFFECTS) then the end (a one-frame wait when there is nothing else)."""
-        from .formats.evfl import (ensure_actor_member, event_params, find_action, find_action_event, insert_flow)
+    def _scene_effect_nodes(self, flow: bytes, scene: str,
+                            effects: dict[str, list[tuple[str, str]]]) -> tuple[bytes, list[dict]]:
+        """The state steps of `scene` listed in `effects` ("setb" / "progress"), copied from the scene's own script."""
+        from .formats.evfl import ensure_actor_member, event_params, find_action_event
 
-        folder = self.romfs / "Event" / "EventFlow"
-        own = self.codec.decompress(folder / f"{scene}.bfevfl.zs")
+        if scene not in effects:
+            return flow, []
+        own = self.codec.decompress(self.romfs / "Event" / "EventFlow" / f"{scene}.bfevfl.zs")
         nodes = []
-        if kind == "arrival":
-            door = self.codec.decompress(folder / f"{self.TIMELINE_TEMPLATE}.bfevfl.zs")
-            flow = ensure_actor_member(flow, "UISystemActor", "action", "EventEventFadeIn")
-            nodes.append({"actor": "UISystemActor", "action": "EventEventFadeIn",
-                          "template": (door, find_action(door, "UISystemActor", "EventEventFadeIn"))})
-        for what, name in self.STUB_EFFECTS.get(scene, ()):
+        for what, name in effects[scene]:
             if what == "setb":
                 actor, action, param = "GameDataActor", "EventTriggerSetGameDataBool", "GameDataName"
             else:
@@ -1481,6 +1535,22 @@ class ModBuilder:
                 raise KeyError(f"{scene}: step {action} {name} not found")
             flow = ensure_actor_member(flow, actor, "action", action)
             nodes.append({"actor": actor, "action": action, "template": (own, event_params(own, step))})
+        return flow, nodes
+
+    def _stub_scene(self, flow: bytes, scene: str, kind: str) -> tuple[bytes, list[str]]:
+        """EntryPoint0 of `scene` becomes: [a fade-in, for an arrival scene that starts on the loading fade] then the
+        scene's state steps (STUB_EFFECTS) then the end (a one-frame wait when there is nothing else)."""
+        from .formats.evfl import ensure_actor_member, event_params, find_action, insert_flow
+
+        folder = self.romfs / "Event" / "EventFlow"
+        nodes = []
+        if kind == "arrival":
+            door = self.codec.decompress(folder / f"{self.TIMELINE_TEMPLATE}.bfevfl.zs")
+            flow = ensure_actor_member(flow, "UISystemActor", "action", "EventEventFadeIn")
+            nodes.append({"actor": "UISystemActor", "action": "EventEventFadeIn",
+                          "template": (door, find_action(door, "UISystemActor", "EventEventFadeIn"))})
+        flow, effects = self._scene_effect_nodes(flow, scene, self.STUB_EFFECTS)
+        nodes += effects
         if not nodes:
             src = self.codec.decompress(folder / f"{self.STUB_WAIT_TEMPLATE[0]}.bfevfl.zs")
             flow = ensure_actor_member(flow, "GameSystemActor", "action", "EventWait")
@@ -1601,6 +1671,9 @@ class ModBuilder:
             if self.skulltula_rewards:
                 for key, edits in self._skulltula_texts(path.name.split(".")[0], sarc.files).items():
                     sarc.files[key] = replace_texts(sarc.files[key], edits)
+            if self.theater_prizes:
+                sarc.files[self.THEATER_FILE] = replace_texts(sarc.files[self.THEATER_FILE], self._theater_text(
+                    path.name.split(".")[0], sarc.files[self.THEATER_FILE]))
             if self.hints:
                 stones, ganon = self._hint_texts(path.name.split(".")[0], sarc.files[self.GOSSIP_FILE])
                 new.update(ganon)
@@ -1934,8 +2007,9 @@ class ModBuilder:
     # replaced with: a fade-in (as _skip_timelines: when FadeInTypeEventEnd != 2), the seed's item added to the pouch,
     # then HavePlayedEvent.<scene> and the scene's own flags that the rest of the game reads. No lesson, no text.
     # {vanilla song: (parent script, scene, Bool flags set to true, Sheik leaves)}. Not here: Requiem (Desert Colossus
-    # map actor EventRequestActor), Song of Time (moat scene, also gives the Ocarina of Time), Lullaby and Sun's Song
-    # (not asked for). The scenes' AllSage light-arrow branches (MelodyOfShine / MelodyOfSpirit) are left to the
+    # map actor EventRequestActor), Song of Time (moat scene, also gives the Ocarina of Time), Lullaby (not asked for).
+    # Sun's Song: the step replaced plays the introduction at the tombstone; the lesson scenes after it are not reached
+    # (FAST_SONGS_END), and the flag of the lesson that tracks the location (world.SONG_SCENES) is set here. The scenes' AllSage light-arrow branches (MelodyOfShine / MelodyOfSpirit) are left to the
     # Temple of Time trigger. Not copied: Bolero's IsGet.Item_Melody_FireBolero (the add sets the given item's flag),
     # the windmill's IsHighSpeed (After_GetStormSong clears it again), SageOfWater:Dm_MelodyGet_WaterAfter (Navi's
     # talk), AllSage_MeetSheikCount + 1 (picks the lines of the Sheik scenes skipped here).
@@ -1953,6 +2027,8 @@ class ModBuilder:
     #   written here instead (AllSage_AwakeSage_Fire_Or_Forest -> AllSage_MeetSheik_And_Gone).
     FAST_SONGS = {
         "Item_Melody_SariaSong": ("SacredForestMeadow", "Dm_MelodyGet_Saria", (), False),
+        "Item_Melody_SunSong": ("GimmickFlow_RoyalFamilyTomb", "Dm_MelodyGet_Sun",
+                                ("HavePlayedEvent.Dm_MelodyGet_Sun_03",), False),
         "Item_Melody_ForestMinuet": ("SageOfForest", "Dm_MelodyGet_Forest", (), True),
         "Item_Melody_FireBolero": ("SageOfFire", "Dm_MelodyGet_Fire", (), True),
         "Item_Melody_WaterSerenade": ("SageOfWater", "Dm_MelodyGet_Water", (), True),
@@ -1963,6 +2039,7 @@ class ModBuilder:
                                    "KakarikoVillage_Npc_Hylia_009_OcarinaStormSong_PlayedFront"), False),
         "Item_Melody_EponaSong": ("SubEvent_GetEponaSong", "Dm_MelodyGet_Epona", ("Forbid_MelodyGet_Epona",), False),
     }
+    FAST_SONGS_END = {"Item_Melody_SunSong": 4}  # script event to go on with (the autosave) instead of the next one
     FAST_SHEIK_GONE = ("AllSage_AwakeSage_Fire_Or_Forest", "AllSage_MeetSheik_And_Gone")
 
     fast_songs: dict[str, str] = {}  # {vanilla song: item given at its location} (patch "fast_songs")
@@ -2056,6 +2133,8 @@ class ModBuilder:
         gifts = {s: (fast[s],) for s in keys}
         if self._fast_moat_on():
             gifts[self.FAST_MOAT_KEY] = tuple(self.moat_items)
+        if self.saria_balloon:
+            gifts[self.SARIA_KEY] = (self.saria_balloon,)
         for entries in self.gift_progressive.values():  # scene gifts given silently (_progressive_gift)
             for _, _, old, steps in entries:
                 if self._silent_gift(old, steps):
@@ -2170,7 +2249,7 @@ class ModBuilder:
                                "set": {"GameDataName": self.FAST_SHEIK_GONE[0]}, "cases": {0: at + 1, 1: "after"}},
                               {"actor": gd, "action": "EventTriggerSetGameDataBool", "template": templates["set"],
                                "set": {"GameDataName": self.FAST_SHEIK_GONE[1], "Value": 1}}]
-                nodes[-1]["next"] = "after"
+                nodes[-1]["next"] = {"event": self.FAST_SONGS_END[song]} if song in self.FAST_SONGS_END else "after"
                 flow, _ = insert_flow(flow, f"FastSong_{scene}", nodes, before=step)
                 report.append(f"{scene}: step {step} -> {item} given directly"
                               f"{' (+ fade-in)' if fade else ''}")
@@ -2922,7 +3001,7 @@ class ModBuilder:
     # Dampé ne fait que conseiller le Grappin (SuggestExit, étape 260) ; sans Grappin ni Super Grappin, il
     # ramène Link dehors : copie du changement de zone de la chute (étape 70 : Graveyard_Adult, point 4)
     DAMPE_FLOW = "MiniGame_DampeRace"
-    DAMPE_SUGGEST_EXIT, DAMPE_WARP = 260, 70
+    DAMPE_SUGGEST_EXIT, DAMPE_WARP, DAMPE_RETRY = 260, 70, 264
 
     def _dampe_edits(self, flow: bytes) -> tuple[bytes, list[str]]:
         """Every change made to Dampé's race script: the "Hookshot given" flag (given_flags), then the exit without
@@ -2932,19 +3011,52 @@ class ModBuilder:
         if self.given_flags:
             flow, report = self._given_flag(flow, self.DAMPE_FLOW, *self.DAMPE_GIVEN)
         flow, exit_report = self._dampe_exit(flow)
-        return flow, report + exit_report
+        report += exit_report
+        if self.dampe_single_race:
+            flow, single_report = self._dampe_single_race(flow)
+            report += single_report
+        return flow, report
+
+    # Both chests in one race (setting dampe_single_race). They stand at the same place and the race's module
+    # (UnderTheGrave_Prefab_6971) shows the one Minigame_DampeRace_TreasureBoxState names, so once the Hookshot chest
+    # is opened the state moves to the Heart Piece chest, which takes its place. Step 76 is the end of the chest's
+    # script (also reached for the other chests), step 216 the game's own "set AppearHeartPiece".
+    dampe_single_race = False  # setting dampe_single_race
+    DAMPE_CHEST_END, DAMPE_SHOW_HEART = 76, 216
+
+    def _dampe_single_race(self, flow: bytes) -> tuple[bytes, list[str]]:
+        from .formats.evfl import ensure_actor_member, find_query, insert_flow
+        from .tools.events import event_line
+
+        if "AppearHeartPiece" not in event_line(flow, self.DAMPE_SHOW_HEART)[0]:
+            raise KeyError(f"{self.DAMPE_FLOW}: unexpected Heart Piece chest step")
+        gd = "GameDataActor"
+        flow = ensure_actor_member(flow, gd, "query", "EventQueryIsGameDataEnum")
+        state = (flow, find_query(flow, gd, "EventQueryIsGameDataEnum"))
+        flag = (flow, find_query(flow, gd, "EventQueryIsGameDataBool"))
+        new, report = insert_flow(flow, None, [
+            {"actor": gd, "query": "EventQueryIsGameDataEnum", "template": state,
+             "set": {"GameDataName": "Minigame_DampeRace_TreasureBoxState", "Value": "OpenedHookShot"},
+             "cases": {0: 1, 1: "old"}},
+            {"actor": gd, "query": "EventQueryIsGameDataBool", "template": flag,
+             "set": {"GameDataName": "UnderTheGrave_DampeRace_HeartGeted"}, "cases": {0: "old", 1: 2}},
+            {"copy_event": self.DAMPE_SHOW_HEART, "next": "old"}], before=self.DAMPE_CHEST_END)
+        return new, report + [f"{self.DAMPE_FLOW}: the Heart Piece chest follows the Hookshot chest"]
 
     def _dampe_exit(self, flow: bytes) -> tuple[bytes, list[str]]:
         from .formats.evfl import find_query, insert_flow
         from .tools.events import event_line
 
-        if "MiniGame_DampeRace_End" not in event_line(flow, 68)[0] or                 "Graveyard_Adult" not in event_line(flow, 70)[0] or "SuggestExit" not in event_line(flow, 260)[0]:
+        if "MiniGame_DampeRace_End" not in event_line(flow, 68)[0] or                 "Graveyard_Adult" not in event_line(flow, 70)[0] or "SuggestExit" not in event_line(flow, 260)[0] or                 "RetryCheck" not in event_line(flow, 264)[0]:
             raise KeyError(f"{self.DAMPE_FLOW} : étapes de la sortie inattendues")
         ask = (flow, find_query(flow, "PouchSystemActor", "EventQueryIsExistInPouch"))
+        # with a Hookshot, the game's "race again?" question (step 264) instead of the advice to use it: talking to
+        # him could no longer send Link back to the start (reported 2026-12-17)
+        retry = {"event": self.DAMPE_RETRY}
         nodes = [{"actor": "PouchSystemActor", "query": "EventQueryIsExistInPouch", "template": ask,
-                  "set": {"Actor": "Item_Longshot"}, "cases": {0: "old", 1: 1}},
+                  "set": {"Actor": "Item_Longshot"}, "cases": {0: retry, 1: 1}},
                  {"actor": "PouchSystemActor", "query": "EventQueryIsExistInPouch", "template": ask,
-                  "set": {"Actor": "Item_Hookshot"}, "cases": {0: "old", 1: 2}},
+                  "set": {"Actor": "Item_Hookshot"}, "cases": {0: retry, 1: 2}},
                  # copie autonome du changement de zone de la chute (Graveyard_Adult, point 4), puis fin du script.
                  # Un saut direct à l'étape 71 (soin -> changement de zone -> fin de course, dans une branche
                  # parallèle d'un autre point d'entrée) faisait planter le moteur de scripts (constaté en jeu)
@@ -3159,6 +3271,37 @@ class ModBuilder:
         for text, high in pieces:
             out += (on + text.encode() + back) if high else text.encode()
         return bytes(out)
+
+    # the Forest Stage's sign (Lost Woods) names the two mask prizes on a second page: {location: item, or the key of
+    # another player's item (mw_remote)}
+    theater_prizes: dict[str, str] = {}
+    THEATER_FILE = "EventFlowMsg/SignboardWood.msbt"
+    THEATER_LABEL = "LostWood_001"
+    THEATER_MASKS = {"LW Deku Theater Skull Mask": ("Skull Mask", "Masque de mort"),
+                     "LW Deku Theater Mask of Truth": ("Mask of Truth", "Masque de vérité")}
+
+    def _theater_text(self, language: str, sign: bytes) -> dict[str, bytes]:
+        from .formats.msbt import read_labels, read_texts, tag
+        from .mw_log import labeller
+
+        french = language.endswith("fr")
+        label = labeller(self.romfs, language if french else "USen")
+        lines = []
+        for location, names in self.THEATER_MASKS.items():
+            item = self.theater_prizes.get(location)
+            if item is None:
+                continue
+            spec = self.mw_remote.get(item)
+            owner = ""
+            if spec is not None:
+                item = spec["item"]
+                owner = self.MW_TEXT_FORBIDDEN.sub("", spec["owner"]).strip()
+            name = self.MW_TEXT_FORBIDDEN.sub("", label(item)) or "???"
+            if owner:
+                name = f"{name} ({owner})"
+            lines.append(f"{names[french]}{' :' if french else ':'} {name}")
+        text = read_texts(sign)[read_labels(sign)[self.THEATER_LABEL]]
+        return {self.THEATER_LABEL: text + tag(0, 4) + "\n".join(lines).encode()}
 
     def _hint_texts(self, language: str, gossip: bytes) -> tuple[dict[str, bytes], dict[str, bytes]]:
         """({gossip stone label: text}, {Enemy_Event label: Ganondorf's text}) in one language: French texts and
@@ -3876,6 +4019,62 @@ class ModBuilder:
             self._gd_index = index(read_byml(self.codec.decompress(path)))
         return self._gd_index
 
+    def _write_chest_skins(self, skins: dict[str, tuple[str, str, str]],
+                           out_romfs: Path) -> dict[str, dict[str, dict]]:
+        """Painted chests (chests.py), {name: (chest actor, its RSDB row, look)}: a copy of the chest's pack (the one
+        built above for a conditional chest) with an ActorParam that inherits it and names the look's ModelInfo; per
+        look, the painted model, textures and animations. Returns the RSDB rows."""
+        from .formats.sarc import Sarc, read_sarc
+
+        def put(rel: str, data: bytes, size: int) -> None:
+            dest = out_romfs / (rel + ".zs")
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(self.codec.compress(dest.name, data))
+            self.restbl.set(rel, size)
+
+        def game(rel: str) -> bytes:
+            return self.codec.decompress(self.romfs / (rel + ".zs"))
+
+        for look in sorted({look for _, _, look in skins.values()}):
+            source = chest_looks.model_file(look, True)
+            donor = game(source)
+            model = chest_looks.build_model(donor, look)
+            put(chest_looks.model_file(look), model, self.restbl.get(source) + len(model) - len(donor))
+            anim = chest_looks.anim_file(look, True)
+            put(chest_looks.anim_file(look), game(anim), self.restbl.get(anim))
+            for kind in chest_looks.TEXTURE_KINDS:
+                source = f"Tex/{chest_looks.texture_name(look, kind, True)}.bntx"
+                put(f"Tex/{chest_looks.texture_name(look, kind)}.bntx",
+                    chest_looks.build_texture(game(source), look, kind, self.colours), self.restbl.get(source))
+
+        rsdb: dict[str, dict[str, dict]] = {"ActorInfo": {}, "GameActorInfo": {}}
+        for name, (chest, row, look) in sorted(skins.items()):
+            built = out_romfs / "Pack" / "Actor" / f"{chest}.pack.zs"
+            raw = self.codec.decompress(built if built.exists() else
+                                        self.romfs / "Pack" / "Actor" / f"{chest}.pack.zs")
+            margin = self.restbl.get(f"Pack/Actor/{chest}.pack") - len(raw)
+            sarc = Sarc(raw)
+            fmdb = chest_looks.model_name(look)
+            vanilla = read_sarc(game(f"Pack/Actor/{fmdb}.pack"))
+            old_info = f"Component/ModelInfo/{fmdb}.engine__component__ModelInfo.bgyml"
+            version = byml_version(vanilla[old_info])
+            info = read_byml(vanilla[old_info])
+            info["ModelProjectName"] = chest_looks.project(look)
+            info.pop("ModelVariationAnims", None)  # the big chest's: they would bring the game's textures back
+            info_path = f"Component/ModelInfo/{name}.engine__component__ModelInfo.bgyml"
+            param = {"$parent": f"Work/Actor/{chest}.engine__actor__ActorParam.gyml",
+                     "Components": {"ModelInfoRef": "?" + info_path}}
+            for inner, data in ((info_path, write_byml(info, version)),
+                                (f"Actor/{name}.engine__actor__ActorParam.bgyml", write_byml(param, version))):
+                self.restbl.set(inner, len(data) + 0x100)
+                sarc.align.setdefault(inner, 8)
+                sarc.files[inner] = data
+            data = sarc.to_bytes()
+            put(f"Pack/Actor/{name}.pack", data, len(data) + margin)
+            rsdb["ActorInfo"][name] = {"__new": True, "__copy_from": row}
+            rsdb["GameActorInfo"][name] = {"__new": True, "__copy_from": row}
+        return rsdb
+
     def _write_tinted_pots(self, variants: list[tuple[str, bool, bool]],
                            out_romfs: Path) -> dict[str, dict[str, dict]]:
         """Copies of the pots (pot_tint), (pot, tint, respawn) each. Per copy, a pack whose ActorParam is its own;
@@ -4120,6 +4319,8 @@ class ModBuilder:
         applied: set[int] = set()
         conditional_chests: dict[str, tuple[str, object]] = {}  # {new chest actor: (chest's own type, marker)}
         pot_variants: set[tuple[str, bool, bool]] = set()  # (pot actor, yellow, respawning) copies (pot_tint)
+        chest_skins: dict[str, tuple[str, str, str]] = {}  # {painted chest actor: (its chest, RSDB row, look)}
+        unpainted = chest_looks.missing_library()
         for path in self.find_files_with(set(changes)):
             raw = self.codec.decompress(path)
             root = read_byml(raw)
@@ -4156,7 +4357,18 @@ class ModBuilder:
                 dyn = actor.setdefault("Dynamic", {})
                 original_drop = dyn.get("Drop__DropActor")
                 was_trap = actor.get("Gyaml") == ICE_TRAP_ACTOR
+                # setting chest_appearance: first the chest of the look's size, so the keys below (a progressive
+                # chest is built on it) apply to it
+                look = change.get(chest_looks.LOOK)
+                original_type = actor.get("Gyaml", "")
+                kept = actor.get("Hash") in chest_looks.KEPT  # its actor stays: only the model changes
+                if look and chest_looks.is_chest(original_type):
+                    actor["Gyaml"] = original_type if kept else chest_looks.resized(original_type, look)
+                else:
+                    look = None
                 for key, value in change.items():
+                    if key == chest_looks.LOOK:
+                        continue
                     if key == "__clone":
                         continue
                     if key == "__pot":  # a shuffled pot becomes its yellow and / or respawning copy (pot_tint)
@@ -4233,6 +4445,28 @@ class ModBuilder:
                     else:
                         dyn[key] = value
                     report.append(f"{path.parent.name}/{path.name}: {actor['Hash']} {key}: {old} -> {value}")
+                if look:
+                    from .patch import progressive_chest_gyaml
+                    base = original_type if kept else chest_looks.resized(original_type, look)
+                    # a vanilla conditional chest (bombs) stays conditional at its new size
+                    if original_type.startswith("Obj_TBox_A_06") and actor["Gyaml"] == base != original_type:
+                        actor["Gyaml"] = progressive_chest_gyaml(True, base)
+                        if not actor["Gyaml"].startswith("Obj_TBox_A_06"):
+                            conditional_chests[actor["Gyaml"]] = (base, True)
+                    chest = actor["Gyaml"]
+                    skin = chest_looks.skin_for(chest, look, self.colours, kept)
+                    if skin and not unpainted and chest != ICE_TRAP_ACTOR:
+                        name = chest_looks.skinned_actor(chest, skin)
+                        row = chest  # the RSDB row copied; a conditional copy's is its base chest's
+                        if chest.startswith("Obj_OoTRR_"):
+                            size = chest_looks.size_of(chest)
+                            row = "Obj_TBox_A_06" if size == 1 else f"Obj_TBox_A_0{size}"
+                            row += "_NoBake" if chest.endswith("_NoBake") else ""
+                        chest_skins[name] = (chest, row, skin)
+                        actor["Gyaml"] = name
+                    if actor["Gyaml"] != original_type:
+                        report.append(f"{path.parent.name}/{path.name}: {actor['Hash']} Gyaml: {original_type} -> "
+                                      f"{actor['Gyaml']} (chest look: {look})")
                 if was_trap and actor.get("Gyaml") != ICE_TRAP_ACTOR:
                     untrapped.append(actor)
                 applied.add(actor["Hash"])
@@ -4292,6 +4526,7 @@ class ModBuilder:
             saved_ints += sorted(mw_events.values())
         saved_ints += sorted(spec["counter"] for spec in self.mw_remote.values())  # remote gifts and ground items
         saved_ints += sorted({c for entries in self.mw_own_gifts.values() for _, c in entries})  # own gifts
+        saved_ints += [self.SARIA_BALLOON_INT] if self.saria_balloon else []
         saved_ints += sorted(self.mw_scrub_counts.values())  # Archipelago: sales of the scrubs' items
         saved_ints += sorted({c for entries in self.mw_keep_entries.values() for _, c in entries}
                              | {spec[3] for spec in self.mw_keep_copies.values()})  # chests keeping their event
@@ -4342,7 +4577,8 @@ class ModBuilder:
             if mw_navi and set(fast_balloons) & {str(n) for n in mw_navi["balloons"]}:
                 raise ValueError("fast_songs and multiworld balloons share numbers")
             navi_texts = {**(navi_texts or {}), **self._fast_navi_texts()}
-        if scrub_sales or mw_actors or navi or navi_texts or self.hints or self.skulltula_rewards:
+        if scrub_sales or mw_actors or navi or navi_texts or self.hints or self.skulltula_rewards \
+                or self.theater_prizes:
             progressive_items = {step[0] for chain in (scrub_progressive or {}).values() for step in chain}
             items = sorted(set(scrub_sales or {}) | progressive_items | set(self.scrub_message_items)) \
                 if scrub_sales else []
@@ -4385,12 +4621,19 @@ class ModBuilder:
             names = {pot_tint.variant_actor(*v): v[0] for v in variants}
             tag_copies.update(names)
             report.append(f"pot copies: {', '.join(sorted(names))}")
+        tag_copies.update({name: row for name, (_, row, _) in chest_skins.items()})
         if tag_copies:  # one write: the Tag table is read from the game's RomFS each time
             report += self._write_actor_tags(tag_copies, out_romfs)
         if conditional_chests:
             for table, rows in self._write_conditional_chests(conditional_chests, out_romfs).items():
                 rsdb_all.setdefault(table, {}).update(rows)
             report.append(f"conditional chest copies: {', '.join(sorted(conditional_chests))}")
+        if chest_skins:  # after the conditional chests: a painted chest is a child of the actor it paints
+            for table, rows in self._write_chest_skins(chest_skins, out_romfs).items():
+                rsdb_all.setdefault(table, {}).update(rows)
+            report.append(f"painted chests: {', '.join(sorted(chest_skins))}")
+        if unpainted and any(chest_looks.LOOK in c for c in changes.values()):
+            report.append(f"chest colours skipped: {unpainted} is missing (only the chest sizes change)")
         if mw_actors:
             for table, rows in self._write_mw_actors(mw_actors, out_romfs).items():
                 rsdb_all.setdefault(table, {}).update(rows)

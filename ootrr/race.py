@@ -20,7 +20,7 @@ Settings string (here of format 3), e.g. ``R3-3FZC33800HV``, ``R3-3FZC33800V0-72
 Settings the app does not show (`settings_ui.HIDDEN`, `NATIVE_ONLY`) are not in the string: they keep the
 generator's defaults, as in the app. Same string + same OoTRR version = same generated seed (the generator's
 version changes the placement, see the hash symbols). Changing `FIELDS`, a setting's values or an integer range
-means a new format number (`tests/test_race.py` pins format 23, and reading formats 2 to 22). Format 1 (OoTRR before the
+means a new format number (`tests/test_race.py` pins format 24, and reading formats 2 to 23). Format 1 (OoTRR before the
 dungeon key settings) had the same fields without `small_keys` and `boss_keys`, format 2 without `gerudo_card` and
 `gerudo_fortress`, format 3 without `key_locations`, `skip_trials`,
 `ganon_boss_key` and `ganon_boss_key_count`, format 4 (OoTRR 0.7.0 to 0.7.2) without `skip_tower_collapse`, format 5
@@ -42,7 +42,7 @@ from typing import Any, NamedTuple
 
 from . import settings as settings_mod
 
-FORMAT = 23
+FORMAT = 24
 PREFIX = "R"
 ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"  # Crockford base 32 (no I, L, O, U)
 _READ_AS = {"I": "1", "L": "1", "O": "0"}
@@ -57,7 +57,7 @@ _READ_AS = {"I": "1", "L": "1", "O": "0"}
 # format 15 added unchecked_tint; format 16 added shuffle_crates, shuffle_grass and shuffle_rocks; format 17 added no
 # field, only the value "items_foolish" of hints; format 18 added precompleted_dungeons and removed the value "ask"
 # of open_forest (older strings read it as "closed", SHRUNK_VALUES); format 19 added skulltula_max_reward; format 20 added cheap_great_fairies; format 21 added easy_fishing; format 22 added ice_traps; format 23
-# added ignore_b_on_choices
+# added ignore_b_on_choices; format 24 added planted_beans, dampe_single_race and chest_appearance
 FIELDS: tuple[str, ...] = (
     "accessibility", "adult_trade_sequence", "big_poe_count", "blue_fire_arrows", "bridge", "bridge_count",
     "complete_mask_quest", "cucco_count", "fast_bunny_hood", "free_time_travel", "logic", "logic_lens_required",
@@ -86,6 +86,9 @@ FIELDS: tuple[str, ...] = (
     "easy_fishing",
     "ice_traps",
     "ignore_b_on_choices",
+    "planted_beans",
+    "dampe_single_race",
+    "chest_appearance",
 )
 # older formats still read (their missing settings keep the generator's defaults): format -> its fields
 OLD_FIELDS: dict[int, tuple[str, ...]] = {2: FIELDS[:FIELDS.index("gerudo_card")],
@@ -108,7 +111,8 @@ OLD_FIELDS: dict[int, tuple[str, ...]] = {2: FIELDS[:FIELDS.index("gerudo_card")
                                           19: FIELDS[:FIELDS.index("cheap_great_fairies")],
                                           20: FIELDS[:FIELDS.index("easy_fishing")],
                                           21: FIELDS[:FIELDS.index("ice_traps")],
-                                          22: FIELDS[:FIELDS.index("ignore_b_on_choices")]}
+                                          22: FIELDS[:FIELDS.index("ignore_b_on_choices")],
+                                          23: FIELDS[:FIELDS.index("planted_beans")]}
 # a setting that gained values: field -> (first format with them, number of values in the older formats)
 GROWN_VALUES: dict[str, tuple[int, int]] = {"shuffle_skulltulas": (12, 3), "hints": (17, 2)}
 # a setting that lost values: field -> (first format without them, the older formats' values, {old value: read as})

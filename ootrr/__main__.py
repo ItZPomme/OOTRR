@@ -261,15 +261,20 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
         builder.skip_collapse = bool(patch.get("skip_tower_collapse"))
         builder.free_scarecrow = bool(patch.get("free_scarecrow"))
         builder.short_memory_game = bool(patch.get("short_memory_game"))
+        builder.dampe_single_race = bool(patch.get("dampe_single_race"))
         builder.ignore_b_on_choices = bool(patch.get("ignore_b_on_choices"))
         builder.hints = patch.get("hints") or None
         builder.boss_rewards = patch.get("rewards") or {}
         builder.skulltula_rewards = patch.get("skulltula_rewards") or {}
+        builder.theater_prizes = {c["location"]: (c.get("remote") or {}).get("actor", c["item"])
+                                  for c in patch["chests"] if c["location"] in builder.THEATER_MASKS}
         if patch.get("moat_items"):
             builder.moat_items = tuple(patch["moat_items"])
         builder.ocarina_guard = bool(patch.get("ocarina_guard", True))
         builder.song_gives = patch.get("song_gives") or None
         builder.fast_songs = patch.get("fast_songs") or {}
+        builder.saria_balloon = (patch.get("event_changes", {}).get("Dm_Kokiri_0155", {}).get(
+            "Item_Ocarina_Fairy", "Item_Ocarina_Fairy") if patch.get("saria_quiet") else None)
         from .patch import progressive_songs
         builder.song_progressive = progressive_songs(patch)
         builder.gift_edits = {f: [tuple(e) for e in v] for f, v in (patch.get("gift_changes") or {}).items()}

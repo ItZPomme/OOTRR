@@ -150,7 +150,7 @@ SETTINGS: dict[str, tuple[Any, Any, str]] = {
     # PC-built mod only (parent scripts of the song scenes)
     "fast_songs": (False, bool,
                    "Song locations give their item at once, straight into the inventory: no song scene, no lesson "
-                   "(Saria, Malon, windmill, every Sheik, the moat); Navi says the item"),
+                   "(Saria, Malon, windmill, every Sheik, the moat, the Royal Family's tomb); Navi says the item"),
     # PC-built mod only (gossip stone texts and script, Defeat_Ganon); added last, see small_keys
     "hints": ("none", ("none", "items", "items_foolish"),
               "Hints: none = the game's rumours; items = every gossip stone talks without the Mask of Truth and "
@@ -158,6 +158,19 @@ SETTINGS: dict[str, tuple[Any, Any, str]] = {
               "Ganondorf says where the Light Arrows are. In a multiworld seed a hint names the world of the "
               "player who holds the item; items_foolish = the same, and up to 4 of the hints name a foolish area "
               "of your world, where nothing useful is hidden (needed by nobody, no major item)"),
+    # PC-built mod only (chest models and actors, chests.py); added last, see small_keys
+    "chest_appearance": ("vanilla", ("vanilla", "contents"),
+                         "contents = a chest shows what it holds (CSMC): pink with a heart (Piece of Heart, Heart "
+                         "Container), small grey with a key (small key), the boss key chest, big with a Triforce (major "
+                         "item), Archipelago colours (another player's item), the plain small chest for the rest"),
+    # PC-built mod only (start flags of the mod); added last, see small_keys
+    "planted_beans": (False, bool,
+                      "Magic beans already planted in every soft soil from the new game: adult Link finds the leaf "
+                      "platforms without buying or planting a bean"),
+    # PC-built mod only (Dampé's race script); added last, see small_keys
+    "dampe_single_race": (False, bool,
+                          "Dampé's race: opening the Hookshot chest makes the second chest (the Piece of Heart place) "
+                          "appear at once, so one race gives both rewards"),
     # PC-built mod only (common ocarina script Dm_SY_Ocarina); added last, see small_keys
     "free_scarecrow": (False, bool,
                        "Free Scarecrow: taking out the ocarina at a spot where Pierre the scarecrow can be called "

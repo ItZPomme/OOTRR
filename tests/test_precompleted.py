@@ -109,7 +109,8 @@ class WorldTest(unittest.TestCase):
         self.assertNotIn("Small_Key_Forest_Temple", rules)
         self.assertNotIn("Boss_Key_Forest_Temple", rules)
         # vanilla keys: nothing given, the key chests keep their keys
-        self.assertFalse([k for k in world_with(["Forest Temple"]).start_flags() if "ForestTemple" in k])
+        self.assertFalse([k for k in world_with(["Forest Temple"]).start_flags()
+                          if "ForestTemple" in k and "Key" in k])
 
 
 class GenerationTest(unittest.TestCase):

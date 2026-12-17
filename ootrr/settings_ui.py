@@ -24,10 +24,11 @@ PAGES: list[tuple[str, list[str]]] = [
     ("Dungeons", ["shuffle_dungeon_entrances", "maps_compasses", "small_keys", "boss_keys", "ganon_boss_key",
                   "ganon_boss_key_count", "skip_tower_collapse"]),
     ("Comfort", ["skip_child_zelda", "fast_songs", "start_with_consumables", "complete_mask_quest",
-                 "fast_bunny_hood", "blue_fire_arrows", "free_scarecrow", "ignore_b_on_choices"]),
+                 "fast_bunny_hood", "blue_fire_arrows", "free_scarecrow", "planted_beans"]),
     ("Minigames", ["cucco_count", "big_poe_count", "short_memory_game", "easy_fishing", "skulltula_max_reward",
-                  "skulltula_reward_100"]),
-    ("Logic", ["logic", "logic_lens_required", "accessibility", "hints"]),
+                  "skulltula_reward_100", "dampe_single_race"]),
+    ("Logic", ["logic", "logic_lens_required", "accessibility", "hints", "ignore_b_on_choices",
+               "chest_appearance"]),
 ]
 MAX_ROWS = 8
 
@@ -162,6 +163,16 @@ APP_TEXTS: dict[str, tuple[str, str, dict[str, str]]] = {
     # PC-only: the fountains' scripts and price variables (the native menu's mod is built once and has no row)
     "cheap_great_fairies": ("Cheap Great Fairies", "Every Great Fairy asks 25 rupees for her reward, instead of 25, 50, "
                             "100, 200, 300 or 500.", {}),
+    # PC-only: chest models and actors (chests.py)
+    "chest_appearance": ("Chest Looks (CSMC)", "Chests can show what they hold: hearts, small keys, boss keys, major items and "
+                         "other players' items each have their own chest.",
+                         {"vanilla": "Vanilla", "contents": "Contents"}),
+    # PC-only: start flags of the mod
+    "planted_beans": ("Planted Beans", "A magic bean is already planted in every soft soil: adult Link finds the leaf "
+                      "platforms without buying or planting any.", {}),
+    # PC-only: Dampé's race script
+    "dampe_single_race": ("One Dampe Race", "Opening the Hookshot chest of Dampe's race makes the second chest appear "
+                          "at once: one race gives both rewards.", {}),
     # PC-only: destinations of the maps' entrance actors (the native menu's mod is built once and has no row)
     "shuffle_dungeon_entrances": ("Dungeon Entrances", "A dungeon's door may lead to another dungeon; going back out "
                                   "returns you to that door. Each dungeon stays behind a door your age can use. "
