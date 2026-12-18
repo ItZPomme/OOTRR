@@ -14,9 +14,9 @@
     "SFM Scrub Seed Chest":                   {"region": "Sacred Forest Meadow", "rule": "can_open_grotto and can_play(Song_of_Time)", "hashes": [1764383515296652106], "vanilla": "Item_ScrubBusinessSeed", "_note": "prudent"},
 
     "HF Heart Piece Chest":                   {"region": "Hyrule Field", "rule": "is_child and HF_Chest_Seen", "hashes": [2967378296224661060], "vanilla": "Obj_Heart_Piece", "_note": "prudent"},
-    "HF Grotto Chest 1":                      {"region": "Hyrule Field", "rule": "has_fire", "hashes": [6900843020594897860], "vanilla": "TBox_Rupee_Red", "_note": "prudent"},
+    "LH Grotto Chest 1":                      {"region": "Lake Hylia", "rule": "has_fire", "hashes": [6900843020594897860], "vanilla": "TBox_Rupee_Red", "_note": "prudent"},
     "HF Grotto Chest 2":                      {"region": "Hyrule Field", "rule": "can_play(Song_of_Storms)", "hashes": [5755485285664292988], "vanilla": "TBox_Rupee_Purple", "_note": "prudent"},
-    "HF Scrub Seed Chest":                    {"region": "Hyrule Field", "rule": "can_use(Progressive_Hookshot)", "hashes": [17445672702269453589], "vanilla": "Item_ScrubBusinessSeed", "_note": "prudent"},
+    "LLR Scrub Seed Chest":                   {"region": "Lon Lon Ranch", "rule": "can_use(Progressive_Hookshot)", "hashes": [17445672702269453589], "vanilla": "Item_ScrubBusinessSeed", "_note": "prudent"},
     "HF Adult Chest 2":                       {"region": "Hyrule Field", "rule": "is_adult", "hashes": [1163740567397714729], "vanilla": "TBox_Rupee_Red", "_note": "prudent"},
     "HF Adult Chest 3":                       {"region": "Hyrule Field", "rule": "is_adult", "hashes": [9891111455604007674], "vanilla": "TBox_Rupee_Red", "_note": "prudent"},
     "LH Adult Chest 1":                       {"region": "Lake Hylia", "rule": "is_adult and water_boss", "hashes": [17023457248274633121], "vanilla": "TBox_Rupee_Red", "_note": "prudent"},

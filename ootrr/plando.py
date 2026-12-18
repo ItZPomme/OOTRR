@@ -8,7 +8,7 @@ A plando file is JSON:
       "settings": {"starting_age": "adult", ...},       # optional: same names as settings.py
       "spawn": {"age": "adult", "region": "Hyrule Field"},   # optional: one of data/spawns.json
       "start_items": ["Item_Hookshot"],                  # optional: given to Link at the start
-      "placements": {"HF Grotto Chest 1": "Item_Hookshot", ...}
+      "placements": {"LH Grotto Chest 1": "Item_Hookshot", ...}
     }
 
 `python -m ootrr --plando FILE [--romfs ROMFS --install]`; `python -m ootrr.tools.plando_app` edits these files.

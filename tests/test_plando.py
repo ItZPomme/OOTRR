@@ -37,7 +37,7 @@ class PlandoTest(unittest.TestCase):
             self.assertEqual((mod_dir / "exefs" / "subsdk9").read_bytes(), b"native module")
 
     def test_placements_kept_and_seed_finishable(self):
-        placements = {"HF Grotto Chest 1": "Item_Hookshot", "HF Adult Chest 2": "Item_Hookshot",
+        placements = {"LH Grotto Chest 1": "Item_Hookshot", "HF Adult Chest 2": "Item_Hookshot",
                       "Song from Saria": "Item_Melody_FireBolero", "Queen Gohma": "Item_Medal_Light"}
         world = make_world({"starting_age": "adult", "shuffle_songs": "shuffle", "shuffle_rewards": "shuffled"},
                            {"age": "adult", "region": "Hyrule Field"}, placements)
@@ -61,7 +61,7 @@ class PlandoTest(unittest.TestCase):
     def test_bad_plandos(self):
         world = make_world({})
         errors = plando.validate(world, {"Song from Saria": "Item_Hookshot", "Nowhere": "Item_Hookshot",
-                                         "HF Grotto Chest 1": "Item_NotAnItem"})
+                                         "LH Grotto Chest 1": "Item_NotAnItem"})
         self.assertEqual(len(errors), 3)
         songs = make_world({"shuffle_songs": "shuffle"})
         self.assertEqual(len(plando.validate(songs, {"Song from Saria": "Item_Hookshot"})), 1)

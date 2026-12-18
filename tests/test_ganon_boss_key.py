@@ -124,7 +124,7 @@ class GanonBossKeyTest(unittest.TestCase):
     def test_random_goes_anywhere(self):
         # boss_keys = own_dungeon keeps the others home; Ganon's key may leave the castle
         world = World(settings.build({"boss_keys": "own_dungeon", "ganon_boss_key": "random"}))
-        chest = world.locations["HF Grotto Chest 1"]
+        chest = world.locations["LH Grotto Chest 1"]
         self.assertTrue(world.can_place(KEY, chest))
         self.assertFalse(world.can_place(keys_mod.item_name(keys_mod.BOSS, "FireTemple"), chest))
         home = {generate(world, seed).placements.get(CHEST) for seed in range(1, 4)}
