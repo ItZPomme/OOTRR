@@ -20,6 +20,7 @@
     "can_cross_gerudo_bridge": "can_ride_epona or can_use_longshot",
     "can_see_invisible":     "not logic_lens_required or can_use(Lens_of_Truth)",
     "child_ranged":          "can_use(Slingshot) or can_use(Boomerang)",
+    "water_tunic":           "can_use(Zora_Tunic) or trick(water_tunicless)",
     "dc_explosives":         "has_explosives or Progressive_Strength",
     "has_all_stones":        "Kokiri_Emerald and Goron_Ruby and Zora_Sapphire",
     "door_of_time_stones":   "Goron_Ruby and Zora_Sapphire",

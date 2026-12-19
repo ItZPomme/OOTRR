@@ -21,12 +21,12 @@
       "small": [
         {"hash": 1171460703078800858, "room": 0, "name": "Forest Temple Small Key Chest 1", "rule": "True"},
         {"hash": 14776684749746592758, "room": 4, "name": "Forest Temple Small Key Chest 2", "rule": "has(Small_Key_Forest_Temple, 1)"},
-        {"hash": 6449977980406424425, "room": 15, "name": "Forest Temple Small Key Chest 3", "rule": "can_play(Song_of_Time) and can_use(Progressive_Hookshot) and has(Small_Key_Forest_Temple, 1)"},
-        {"hash": 3433400840978782007, "room": 16, "name": "Forest Temple Small Key Chest 4", "rule": "can_use(Bow) and has(Small_Key_Forest_Temple, 3)"},
-        {"hash": 7535137041266964235, "room": 22, "name": "Forest Temple Small Key Chest 5", "rule": "can_use(Bow) and has(Small_Key_Forest_Temple, 3)"}
+        {"hash": 6449977980406424425, "room": 15, "name": "Forest Temple Small Key Chest 3", "rule": "is_adult and can_play(Song_of_Time) and can_use(Progressive_Hookshot) and has(Small_Key_Forest_Temple, 1)"},
+        {"hash": 3433400840978782007, "room": 16, "name": "Forest Temple Small Key Chest 4", "rule": "is_adult and can_use(Bow) and has(Small_Key_Forest_Temple, 3)"},
+        {"hash": 7535137041266964235, "room": 22, "name": "Forest Temple Small Key Chest 5", "rule": "is_adult and can_use(Bow) and has(Small_Key_Forest_Temple, 3)"}
       ],
       "freestanding": [],
-      "boss_key": {"hash": 5306318520835485827, "room": null, "rule": "can_use(Bow) and has(Small_Key_Forest_Temple, 3)"},
+      "boss_key": {"hash": 5306318520835485827, "room": null, "rule": "is_adult and can_use(Bow) and has(Small_Key_Forest_Temple, 3)"},
       "boss": ["Forest Temple Phantom Ganon Heart", "Phantom Ganon"],
       "boss_events": ["Forest_Temple_Clear"]
     },
@@ -38,16 +38,16 @@
       "vanilla_counts": {"Fire Temple Small Key Chest 4": {"3": 2}},
       "unlocked_doors": [{"flag": "#749909151", "door": 4189300454150217955, "rooms": [0, 15]}],
       "small": [
-        {"hash": 3949488292768750868, "room": 1, "name": "Fire Temple Small Key Chest 3", "rule": "has(Small_Key_Fire_Temple, 1)"},
-        {"hash": 5634724236470386190, "room": 2, "name": "Fire Temple Small Key Chest 1", "rule": "True"},
-        {"hash": 16785682308850448108, "room": 4, "name": "Fire Temple Small Key Chest 6", "rule": "(can_use(Hover_Boots) and has(Small_Key_Fire_Temple, 3) and can_blast_or_smash) or (can_blast_or_smash and has(Small_Key_Fire_Temple, 4))"},
-        {"hash": 9634924691849556346, "room": 5, "name": "Fire Temple Small Key Chest 5", "rule": "(can_use(Hover_Boots) and has(Small_Key_Fire_Temple, 3)) or has(Small_Key_Fire_Temple, 4)"},
-        {"hash": 12567412825200613393, "room": 5, "name": "Fire Temple Small Key Chest 4", "rule": "has(Small_Key_Fire_Temple, 3)"},
-        {"hash": 12945617941305968586, "room": 10, "name": "Fire Temple Small Key Chest 7", "rule": "(can_use(Hover_Boots) and has(Small_Key_Fire_Temple, 4)) or has(Small_Key_Fire_Temple, 5)"},
-        {"hash": 10521366928524045067, "room": 11, "name": "Fire Temple Small Key Chest 8", "rule": "(can_use(Hover_Boots) and can_use(Megaton_Hammer) and has(Small_Key_Fire_Temple, 5)) or (can_use(Megaton_Hammer) and has(Small_Key_Fire_Temple, 6))"}
+        {"hash": 3949488292768750868, "room": 1, "name": "Fire Temple Small Key Chest 3", "rule": "is_adult and can_use(Goron_Tunic) and has(Small_Key_Fire_Temple, 1)"},
+        {"hash": 5634724236470386190, "room": 2, "name": "Fire Temple Small Key Chest 1", "rule": "is_adult and can_use(Goron_Tunic)"},
+        {"hash": 16785682308850448108, "room": 4, "name": "Fire Temple Small Key Chest 6", "rule": "is_adult and can_use(Goron_Tunic) and ((can_use(Hover_Boots) and has(Small_Key_Fire_Temple, 3) and can_blast_or_smash) or (can_blast_or_smash and has(Small_Key_Fire_Temple, 4)))"},
+        {"hash": 9634924691849556346, "room": 5, "name": "Fire Temple Small Key Chest 5", "rule": "is_adult and can_use(Goron_Tunic) and ((can_use(Hover_Boots) and has(Small_Key_Fire_Temple, 3)) or has(Small_Key_Fire_Temple, 4))"},
+        {"hash": 12567412825200613393, "room": 5, "name": "Fire Temple Small Key Chest 4", "rule": "is_adult and can_use(Goron_Tunic) and has(Small_Key_Fire_Temple, 3)"},
+        {"hash": 12945617941305968586, "room": 10, "name": "Fire Temple Small Key Chest 7", "rule": "is_adult and can_use(Goron_Tunic) and ((can_use(Hover_Boots) and has(Small_Key_Fire_Temple, 4)) or has(Small_Key_Fire_Temple, 5))"},
+        {"hash": 10521366928524045067, "room": 11, "name": "Fire Temple Small Key Chest 8", "rule": "is_adult and can_use(Goron_Tunic) and ((can_use(Hover_Boots) and can_use(Megaton_Hammer) and has(Small_Key_Fire_Temple, 5)) or (can_use(Megaton_Hammer) and has(Small_Key_Fire_Temple, 6)))"}
       ],
       "freestanding": [],
-      "boss_key": {"hash": 14060099092170010696, "room": 17, "rule": "can_use(Megaton_Hammer)"},
+      "boss_key": {"hash": 14060099092170010696, "room": 17, "rule": "is_adult and can_use(Goron_Tunic) and can_use(Megaton_Hammer)"},
       "boss": ["Fire Temple Volvagia Heart", "Volvagia"]
     },
     "Water Temple": {
@@ -58,12 +58,12 @@
       "vanilla_counts": {"Water Temple Longshot Chest": {"3": 2}},
       "unlocked_doors": [{"flag": "#3955751124", "door": 15319553007255647544, "rooms": [0, 1]}],
       "small": [
-        {"hash": 16490222392193949581, "room": 4, "rule": "can_play(Zeldas_Lullaby) and can_use_longshot and can_use(Bow) and has(Small_Key_Water_Temple, 0)"},
-        {"hash": 2503861086004941173, "room": 8, "rule": "can_play(Zeldas_Lullaby) and has(Small_Key_Water_Temple, 0)"},
-        {"hash": 18099019250896853049, "room": 18, "rule": "can_play(Zeldas_Lullaby) and (can_use(Bow) or has_fire) and has(Small_Key_Water_Temple, 0)"}
+        {"hash": 16490222392193949581, "room": 4, "rule": "is_adult and water_tunic and can_play(Zeldas_Lullaby) and can_use_longshot and can_use(Bow) and has(Small_Key_Water_Temple, 0)"},
+        {"hash": 2503861086004941173, "room": 8, "rule": "is_adult and water_tunic and can_play(Zeldas_Lullaby) and has(Small_Key_Water_Temple, 0)"},
+        {"hash": 18099019250896853049, "room": 18, "rule": "is_adult and water_tunic and can_play(Zeldas_Lullaby) and (can_use(Bow) or has_fire) and has(Small_Key_Water_Temple, 0)"}
       ],
       "freestanding": [],
-      "boss_key": {"hash": 10378828369334876242, "room": 15, "rule": "can_use_longshot and has(Small_Key_Water_Temple, 3)"},
+      "boss_key": {"hash": 10378828369334876242, "room": 15, "rule": "is_adult and water_tunic and can_use_longshot and has(Small_Key_Water_Temple, 3)"},
       "boss": ["Water Temple Morpha Heart", "Morpha"]
     },
     "Shadow Temple": {
@@ -72,13 +72,13 @@
       "region": "Shadow Temple",
       "layout": true,
       "small": [
-        {"hash": 1111717451118505545, "room": 6, "name": "Shadow Temple Small Key Chest 1", "rule": "can_use(Progressive_Hookshot) and can_use(Hover_Boots) and can_see_invisible and has(Small_Key_Shadow_Temple, 0)"},
-        {"hash": 5781953901224064730, "room": 11,"name": "Shadow Temple Small Key Chest 2", "rule": "can_use(Hover_Boots) and can_use(Progressive_Hookshot) and can_see_invisible and has_explosives and has(Small_Key_Shadow_Temple, 1)"},
-        {"hash": 169081039115821925, "room": 16, "name": "Shadow Temple Small Key Chest 3", "rule": "can_use(Hover_Boots) and can_use(Progressive_Hookshot) and can_see_invisible and has_explosives and has(Small_Key_Shadow_Temple, 3)"},
-        {"hash": 17902550525792072472, "room": 21, "name": "Shadow Temple Small Key Chest 4", "rule": "shadow_boss and can_see_invisible and has_explosives and has(Small_Key_Shadow_Temple, 4)"}
+        {"hash": 1111717451118505545, "room": 6, "name": "Shadow Temple Small Key Chest 1", "rule": "is_adult and can_use(Progressive_Hookshot) and can_use(Hover_Boots) and can_see_invisible and has(Small_Key_Shadow_Temple, 0)"},
+        {"hash": 5781953901224064730, "room": 11,"name": "Shadow Temple Small Key Chest 2", "rule": "is_adult and can_use(Hover_Boots) and can_use(Progressive_Hookshot) and can_see_invisible and has_explosives and has(Small_Key_Shadow_Temple, 1)"},
+        {"hash": 169081039115821925, "room": 16, "name": "Shadow Temple Small Key Chest 3", "rule": "is_adult and can_use(Hover_Boots) and can_use(Progressive_Hookshot) and can_see_invisible and has_explosives and has(Small_Key_Shadow_Temple, 3)"},
+        {"hash": 17902550525792072472, "room": 21, "name": "Shadow Temple Small Key Chest 4", "rule": "is_adult and shadow_boss and can_see_invisible and has_explosives and has(Small_Key_Shadow_Temple, 4)"}
       ],
-      "freestanding": [{"hash": 12562389953863361839, "room": 13, "name": "Shadow Temple Giant Pot Small Key", "rule":"can_use(Hover_Boots) and can_use(Progressive_Hookshot) and can_see_invisible and has_explosives and has(Small_Key_Shadow_Temple, 2)"}],
-      "boss_key": {"hash": 9221365632831348137, "room": 19, "rule": "shadow_boss and can_use(Hover_Boots) and can_use(Progressive_Hookshot) and can_see_invisible and has_explosives and has(Small_Key_Shadow_Temple, 5)"},
+      "freestanding": [{"hash": 12562389953863361839, "room": 13, "name": "Shadow Temple Giant Pot Small Key", "rule":"is_adult and can_use(Hover_Boots) and can_use(Progressive_Hookshot) and can_see_invisible and has_explosives and has(Small_Key_Shadow_Temple, 2)"}],
+      "boss_key": {"hash": 9221365632831348137, "room": 19, "rule": "is_adult and shadow_boss and can_use(Hover_Boots) and can_use(Progressive_Hookshot) and can_see_invisible and has_explosives and has(Small_Key_Shadow_Temple, 5)"},
       "boss": ["Shadow Temple Bongo Bongo Heart", "Bongo Bongo"]
     },
     "Spirit Temple": {

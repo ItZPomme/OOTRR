@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -248,6 +249,10 @@ SETTINGS: dict[str, tuple[Any, Any, str]] = {
     "ignore_b_on_choices": (False, bool,
                             "B does nothing on a choice box: pick an answer and press A. Original game: B answers "
                             "with the last choice, the refusal, so mashing B through a conversation turns offers down"),
+    # logic only: the rules that call trick(name), data/tricks.json
+    "tricks": ("", str,
+               "Tricks the logic may require, comma-separated names of data/tricks.json (e.g. "
+               "lensless_wasteland,botw_lensless). See docs/TRICKS.md"),
 }
 # settings that are a condition with a count: {condition: count setting}; the count's limit per condition
 COUNT_SETTINGS = {"bridge": "bridge_count", "ganon_boss_key": "ganon_boss_key_count"}
@@ -256,6 +261,13 @@ COUNT_LIMITS = {"stones": 3, "medallions": 6, "dungeons": 9, "hearts": 20}
 
 class SettingsError(ValueError):
     pass
+
+
+@lru_cache(maxsize=None)
+def tricks() -> dict[str, dict[str, str]]:
+    """{name: {"title", "description"}} of data/tricks.json, in file order."""
+    with (Path(__file__).parent / "data" / "tricks.json").open(encoding="utf-8") as fh:
+        return json.load(fh)["tricks"]
 
 
 def defaults() -> dict[str, Any]:
@@ -274,6 +286,15 @@ def _coerce(name: str, value: Any) -> Any:
         if isinstance(value, bool):
             return value
         raise SettingsError(f"{name} : booléen attendu, reçu {value!r}")
+    if name == "tricks":  # kept as one sorted string without duplicates
+        value = value.split(",") if isinstance(value, str) else value
+        if not isinstance(value, (list, tuple)) or not all(isinstance(v, str) for v in value):
+            raise SettingsError(f"{name}: a list of trick names expected, got {value!r}")
+        names = sorted({v.strip() for v in value if v.strip()})
+        unknown = [v for v in names if v not in tricks()]
+        if unknown:
+            raise SettingsError(f"tricks: unknown {', '.join(unknown)} (known: {', '.join(tricks())})")
+        return ",".join(names)
     if allowed is str:  # a list of item names (start_with), kept as one sorted string; names checked by World
         if isinstance(value, str):
             value = value.split(",")

@@ -57,8 +57,8 @@
     },
     "Water Temple": {
       "outside": "Lake Hylia", "lobby": "Water Temple",
-      "door": "is_adult and can_use(Iron_Boots) and can_use(Zora_Tunic) and can_use(Progressive_Hookshot)",
-      "inside": "is_adult and can_use(Iron_Boots) and can_use(Zora_Tunic) and can_use(Progressive_Hookshot)",
+      "door": "is_adult and can_use(Iron_Boots) and water_tunic and can_use(Progressive_Hookshot)",
+      "inside": "is_adult and can_use(Iron_Boots) and water_tunic and can_use(Progressive_Hookshot)",
       "ages": ["adult"], "needs": ["adult"],
       "enter": [1570045424068288510, 17562902631547701330],
       "leave": [15195247349712517277],

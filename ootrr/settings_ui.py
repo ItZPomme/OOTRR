@@ -191,7 +191,7 @@ VALUE_OVERRIDES: dict[str, dict[str, str]] = {
 }
 
 SHOWN = [name for _, names in PAGES for name in names]
-LISTS = ("start_with",)  # lists of items: no row, their own window (tools.start_items)
+LISTS = ("start_with", "tricks")  # lists: no setting row, their own tab or window
 BRIDGE_MAX = settings_mod.COUNT_LIMITS  # highest count per condition (bridge and ganon_boss_key)
 CONDITION_OF = {count: name for name, count in settings_mod.COUNT_SETTINGS.items()}
 

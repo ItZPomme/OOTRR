@@ -48,6 +48,7 @@ NOT_OPTIONS = {
     "open_kakariko": False,  # settings.GAME_LOCKED
     "spawn_point": 0,  # internal, drawn by starting.resolve
     "start_with": "",  # Archipelago's own start_inventory option
+    "tricks": "",  # not offered as an option yet
     "precompleted_mask": 0,  # internal, drawn by starting.resolve from precompleted_dungeons
     "free_time_travel": True,  # see "Time travel" above
     "key_locations": "ground",  # not a choice any more (settings_ui.FORCED)

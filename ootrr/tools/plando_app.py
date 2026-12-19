@@ -439,8 +439,18 @@ class PlandoApp:
                 row += 2
             frame.columnconfigure(0, weight=1)
 
+        frame = ttk.Frame(notebook, padding=8)
+        notebook.add(frame, text="Tricks")
+        chosen = str(self.settings.get("tricks", "")).split(",")
+        trick_vars: dict[str, tk.BooleanVar] = {}
+        for name, trick in settings_mod.tricks().items():
+            trick_vars[name] = tk.BooleanVar(value=name in chosen)
+            ttk.Checkbutton(frame, text=trick["title"], variable=trick_vars[name]).pack(anchor="w", pady=(6, 0))
+            ttk.Label(frame, text=trick["description"], wraplength=560, foreground="#555").pack(anchor="w")
+
         def apply():
             new = dict(self.settings)
+            new["tricks"] = ",".join(name for name, var in trick_vars.items() if var.get())
             for name, var in variables.items():
                 _, allowed, _ = settings_mod.SETTINGS[name]
                 if allowed is bool:

@@ -1,0 +1,9 @@
+{
+  "_doc": "Tricks a player may allow in the logic (setting `tricks`, see docs/TRICKS.md). A rule asks for one with trick(name). The order is part of the settings strings (race.py): only append, never reorder, rename or remove.",
+  "tricks": {
+    "water_tunicless": {"title": "Water Temple without Zora Tunic", "description": "The logic may send you into the Water Temple without the Zora Tunic."},
+    "lensless_wasteland": {"title": "Lensless Wasteland", "description": "The logic may send you across the Haunted Wasteland without the Lens of Truth."},
+    "reverse_wasteland": {"title": "Reverse Wasteland", "description": "The logic may send you across the Haunted Wasteland from the Colossus side back to Gerudo Fortress."},
+    "botw_lensless": {"title": "Lensless Bottom of the Well", "description": "The logic may send you through the Bottom of the Well without the Lens of Truth."}
+  }
+}

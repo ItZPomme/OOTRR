@@ -5,7 +5,7 @@
       "dungeon": "Deku Tree",
       "exits": {
         "Kokiri Forest": "True",
-        "Deku Tree Upper": "child_ranged",
+        "Deku Tree Upper": "child_ranged or (is_adult and (can_use(Progressive_Hookshot) or can_use(Bow)))",
         "Deku Tree Basement": "has_fire"
       }
     },
@@ -19,11 +19,11 @@
     "Deku Tree Basement": {
       "dungeon": "Deku Tree",
       "locations": {
-        "Deku Tree Queen Gohma Heart": {"rule": "can_use(Slingshot)", "vanilla": "Obj_Heart_Container", "hashes": [17948245526767051747], "pickup": "boss"},
-        "Queen Gohma":                 {"kind": "reward", "rule": "can_use(Slingshot)", "vanilla": "Item_Stone_Forest"}
+        "Deku Tree Queen Gohma Heart": {"rule": "(is_child and can_use(Slingshot)) or (is_adult and has_fire and (can_use(Progressive_Hookshot) or can_use(Bow)))", "vanilla": "Obj_Heart_Container", "hashes": [17948245526767051747], "pickup": "boss"},
+        "Queen Gohma":                 {"kind": "reward", "rule": "(is_child and can_use(Slingshot)) or (is_adult and has_fire and (can_use(Progressive_Hookshot) or can_use(Bow)))", "vanilla": "Item_Stone_Forest"}
       },
       "events": {
-        "Deku_Tree_Clear": "can_use(Slingshot)"
+        "Deku_Tree_Clear": "(is_child and can_use(Slingshot)) or (is_adult and has_fire and (can_use(Progressive_Hookshot) or can_use(Bow)))"
       },
       "exits": {
         "Deku Tree Lobby": "True"
@@ -71,11 +71,11 @@
     "Fire Temple": {
       "dungeon": "Fire Temple",
       "locations": {
-        "Fire Temple Volvagia Heart": {"rule": "can_use(Megaton_Hammer) and Boss_Key_Fire_Temple and has(Small_Key_Fire_Temple, 0)", "vanilla": "Obj_Heart_Container", "hashes": [9478330070473364248], "pickup": "boss"},
-        "Volvagia":                   {"kind": "reward", "rule": "can_use(Megaton_Hammer) and Boss_Key_Fire_Temple and has(Small_Key_Fire_Temple, 0)", "vanilla": "Item_Medal_Fire"}
+        "Fire Temple Volvagia Heart": {"rule": "can_use(Goron_Tunic) and can_use(Megaton_Hammer) and Boss_Key_Fire_Temple and has(Small_Key_Fire_Temple, 0)", "vanilla": "Obj_Heart_Container", "hashes": [9478330070473364248], "pickup": "boss"},
+        "Volvagia":                   {"kind": "reward", "rule": "can_use(Goron_Tunic) and can_use(Megaton_Hammer) and Boss_Key_Fire_Temple and has(Small_Key_Fire_Temple, 0)", "vanilla": "Item_Medal_Fire"}
       },
       "events": {
-        "Fire_Temple_Clear": "can_use(Megaton_Hammer) and Boss_Key_Fire_Temple and has(Small_Key_Fire_Temple, 0)"
+        "Fire_Temple_Clear": "can_use(Goron_Tunic) and can_use(Megaton_Hammer) and Boss_Key_Fire_Temple and has(Small_Key_Fire_Temple, 0)"
       },
       "exits": {
         "DMC Central": "True",
@@ -97,11 +97,11 @@
     "Water Temple": {
       "dungeon": "Water Temple",
       "locations": {
-        "Water Temple Morpha Heart": {"rule": "can_play(Zeldas_Lullaby) and can_use_longshot and Boss_Key_Water_Temple and has(Small_Key_Water_Temple, 3)", "vanilla": "Obj_Heart_Container", "hashes": [14426685265732353862], "pickup": "boss"},
-        "Morpha":                    {"kind": "reward", "rule": "can_play(Zeldas_Lullaby) and can_use_longshot and Boss_Key_Water_Temple and has(Small_Key_Water_Temple, 3)", "vanilla": "Item_Medal_Water"}
+        "Water Temple Morpha Heart": {"rule": "water_tunic and is_adult and can_play(Zeldas_Lullaby) and can_use_longshot and Boss_Key_Water_Temple and has(Small_Key_Water_Temple, 3)", "vanilla": "Obj_Heart_Container", "hashes": [14426685265732353862], "pickup": "boss"},
+        "Morpha":                    {"kind": "reward", "rule": "water_tunic and is_adult and can_play(Zeldas_Lullaby) and can_use_longshot and Boss_Key_Water_Temple and has(Small_Key_Water_Temple, 3)", "vanilla": "Item_Medal_Water"}
       },
       "events": {
-        "Water_Temple_Clear": "can_play(Zeldas_Lullaby) and can_use_longshot and Boss_Key_Water_Temple and has(Small_Key_Water_Temple, 3)"
+        "Water_Temple_Clear": "water_tunic and is_adult and can_play(Zeldas_Lullaby) and can_use_longshot and Boss_Key_Water_Temple and has(Small_Key_Water_Temple, 3)"
       },
       "exits": {
         "Lake Hylia": "True"
@@ -110,8 +110,8 @@
     "Shadow Temple": {
       "dungeon": "Shadow Temple",
       "locations": {
-        "Shadow Temple Bongo Bongo Heart": {"rule": "shadow_boss and Boss_Key_Shadow_Temple and has(Small_Key_Shadow_Temple, 5)", "vanilla": "Obj_Heart_Container", "hashes": [17599164808183510748], "pickup": "boss"},
-        "Bongo Bongo":                     {"kind": "reward", "rule": "shadow_boss and Boss_Key_Shadow_Temple and has(Small_Key_Shadow_Temple, 5)", "vanilla": "Item_Medal_Shadow"}
+        "Shadow Temple Bongo Bongo Heart": {"rule": "is_adult and shadow_boss and Boss_Key_Shadow_Temple and has(Small_Key_Shadow_Temple, 5)", "vanilla": "Obj_Heart_Container", "hashes": [17599164808183510748], "pickup": "boss"},
+        "Bongo Bongo":                     {"kind": "reward", "rule": "is_adult and shadow_boss and Boss_Key_Shadow_Temple and has(Small_Key_Shadow_Temple, 5)", "vanilla": "Item_Medal_Shadow"}
       },
       "exits": {
         "Graveyard Warp Pad": "True"

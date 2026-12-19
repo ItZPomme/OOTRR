@@ -76,7 +76,8 @@ PAGES = settings_ui.PAGES
 ITEMS_TAB = len(PAGES)  # the "Starting Items" tab, after the setting categories
 COLOURS_TAB = ITEMS_TAB + 1  # then the cosmetic colours (ootrr.cosmetics)
 CHESTS_TAB = COLOURS_TAB + 1  # then the chests: setting chest_appearance and their colours (ootrr.chests)
-TABS = [name for name, _ in PAGES] + ["Starting Items", "Colours", "Chests"]
+TRICKS_TAB = CHESTS_TAB + 1  # then the tricks allowed in the logic (setting tricks)
+TABS = [name for name, _ in PAGES] + ["Starting Items", "Colours", "Chests", "Tricks"]
 ROW_Y, ROW_STEP = 244, 48  # first setting row, distance between rows
 BRIDGE_MAX = settings_ui.BRIDGE_MAX
 
@@ -98,6 +99,8 @@ ITEMS_HINT = ("Items Link has from a new game, several copies allowed; they leav
               "to add or remove it.")
 COLOURS_HINT = ("Colours of Link's gear, effects and HUD, for your game only: they change neither the seed nor the race hash. Click to "
                 "pick a colour; right-click: Random (drawn when the seed is built), then the original colour.")
+TRICKS_HINT = ("Tricks the logic may require: add only those you can do. Double-click a trick to add or remove it; "
+               "select one to read what it does.")
 CHESTS_HINT = ("With Chest Looks on, a chest shows what it holds. Click a colour to change it (your game only, like "
                "the Colours tab); right-click: Random, then the default. Boss key chests are the game's own.")
 CHEST_PREVIEW = (60, 490, 630, 630)  # the picture of the five chests
@@ -438,6 +441,7 @@ class App:
         for box, act in ((self.available, self.add_items), (self.selected, self.remove_items)):
             box.bind("<Double-Button-1>", lambda e, b=box, a=act: self._double_click(e, b, a))
             box.bind("<Return>", lambda e, a=act: (a(), "break")[1])
+            box.bind("<<ListboxSelect>>", lambda e, b=box: self._describe_trick(b))
         self.selected.bind("<Delete>", lambda e: self.remove_items())
 
     @staticmethod
@@ -458,48 +462,80 @@ class App:
     def _chosen(self) -> list[str]:
         return [i for i in self.values["start_with"].split(",") if i]
 
+    def _list_names(self) -> dict[str, str]:
+        """{value: label} of everything the lists of the current tab offer."""
+        if self.page == TRICKS_TAB:
+            return {name: trick["title"] for name, trick in settings_mod.tricks().items()}
+        return self.item_names or {}
+
+    def _listed(self) -> list[str]:
+        """The values of the chosen list of the current tab."""
+        return self._chosen_tricks() if self.page == TRICKS_TAB else self._chosen()
+
     def _fill_available(self):
         needle = self.search_var.get().lower().strip()
-        names = self.item_names or {}
-        self.items_shown = [i for i, name in names.items() if needle in name.lower() or needle in i.lower()]
-        self.available.delete(0, "end")
-        for item in self.items_shown:
-            self.available.insert("end", names[item])
+        names = self._list_names()
+        taken = set(self._chosen_tricks()) if self.page == TRICKS_TAB else set()  # a trick is taken only once
+        self.items_shown = [i for i, name in names.items()
+                            if i not in taken and (needle in name.lower() or needle in i.lower())]
+        rows = tuple(names[i] for i in self.items_shown)
+        if tuple(self.available.get(0, "end")) != rows:
+            self.available.delete(0, "end")
+            for row in rows:
+                self.available.insert("end", row)
 
     def _fill_selected(self):
         """The chosen list follows the settings (presets and pasted strings change them too)."""
-        rows = tuple(self.item_names.get(i, i) for i in self._chosen())
+        names = self._list_names()
+        rows = tuple(names.get(i, i) for i in self._listed())
         if tuple(self.selected.get(0, "end")) != rows:
             self.selected.delete(0, "end")
             for row in rows:
                 self.selected.insert("end", row)
 
     def _set_chosen(self, chosen: list[str]):
-        if self.busy or chosen == self._chosen():
+        if self.busy or chosen == self._listed():
             return
-        self.values["start_with"] = settings_mod._coerce("start_with", chosen)
+        key = "tricks" if self.page == TRICKS_TAB else "start_with"
+        self.values[key] = settings_mod._coerce(key, chosen)
         self.preset = "Custom"
         self.draw()
 
     def add_items(self, first=False):
-        """Adds the selected items; `first` (Enter in the search field): else the first one listed."""
+        """Adds the selected rows; `first` (Enter in the search field): else the first one listed."""
         picked = self.available.curselection() or ((0,) if first and self.items_shown else ())
-        self._set_chosen(self._chosen() + [self.items_shown[i] for i in picked])
+        self._set_chosen(self._listed() + [self.items_shown[i] for i in picked])
 
     def remove_items(self):
         gone = set(self.selected.curselection())
-        self._set_chosen([item for i, item in enumerate(self._chosen()) if i not in gone])
+        self._set_chosen([item for i, item in enumerate(self._listed()) if i not in gone])
 
     def show_tab(self, index: int):
         if index == ITEMS_TAB and self.item_names is None:
             self.item_names = start_items.labels()
-            self._fill_available()
         self.page = index
+        if index in (ITEMS_TAB, TRICKS_TAB):
+            self.search_var.set("")
+            self.selected.delete(0, "end")
+            self._fill_available()
         self.hint = self._default_hint()
 
     def _default_hint(self) -> str:
         return {ITEMS_TAB: ITEMS_HINT, COLOURS_TAB: COLOURS_HINT,
-                CHESTS_TAB: CHESTS_HINT}.get(self.page, DEFAULT_HINT)
+                CHESTS_TAB: CHESTS_HINT, TRICKS_TAB: TRICKS_HINT}.get(self.page, DEFAULT_HINT)
+
+    # ---- tricks tab (the lists of the starting items tab, with the tricks of data/tricks.json) -----------------
+    def _chosen_tricks(self) -> list[str]:
+        return [t for t in self.values["tricks"].split(",") if t]
+
+    def _describe_trick(self, box):
+        """Shows the description of the trick just selected in one of the lists."""
+        rows = box.curselection()
+        if self.page != TRICKS_TAB or not rows:
+            return
+        shown = self.items_shown if box is self.available else self._chosen_tricks()
+        self.hint = settings_mod.tricks()[shown[rows[-1]]]["description"]
+        self.draw()
 
     # ---- colours tab ----------------------------------------------------------------------------------------
     def _colours_page(self):
@@ -732,6 +768,8 @@ class App:
         labels = list(TABS)
         if count:
             labels[ITEMS_TAB] = f"{TABS[ITEMS_TAB]} ({count})"
+        if self._chosen_tricks():
+            labels[TRICKS_TAB] = f"{TABS[TRICKS_TAB]} ({len(self._chosen_tricks())})"
         widths = [self.width_of(self.f_tab, label) for label in labels]
         pad = (1140 - 40 - 4 * (len(TABS) - 1) - sum(widths)) / len(TABS)
         x1 = 36
@@ -747,7 +785,7 @@ class App:
             if hot:
                 self.focus_ring(x0, 70, x1, 104)
             hint = {ITEMS_TAB: ITEMS_HINT, COLOURS_TAB: COLOURS_HINT,
-                    CHESTS_TAB: CHESTS_HINT}.get(i, f"Show the {name} options.")
+                    CHESTS_TAB: CHESTS_HINT, TRICKS_TAB: TRICKS_HINT}.get(i, f"Show the {name} options.")
             self.add_region((x0, 70, x1, 104), rid, lambda k=i: self.show_tab(k), None, hint)
 
     def _cell_row(self, y, label, rid, h=40, x0=70, x1=620, split=300):
@@ -799,7 +837,7 @@ class App:
 
         self.swirl(345, 230)
 
-        items = self.page == ITEMS_TAB
+        items = self.page in (ITEMS_TAB, TRICKS_TAB)
         self.c.itemconfigure("items_w", state="normal" if items else "hidden")
         if items:
             self._items_page()
@@ -833,19 +871,23 @@ class App:
                         "Hide the seed number like a password (in its field and in the log).")
 
     def _items_page(self):
-        """Search field, available items and chosen ones (the real widgets sit on these frames)."""
+        """Search field, available items or tricks and chosen ones (the real widgets sit on these frames)."""
+        tricks = self.page == TRICKS_TAB
+        if tricks:
+            self._fill_available()  # an added trick leaves this list, presets and pasted strings bring it back
         self._fill_selected()
         self._cell_row(244, "Search", "search", split=200)
-        self.text(70, 308, "Available items", self.f_row, DIM)
-        self.text(350, 308, f"Starting items ({len(self._chosen())})", self.f_row, DIM)
+        self.text(70, 308, "Available tricks" if tricks else "Available items", self.f_row, DIM)
+        chosen = "Allowed tricks" if tricks else "Starting items"
+        self.text(350, 308, f"{chosen} ({len(self._listed())})", self.f_row, DIM)
         for x in (70, 350):
             self.rect(x, 324, x + 270, 636, fill=TRACK, outline=TRACK_EDGE)
         free = not self.busy
         for box, label, rid, fn, hint in (
-                ((70, 650, 340, 684), "Add  \u2192", "add", self.add_items, "Add the selected items."),
-                ((350, 650, 480, 684), "\u2190  Remove", "remove", self.remove_items, "Remove the selected items."),
+                ((70, 650, 340, 684), "Add  \u2192", "add", self.add_items, "Add the selected tricks." if tricks else "Add the selected items."),
+                ((350, 650, 480, 684), "\u2190  Remove", "remove", self.remove_items, "Remove the selected tricks." if tricks else "Remove the selected items."),
                 ((490, 650, 620, 684), "Clear All", "clear", lambda: self._set_chosen([]),
-                 "Start with no extra item.")):
+                 "Allow no trick." if tricks else "Start with no extra item.")):
             self._small_button(box, label, rid, fn, free, hint)
 
     def _rune_row(self, y, name, defaults):

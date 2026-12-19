@@ -19,6 +19,7 @@ Vocabulaire disponible dans une règle :
                                               l'utiliser ET ses prérequis (items.json)
   - can_play(Chant)                        -> possède l'ocarina et le chant
   - setting_is(reglage, 'valeur')          -> compare un réglage texte
+  - trick(name)                            -> the player allowed this trick (data/tricks.json)
   - count(A, B, C...)                      -> nombre d'objets possédés parmi la liste
   - setting_value(reglage)                 -> valeur numérique d'un réglage
   - hearts()                               -> cœurs de vie : 3 + réceptacles + quarts de cœur / 4
@@ -29,6 +30,8 @@ from __future__ import annotations
 
 import ast
 from typing import TYPE_CHECKING, Callable, Iterable, Mapping
+
+from .settings import tricks
 
 if TYPE_CHECKING:
     from .search import State
@@ -187,6 +190,11 @@ class RuleCompiler:
             if "Ocarina" not in self.item_names:
                 raise self._err(where, src, "objet « Ocarina » absent de items.json")
             return lambda state, age: state.has("Ocarina") and state.has(song)
+
+        if fname == "trick":
+            if len(args) != 1 or not isinstance(args[0], ast.Name) or args[0].id not in tricks():
+                raise self._err(where, src, "trick(name) expects a name from data/tricks.json")
+            return _const(args[0].id in str(self.settings.get("tricks", "")).split(","))
 
         if fname == "setting_is":
             if len(args) != 2 or not isinstance(args[1], ast.Constant):

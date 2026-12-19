@@ -144,6 +144,8 @@ START_ITEMS: tuple[str, ...] = (
     "TBox_Rupee_Red", "TBox_Shield_Deku", "TBox_Shield_Hylian",
 )
 
+# tricks (setting tricks) are written like the starting items, ``-T<ranks>``, the rank being the trick's place in
+# data/tricks.json (only append there)
 MAX_SEED_DIGITS = 20
 HASH_DIGITS = 10  # spoiler.seed_hash
 
@@ -200,7 +202,7 @@ def encode(values: dict[str, Any], seed: str | int | None = None, seed_hash: str
 
     `seed_hash` (the seed hash of a built seed, needs `seed`) lets the racers who paste the string check that
     they got the same seed."""
-    settings = settings_mod.build({k: v for k, v in values.items() if k in FIELDS or k == "start_with"})
+    settings = settings_mod.build({k: v for k, v in values.items() if k in FIELDS or k in ("start_with", "tricks")})
     number = 0
     for name in FIELDS:
         choices = _values(name)
@@ -225,12 +227,17 @@ def encode(values: dict[str, Any], seed: str | int | None = None, seed_hash: str
         if name not in START_ITEMS:
             raise SettingsStringError(f"start_with: {name!r} cannot be written in a settings string")
         items += _to_base32(START_ITEMS.index(name), 2)
+    ranks = list(settings_mod.tricks())
+    chosen = "".join(_to_base32(ranks.index(t), 2) for t in filter(None, settings["tricks"].split(",")))
     head, _, tail = body.partition("|")
     seed_part, _, hash_part = tail.partition("#")
     if items:
         body += f"+{items}"
+    if chosen:
+        body += f"*{chosen}"
     return (head + _check(body) + (f"-{seed_part}" if seed_part else "")
-            + (f"-H{hash_part}" if hash_part else "") + (f"-I{items}" if items else ""))
+            + (f"-H{hash_part}" if hash_part else "") + (f"-I{items}" if items else "")
+            + (f"-T{chosen}" if chosen else ""))
 
 
 def decode(text: str) -> tuple[dict[str, Any], str | None]:
@@ -244,7 +251,7 @@ def decode_full(text: str) -> RaceCode:
     s = "".join(text.split()).upper()
     if not s:
         raise SettingsStringError("the settings string is empty")
-    m = re.fullmatch(rf"{PREFIX}(\d+)-([0-9A-Z]+)(?:-(\d+)(?:-H([0-9A-F]+))?)?(?:-I([0-9A-Z]+))?", s)
+    m = re.fullmatch(rf"{PREFIX}(\d+)-([0-9A-Z]+)(?:-(\d+)(?:-H([0-9A-F]+))?)?(?:-I([0-9A-Z]+))?(?:-T([0-9A-Z]+))?", s)
     if not m:
         raise SettingsStringError(f"not an OoTRR settings string (expected {PREFIX}{FORMAT}-...)")
     fmt = int(m.group(1))
@@ -266,8 +273,12 @@ def decode_full(text: str) -> RaceCode:
     items = "".join(_READ_AS.get(c, c) for c in m.group(5) or "")
     if len(items) % 2 or any(c not in ALPHABET for c in items):
         raise SettingsStringError("the starting items of the settings string are damaged")
+    chosen = "".join(_READ_AS.get(c, c) for c in m.group(6) or "")
+    if len(chosen) % 2 or any(c not in ALPHABET for c in chosen):
+        raise SettingsStringError("the tricks of the settings string are damaged")
     body = (f"{PREFIX}{fmt}-{payload}" + (f"|{seed}" if seed is not None else "")
-            + (f"#{seed_hash}" if seed_hash is not None else "") + (f"+{items}" if items else ""))
+            + (f"#{seed_hash}" if seed_hash is not None else "") + (f"+{items}" if items else "")
+            + (f"*{chosen}" if chosen else ""))
     if _check(body) != check:
         raise SettingsStringError("the settings string is damaged (check letters do not match): copy it again")
     number = 0
@@ -286,6 +297,11 @@ def decode_full(text: str) -> RaceCode:
     if any(rank >= len(START_ITEMS) for rank in ranks):
         raise SettingsStringError("the settings string has a starting item this version of OoTRR does not know")
     picked["start_with"] = [START_ITEMS[rank] for rank in ranks]
+    known = list(settings_mod.tricks())
+    ranks = [ALPHABET.index(chosen[i]) * 32 + ALPHABET.index(chosen[i + 1]) for i in range(0, len(chosen), 2)]
+    if any(rank >= len(known) for rank in ranks):
+        raise SettingsStringError("the settings string has a trick this version of OoTRR does not know")
+    picked["tricks"] = [known[rank] for rank in ranks]
     try:
         settings = settings_mod.build(picked)
     except settings_mod.SettingsError as exc:

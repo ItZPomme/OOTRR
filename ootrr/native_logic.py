@@ -174,6 +174,8 @@ class Exporter:
         elif fname == "can_play":
             c += [OP["T_AND"], 2, OP["T_HAS"], self.inv["Ocarina"], 1,
                   OP["T_HAS"], self._thing(args[0], where, src), 1]
+        elif fname == "trick":
+            c.append(OP["T_FALSE"])  # no tricks in the native generator (lists: PC-built mod only)
         elif fname == "setting_is":
             r = self._setting(args[0], where, src)
             allowed = SETTINGS[self.settings[r]][1]

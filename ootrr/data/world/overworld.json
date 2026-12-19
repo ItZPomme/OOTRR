@@ -69,7 +69,7 @@
         "DMC_Bean_Planted": "is_child and Magic_Bean"
       },
       "exits": {
-        "DMC Lower": "can_use(Hover_Boots) or can_use(Progressive_Hookshot)",
+        "DMC Lower": "(can_use(Hover_Boots) or can_use(Progressive_Hookshot)) and can_use(Goron_Tunic)",
         "Fire Temple": "is_adult and can_use(Goron_Tunic)"
       }
     },
@@ -79,8 +79,8 @@
       },
       "exits": {
         "Goron City": "True",
-        "DMC Upper": "is_adult and (can_use(Megaton_Hammer) or can_use_longshot)",
-        "DMC Central": "can_use(Hover_Boots) or can_use(Progressive_Hookshot)"
+        "DMC Upper": "is_adult and (can_use(Megaton_Hammer) or can_use_longshot) and can_use(Goron_Tunic)",
+        "DMC Central": "(can_use(Hover_Boots) or can_use(Progressive_Hookshot)) and can_use(Goron_Tunic)"
       }
     },
     "DMC Upper": {
@@ -90,7 +90,7 @@
       },
       "exits": {
         "Death Mountain Summit": "True",
-        "DMC Lower": "is_adult"
+        "DMC Lower": "is_adult and can_use(Goron_Tunic)"
       }
     },
     "Ganons Castle Grounds": {
@@ -246,7 +246,7 @@
       "exits": {
         "Hyrule Field": "True",
         "Zoras Domain": "(is_child and can_dive) or (is_adult and Water_Temple_Clear and (can_use(Iron_Boots) or can_dive))",
-        "Water Temple": "is_adult and can_use(Iron_Boots) and can_use(Zora_Tunic) and can_use(Progressive_Hookshot)"
+        "Water Temple": "is_adult and can_use(Iron_Boots) and water_tunic and can_use(Progressive_Hookshot)"
       }
     },
     "Lon Lon Ranch": {
