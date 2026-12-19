@@ -13,6 +13,7 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass, field
 
+from . import bosses as bosses_mod
 from . import entrances as entrances_mod
 from . import keys as keys_mod
 from .search import State
@@ -36,6 +37,7 @@ class Result:
     starting_items: list[str] = field(default_factory=list)
     unreachable: list[str] = field(default_factory=list)
     entrances: dict[str, str] = field(default_factory=dict)  # shuffle_dungeon_entrances: {entrance: dungeon}
+    bosses: dict[str, str] = field(default_factory=dict)  # shuffle_bosses: {dungeon: boss's home dungeon}
 
 
 def _candidates(world: World, item: str, locations: list[Location], placements: dict[str, str],
@@ -103,6 +105,32 @@ def _draw_entrances(world: World, rng: random.Random, starting_items: list[str])
                                or all(state.can_reach(l) for l in world.locations.values() if l.name not in skipped)):
             return
     raise FillError("no dungeon entrance shuffle fits these settings")
+
+
+def _draw_bosses(world: World, rng: random.Random, starting_items: list[str]) -> None:
+    """shuffle_bosses: a new mapping for this attempt, drawn again until every moved boss can be beaten with every
+    item of the pool (its door's age must be able to beat it), whatever the accessibility setting."""
+    if not world.settings.get(bosses_mod.SETTING):
+        return  # no random draw: other seeds do not change
+    world.set_bosses(None)
+    moved = []
+    if world.settings.get("shuffle_rewards") == "shuffled":
+        moved += world.reward_locations()
+    if world.settings.get("shuffle_songs") == "shuffle":
+        moved += world.song_locations()
+    names = {l.name for l in moved}
+    everything = [item for item, _ in world.pool()] + [l.vanilla for l in moved] + starting_items
+    fixed = {l.name: l.vanilla for l in world.fixed_locations() if l.name not in names}
+    for _ in range(2000):
+        world.set_bosses(bosses_mod.draw(rng, world.precompleted))
+        if world.settings.get("logic") == "none":
+            return
+        state = State(world, everything).sweep(fixed)
+        if state.beaten() and all(state.can_reach(world.locations[n])
+                                  for door, guest in world.bosses.items() if door != guest
+                                  for n in bosses_mod.bosses()[guest]["locations"]):
+            return
+    raise FillError("no boss shuffle fits these settings")
 
 
 def _place_keys(world: World, rng: random.Random, pool: list[tuple[str, str | None]], shuffled: list[Location],
@@ -212,6 +240,7 @@ def prefill(world: World, rng: random.Random, starting_items: list[str] = (),
         _draw_entrances(world, rng, starting_items)
     else:
         world.set_entrances(entrances)
+    _draw_bosses(world, rng, starting_items)
     plando = getattr(world, "plando", None) or {}  # location -> item chosen by the player (ootrr/plando.py)
     placements = {l.name: l.vanilla for l in world.fixed_locations()}
     pool = _pool_with_start_items(world, [*world.starting_with, *starting_items])
@@ -227,7 +256,7 @@ def prefill(world: World, rng: random.Random, starting_items: list[str] = (),
             if no_logic or State(world, everything + starting_items).sweep(trial).beaten():
                 break
         else:
-            if world.entrances:  # no reward order for these entrances: give up on them at once
+            if world.entrances or world.bosses:  # no reward order for these entrances: give up on them at once
                 raise FillError("no boss reward order fits these dungeon entrances")
         for loc, item in zip(rewards, items):
             placements[loc.name] = item
@@ -286,7 +315,7 @@ def generate(world: World, seed: int, max_attempts: int = 20, starting_items: li
     rng = random.Random(seed)
     starting_items = list(starting_items)
     last_error: Exception | None = None
-    if world.settings.get(entrances_mod.SETTING):
+    if world.settings.get(entrances_mod.SETTING) or world.settings.get(bosses_mod.SETTING):
         max_attempts = max(max_attempts, ENTRANCE_ATTEMPTS)
     for attempt in range(1, max_attempts + 1):
         try:
@@ -296,12 +325,14 @@ def generate(world: World, seed: int, max_attempts: int = 20, starting_items: li
             continue
         beaten, unreachable = check(world, placements, starting_items)
         if world.settings.get("logic") == "none":
-            return Result(seed, attempt, placements, starting_items, unreachable, dict(world.entrances))
+            return Result(seed, attempt, placements, starting_items, unreachable, dict(world.entrances),
+                          dict(world.bosses))
         if not beaten:
             last_error = FillError("seed non finissable")
             continue
         if world.settings["accessibility"] == "all" and unreachable:
             last_error = FillError(f"{len(unreachable)} lieux inaccessibles, ex. {unreachable[0]}")
             continue
-        return Result(seed, attempt, placements, starting_items, unreachable, dict(world.entrances))
+        return Result(seed, attempt, placements, starting_items, unreachable, dict(world.entrances),
+                          dict(world.bosses))
     raise FillError(f"échec après {max_attempts} tentatives : {last_error}")

@@ -145,7 +145,7 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
               test_sets: list[str] | None = None, test_flags: list[str] | None = None,
               test_drops: list[str] | None = None, test_start: str | None = None,
               test_give: list[str] | None = None, test_scrubs: list[str] | None = None,
-              colours: dict | None = None) -> None:
+              colours: dict | None = None, test_bosses: list[str] | None = None) -> None:
     from .longshot_profile import enable_mod, is_profile, resolve_romfs
     from .modbuild import ModBuilder, TITLE_ID, emulator_root
 
@@ -301,6 +301,7 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
         builder.event_bools = {f: [tuple(e) for e in v] for f, v in (patch.get("event_bools") or {}).items()}
         builder.event_strings = {f: [tuple(e) for e in v] for f, v in (patch.get("event_strings") or {}).items()}
         builder.schedule_flags = patch.get("schedule_flags") or {}
+        builder.boss_rooms = dict(entry.split("=", 1) for entry in test_bosses or [])
         builder.scene_stubs = dict(patch.get("scene_stubs") or {})
         builder.build(changes, mod_dir / "romfs", flags, event_changes=event_changes or None,
                                 event_skips=skips, pickups=pickups or None,
@@ -388,6 +389,8 @@ def main(argv: list[str] | None = None) -> int:
                    help="test : l'ennemi HASH laisse un objet ramassable sur mesure qui donne OBJET (hors logique)")
     p.add_argument("--test-start", metavar="BANC=POINT",
                    help="test : la nouvelle partie commence ailleurs, ex. HyruleField_Child=HyruleField_FrontOfMarket")
+    p.add_argument("--test-boss", action="append", default=[], metavar="DOOR=BOSS",
+                   help="test: another dungeon's boss behind a boss door, e.g. \"Deku Tree=Water Temple\" (outside logic)")
     p.add_argument("--test-scrub", action="append", default=[], metavar="HASH=OBJET[:PRIX]",
                    help="test : la Peste Mojo HASH vend OBJET une seule fois (hors logique)")
     p.add_argument("--test-give", action="append", default=[], metavar="OBJET",
@@ -495,7 +498,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.romfs:
         build_mod(patch, Path(args.romfs), args.mod_name, args.install,
                   Path(args.mod_out) if args.mod_out else None, args.test_pickup, args.test_chest, args.test_set, args.test_flag, args.test_drop, args.test_start, args.test_give, args.test_scrub,
-                  cosmetics.resolve(colours, seed))  # colours set to random: drawn by the seed
+                  cosmetics.resolve(colours, seed), args.test_boss)  # colours set to random: drawn by the seed
     return 0
 
 

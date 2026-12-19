@@ -1866,3 +1866,82 @@ frozen with his gift, Ice Cavern reached over the kept ice sheet, lake still ful
   36): field set to false with `skip_cutscenes=safe` (`World.rsdb_changes`), the location is discovered on first
   entry. The native menu also gives the map and compass on entering the dungeon (functions of the
   `OneShotDungeonGetMap` node, `0x3282fe0` / `0x3283060`).
+
+## Boss rooms (boss entrance shuffle, experiment of 2026-12-19)
+
+- **[files]** Each boss arena is a room of its dungeon's map: the boss door opens without loading. Boss Rush has each
+  arena as its own map (`Banc/DreamWorld/<Boss>Stage`), useful as the list of an arena's models.
+- **[game]** (Longshot) `Land_*` models of another arena copied into a dungeon map render: Morpha's room, moved and
+  turned onto the Gohma arch, showed in the Deku Tree (Gohma's `Land_Deku_Room_A_11` and props removed). Collision
+  stays the original room's. Lighting and culling were not reported on.
+- **[game]** Walking into the Gohma arena can load Morpha's room: `Get_StoneOfForest:BossArea_ShutIn` (event of the
+  arena trigger) replaced by `EventReserveBancChange` to `WaterTemple` / `StartPos_SageOfWater`, the existing start
+  point just inside Morpha's door. The fight then works (reported by the player).
+- **[game]** The way out follows the door: `Dm_SY_BancChange_EscapeDungeon` (Morpha's sage room, event 88) sent to
+  `KokiriForest_Adult` / `FrontDekuTree` instead of Lake Hylia brought the adult player out of the Deku Tree. Its
+  arrival event keeps running and warps Link and the camera to fixed coordinates (events 151, 199, 253), moved too.
+  Not checked yet: the camera and the reward on arrival, dying in the room.
+- **[game]** Child Link can beat Morpha with the Boomerang and the Kokiri Sword (tested by the player, 2026-12-19). A
+  boss's fight rule is therefore per age, not tied to the age of its own dungeon. The other bosses have not been tried
+  at the other age.
+- **[game]** A new start point must be listed in `Banc/BancBasedResource/StartPos.byml`: with the `StartPos` actor
+  only in the map, Link arrived at the Water Temple entrance.
+
+- **[files]** Age on leaving a boss: no temple exit script writes `Sequence_IsChildhood` (only Boss Rush and the era
+  changes do), but each exit names a map of one age: `KokiriForest_Child` (Deku Tree), `ZoraFountain_Child` (Jabu),
+  `_Adult` maps for Forest, Fire, Water, Shadow and Spirit; Dodongo's Cavern has both. With the boss shuffle, the
+  exit must pick the map of Link's current age (a child beating Morpha is otherwise sent to an adult map). **[game]**
+  Child Link beat Morpha behind the Deku Tree's door and, with `KokiriForest_Child` in the sage room's exit, came
+  out as a child in front of the tree. Logic and fight rules: `ootrr/bosses.py`, `data/bosses.json` (setting `shuffle_bosses`,
+  spoiler only).
+
+- **[game]** Passage at the arch, independent of the arena's boss: a copy of the dungeon's own exit (actor
+  `FieldAndDungeonEntranceEventRequestActor`, its `Area`, its two `DestinationAnchor`s and its
+  `Common_FieldDungeonEntranceSet` AI group) with the boss's map and start point loads the other room as Link walks in
+  (checked with a child, 2026-12-19). It replaces the change to `Get_StoneOfForest` tried first.
+- **[files]** `ootrr/boss_rooms.py` (data `data/boss_rooms.json`) writes this in the mod builder: test option
+  `--test-boss "Deku Tree=Water Temple"` (with `--test-start InsideTheDekuTree=OoTRR_BossView` to start at the door).
+  Its files equal those of the mod checked in game (one size table entry is 24 bytes larger). The exit leads to the
+  child map only: the adult branch is still to do.
+
+- **[game]** A `Presence` condition on arena models (vanilla ones and added copies) picks which room shows at load
+  (checked behind the Deku arch, flag true at a new game, 2026-12-19). The standalone stages `Banc/DreamWorld/<Boss>Stage`
+  give each room's models (GohmaStage: 32 of 32 at the same place as in the dungeon; MorphaStage: 131 of 173).
+- **[files]** Full swap Gohma / Morpha (`--test-boss` twice): each map holds both rooms behind saved flags
+  `OoTRR_BossVisit_<map>`, set by the passage's own script (`OoTRR_BossGo_<map>`, a copy of `Dm_SY_BancChangeGo` with
+  its own `EventSetting` / `GameAnalyzedEventInfo` rows, named by the trigger's `FirstEventName`). Gohma's way out is
+  not moved yet: its emerald and quest step come from the Kokiri Forest arrival scenes (`Dm_Kokiri_0130`), which an exit
+  elsewhere would skip. Not checked in game.
+
+- **[game]** Full swap, first try (2026-12-19): Gohma behind Morpha's door was fought and beaten by an adult. Two
+  faults: the passage area reached through the closed shutter (Link left without the boss key), and Gohma's own end
+  played (Kokiri Forest, child, Mido and Saria waiting).
+- **[files]** Since then: the area behind a shutter is 0.8 deep (`area_depth`), and a boss met behind another door has
+  its scenes replaced (`boss_rooms.json` `exit`): the scripts insert, before the departure scene (Gohma event 22, Morpha
+  event 83), the reward given directly, the scenes' `HavePlayedEvent` flags and quest steps, a Navi balloon, then the
+  door dungeon's end with no arrival event. Flags set inside the skipped scene files are not reproduced. Not checked
+  in game.
+
+- **[game]** With the 0.8-deep area inside Morpha's room, entering showed "Cannot Exit Right now" and Link stayed in
+  Morpha's room, its own models hidden. Likely cause (inference): an exit request is refused inside a boss room.
+- **[files]** A boss door with a shutter now carries the passage itself: its opening scripts
+  (`Common_Dungeon_OpenShutterMove` / `OpenDoorChainLockMove`, entry `MoveToPlusZ_Boss`) are copied for that door,
+  renamed in the shutter actor's `NomralEvent` / `ShutterEvent` / `OpenChainEvent` / `OpenChainShutterEvent`, and end
+  with the visit flags and `EventReserveBancChange`. Not checked in game.
+
+- **[game]** An `EventReserveBancChange` step copied from `Dm_SY_BancChangeGo` into a door's script loads forever: its
+  `NextBanc` / `NextStartPos` are script arguments (`<arg>`), filled by the exit actor only. Copy a step with literal
+  text (`Dm_SY_BancChange_EscapeDungeon` event 23); `insert_flow`'s `set` does not replace an argument.
+
+- **[verified]** BFEVFL event type 5: a sub-flow call whose result picks the next step (cases at +0x18 like a question,
+  name at +0x20). The boss blue warps use it in `Dm_SY_BancChange_EscapeDungeon` to reach the leaving scenes;
+  `insert_flow(before=)` missed these edges, so the inserted steps never ran (vanilla ending seen in game).
+
+- **[game]** (2026-12-19) Gohma behind the Water Temple door: beating it gives the emerald and leads to Lake Hylia as
+  adult, but a Navi balloon asked for in the leaving script, before the map change, was never seen. It is now asked
+  for by an arrival event (`BootEventName` `OoTRR_BossArrive_<map>`; not checked in game yet).
+  Seen: with a 30-frame wait and no fade-in the balloon was not seen although `HavePlayedNaviBalloonMessage` was true;
+  the same balloon asked from the PC with Link in control was seen. Now: fade-in, 60 frames, then the request.
+  **[game]** (2026-12-19) With this the balloon is seen on arrival: the Water door → Gohma → Lake Hylia side works
+  (door passage, emerald given, adult kept, balloon). The other side (Deku door → Morpha) with its new exit is not
+  checked in game yet.

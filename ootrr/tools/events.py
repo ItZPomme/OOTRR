@@ -88,6 +88,11 @@ def event_line(d: bytes, i: int) -> tuple[str, list[int]]:
     if t == 3:
         nxt = struct.unpack_from("<H", d, o + 0x0A)[0]
         return f"{i}: JOIN -> {nxt}", [nxt]
+    if t == 5:  # sub-flow call whose result picks the next step
+        n = struct.unpack_from("<H", d, o + 0x0A)[0]
+        cases = [struct.unpack_from("<IH", d, _q(d, o + 0x18) + 8 * c) for c in range(n)]
+        name = _string_at(d, _q(d, o + 0x20), reloc)
+        return f"{i}: SOUS-SÉQUENCE+CHOIX {name} {params(d, _q(d, o + 0x10), reloc)} cas={cases}", [c[1] for c in cases]
     nxt = struct.unpack_from("<H", d, o + 0x0A)[0]
     flow, entry = _string_at(d, _q(d, o + 0x18), reloc), _string_at(d, _q(d, o + 0x20), reloc)
     return f"{i}: SOUS-SÉQUENCE {flow or '(ce fichier)'}:{entry} {params(d, _q(d, o + 0x10), reloc)} -> {nxt}", [nxt]

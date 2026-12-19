@@ -1,0 +1,48 @@
+{
+  "_doc": [
+    "Game side of the boss shuffle (ootrr/boss_rooms.py), one entry per dungeon boss room. frame: the point of the way in, with the yaw (degrees) a player walking in faces. arena: the game's standalone stage of that boss, whose Land_ models are the room. trigger_at: how far past the frame the passage area is, when this door leads elsewhere and has no shutter. shutter: the door actor instead: its opening scripts are copied and end with the passage (an exit area inside a boss room is refused by the game). entry: start point when another door leads here (an existing one, or one added `ahead` of the frame). after_boss: where this dungeon ends. exit: how this boss ends when met behind another door: the script steps of its flow that replace its scenes (effects kept, reward given directly, Navi says it), then the way to the door dungeon's end (without it the boss still leads to its own dungeon's end).",
+    "template: the dungeon exit copied as the passage trigger. Checked in game: Water Temple boss behind the Deku Tree door, with a child (2026-12-19)."
+  ],
+  "template": {"map": "InsideTheDekuTree", "actor": 7202597688446125475},
+  "rooms": {
+    "Deku Tree": {
+      "map": "InsideTheDekuTree",
+      "arena": "DreamWorld/GohmaStage",
+      "frame": {"pos": [-1.0, 47.0, 67.6], "yaw": 90},
+      "trigger_at": -1.5,
+      "not_copied": ["Land_Deku_ShutterFrame_A_04"],
+      "entry": {"name": "OoTRR_BossEntry", "ahead": 2.0},
+      "view_start": {"name": "OoTRR_BossView", "pos": [-29.0, 53.2, 49.5]},
+      "after_boss": {"map": "KokiriForest_Child", "point": "FrontDekuTree"},
+      "exit": {
+        "flow": "Dm_SY_BancChange_EscapeDungeon", "before": 22, "completed": 25, "leave": 23, "wait": 163,
+        "reward": "Queen Gohma",
+        "steps": [18, 21, 217],
+        "seen": ["Dm_Deku_0010", "Dm_Kokiri_0080", "Dm_Kokiri_0095", "Dm_Kokiri_0090", "Dm_Kokiri_0130", "Dm_Kokiri_0140"]
+      }
+    },
+    "Water Temple": {
+      "map": "WaterTemple",
+      "arena": "DreamWorld/MorphaStage",
+      "frame": {"pos": [-4.5, 131.4, -71.1], "yaw": 180},
+      "shutter": {
+        "actor": 16702516366265541739,
+        "events": {
+          "Shutter": {"row": "Common_Dungeon_OpenShutterMoveToPlusZ_Boss", "flow": "Common_Dungeon_OpenShutterMove", "entry": "MoveToPlusZ_Boss", "fields": ["NomralEvent", "ShutterEvent"]},
+          "Chain": {"row": "Common_Dungeon_OpenDoorChainLockMoveToPlusZ_Boss", "flow": "Common_Dungeon_OpenDoorChainLockMove", "entry": "MoveToPlusZ_Boss", "fields": ["OpenChainEvent", "OpenChainShutterEvent"]}
+        }
+      },
+      "not_copied": ["Land_WaterTemple_Room11_A_01", "Land_WaterTemple_BossGate_A_01"],
+      "entry": {"name": "StartPos_SageOfWater"},
+      "view_start": {"name": "OoTRR_BossView", "pos": [-4.5, 131.4, -68.5]},
+      "after_boss": {"map": "HyruleField_Adult", "point": "WaterSerenade"},
+      "exit": {
+        "flow": "Dm_SY_BancChange_EscapeDungeon", "before": 83, "completed": 85, "leave": 23, "wait": 163,
+        "reward": "Morpha",
+        "steps": [134, 241, 174, 150, 193, 78],
+        "seen": ["Dm_WaterTemple_0040", "Dm_Awake_Water", "Dm_Awake_Water_Get", "Dm_LakeHrl_0020"],
+        "all_sages": {"unless": 227, "only_if": 228, "split": 200, "yes": 212, "no": 214}
+      }
+    }
+  }
+}

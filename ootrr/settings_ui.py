@@ -39,6 +39,7 @@ HIDDEN: dict[str, str] = {
     "shuffle_gifts": "always on (gifts are always in the item pool)",
     "shuffle_hearts": "always all (Pieces of Heart and Heart Containers are always in the item pool)",
     "open_kakariko": "not supported by the patcher (settings.GAME_LOCKED)",
+    "shuffle_bosses": "logic only: the mod cannot be built with it yet (settings.GAME_LOCKED)",
     "spawn_point": "internal, set by the adult start",
     "precompleted_mask": "internal, drawn by the seed from precompleted_dungeons",
     # hidden until fully tested in game: too many different drops in a map stop the Gold Skulltulas' (and maybe other)

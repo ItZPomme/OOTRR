@@ -70,6 +70,9 @@ def string_refs(d: bytes) -> dict[str, list[int]]:
 EVENT_SIZE = 0x30
 ENTRY_SIZE = 0x20
 EV_ACTION, EV_SWITCH, EV_FORK, EV_JOIN, EV_SUBFLOW = 0, 1, 2, 3, 4
+# a sub-flow call whose result picks the next step: cases at +0x18 as a question's, name at +0x20 (the boss's blue
+# warp: "leave the dungeon?")
+EV_SUBFLOW_SWITCH = 5
 NO_EVENT = 0xFFFF
 
 
@@ -645,7 +648,7 @@ def insert_flow(d: bytes, entry: str | None, nodes: list[dict], before: int | No
             t = body[o + 8]
             if t in (EV_ACTION, EV_JOIN, EV_SUBFLOW) and struct.unpack_from("<H", body, o + 0x0A)[0] == before:
                 struct.pack_into("<H", body, o + 0x0A, first)
-            elif t == EV_SWITCH:
+            elif t in (EV_SWITCH, EV_SUBFLOW_SWITCH):
                 n = struct.unpack_from("<H", body, o + 0x0A)[0]
                 cases = _q(body, o + 0x18)
                 for c in range(n):
@@ -658,6 +661,27 @@ def insert_flow(d: bytes, entry: str | None, nodes: list[dict], before: int | No
                     if struct.unpack_from("<H", body, forks + 2 * c)[0] == before:
                         struct.pack_into("<H", body, forks + 2 * c, first)
     return build_relt(body, slots), report
+
+
+def leads_to(d: bytes, event: int) -> bool:
+    """Whether an entry point or a step goes to this step."""
+    fc = _flowchart_full(d)
+    if any(struct.unpack_from("<H", d, fc["entries"] + e * ENTRY_SIZE + 0x1C)[0] == event for e in range(fc["n_entries"])):
+        return True
+    for i in range(fc["n_events"]):
+        o = fc["events"] + i * EVENT_SIZE
+        t, n = d[o + 8], struct.unpack_from("<H", d, o + 0x0A)[0]
+        if t in (EV_ACTION, EV_JOIN, EV_SUBFLOW):
+            targets = [n]
+        elif t in (EV_SWITCH, EV_SUBFLOW_SWITCH):
+            targets = [struct.unpack_from("<H", d, _q(d, o + 0x18) + 8 * c + 4)[0] for c in range(n)]
+        elif t == EV_FORK:
+            targets = [struct.unpack_from("<H", d, _q(d, o + 0x10) + 2 * c)[0] for c in range(n)]
+        else:
+            targets = []
+        if event in targets:
+            return True
+    return False
 
 
 def _container_end(d: bytes, p: int) -> int:

@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from . import bosses as bosses_mod
 from . import entrances as entrances_mod
 from . import keys as keys_mod
 from . import precompleted as precompleted_mod
@@ -1215,7 +1216,50 @@ class World:
         self._validate()
         self.entrances: dict[str, str] = {}  # {entrance: dungeon behind it}, see set_entrances
         self._vanilla_exits = {name: list(region.exits) for name, region in self.regions.items()}
+        self.bosses: dict[str, str] = {}  # {dungeon: dungeon whose boss is behind its boss door}, see set_bosses
+        self._vanilla_bosses: dict = {}  # the locations and events set_bosses moves, as the data wrote them
         self.starting_with: list[str] = self._starting_with()
+
+    # ------------------------------------------------------------------ boss rooms (data/bosses.json)
+    def set_bosses(self, mapping: dict[str, str] | None) -> None:
+        """Puts `mapping` ({dungeon: dungeon whose boss is behind its boss door}, bosses.draw) in the region graph;
+        None or {}: every boss at home. What a boss gives (heart, reward, clear event) moves to its new door, and
+        asks for that door's original rule and the boss's fight rule."""
+        data = bosses_mod.bosses()
+        if not self._vanilla_bosses:
+            events = {e.name: e for e in self.events}
+            for dungeon, boss in data.items():
+                locs = [self.locations[n] for n in boss["locations"]]
+                event = events[boss["event"]] if boss.get("event") else None
+                self._vanilla_bosses[dungeon] = (
+                    [(l, l.region, l.rule, l.rule_src) for l in locs],
+                    (event, event.region, event.rule, event.rule_src) if event else None)
+
+        def place(thing, kind: str, region: str, rule, src: str) -> None:
+            getattr(self.regions[thing.region], kind).remove(thing)
+            thing.region, thing.rule, thing.rule_src = region, rule, src
+            getattr(self.regions[region], kind).append(thing)
+
+        for locs, event in self._vanilla_bosses.values():
+            for loc, region, rule, src in locs:
+                place(loc, "locations", region, rule, src)
+            if event:
+                place(event[0], "events", *event[1:])
+        self.bosses = dict(mapping or {})
+        if not self.bosses:
+            return
+        bosses_mod.check_mapping(self.bosses)
+        for door, guest in self.bosses.items():
+            if door == guest:
+                continue
+            _, region, _, door_src = self._vanilla_bosses[door][0][0]  # the door's heart: in its boss room
+            src = f"({door_src}) and ({data[guest]['fight']})"
+            rule = self.compiler.compile(src, f"boss {guest} behind {door}")
+            locs, event = self._vanilla_bosses[guest]
+            for loc, *_ in locs:
+                place(loc, "locations", region, rule, src)
+            if event:
+                place(event[0], "events", region, rule, src)
 
     # ------------------------------------------------------------------ dungeon entrances (data/entrances.json)
     def set_entrances(self, mapping: dict[str, str] | None) -> None:

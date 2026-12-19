@@ -18,6 +18,7 @@ from .formats.zs import ZsCodec, zstandard  # vérifie la présence de zstandard
 from .formats.byml import byml_version, read_byml, write_byml
 from .formats.gamedata import flag_hash
 from .formats.restbl import Restbl
+from . import boss_rooms
 from .world import FAIRY_GIVEN, SONG_SCENES
 
 TITLE_ID = "0400486024DEC000"
@@ -97,6 +98,7 @@ class ModBuilder:
     def __init__(self, romfs: Path | str) -> None:
         self.romfs = Path(romfs)
         self.codec = ZsCodec(self.romfs)
+        self.boss_rooms: dict[str, str] = {}  # {door dungeon: boss's dungeon}, ootrr/boss_rooms.py
         self.restbl_path = next((self.romfs / "System" / "Resource").glob("ResourceSizeTable*.rsizetable.zs"))
         self.restbl = Restbl(zstandard.ZstdDecompressor().decompress(
             self.restbl_path.read_bytes(), max_output_size=1 << 28))
@@ -127,6 +129,8 @@ class ModBuilder:
         idx = index(root)
         report = []
         for name, value in flags.items():
+            if name in (saved_bools or []):  # a new entry: its default is set where it is added, below
+                continue
             entry = idx.get(flag_hash(name))
             if entry is None:
                 raise KeyError(f"drapeau inconnu dans GameData : {name}")
@@ -166,7 +170,8 @@ class ModBuilder:
                         raise KeyError(f"entrée déjà présente dans GameData : {name}")
                     entry = copy.deepcopy(template)
                     entry.update({"Hash": U32(flag_hash(name)), "ResetTypeValue": 0,
-                                  "DefaultValue": type(template["DefaultValue"])(0)})
+                                  "DefaultValue": type(template["DefaultValue"])(
+                                      flags.get(name, 0) if section == "Bool" else 0)})
                     root["Data"][section].append(entry)
             report += add_saved_entries(root, PROGRESS_SAVE, len(saved_ints or []) + len(saved_bools or []))
         new = write_byml(root, byml_version(raw))
@@ -2142,6 +2147,7 @@ class ModBuilder:
                         gifts.setdefault(self._balloon_key("gift", step[0]), (step[0],))
         for item in self._pot_steps():
             gifts.setdefault(self._balloon_key("pot", item), (item,))  # Navi names what Link takes from a shuffled object
+        gifts.update(boss_rooms.balloons(self, self.boss_rooms))  # a boss met behind another door: no scene
         numbers = list(reversed(NUMBERS))
         return {key: (numbers[i], items) for i, (key, items) in enumerate(sorted(gifts.items()))}
 
@@ -4321,6 +4327,7 @@ class ModBuilder:
         start_flags : {nom de drapeau: valeur au début d'une nouvelle partie}
         event_changes : {flux d'événements: {ancien objet: nouvel objet}}"""
         out_romfs = Path(out_romfs)
+        self.boss_skips = event_skips  # steps of the exit script a replaced boss scene must not bring back
         from .patch import pot_own_pickups
         self.pot_own = pot_own_pickups(pickups or {})
         report = self._write_collision(self.collision_removals, out_romfs)
@@ -4555,7 +4562,8 @@ class ModBuilder:
             from .world import DAMPE_FLAG, GIVEN_MODULES, WINDMILL_FLAG
             saved_bools = [DAMPE_FLAG, WINDMILL_FLAG] + [flag for flag, _, _ in FAIRY_GIVEN.values()]
             logic_patches = {**(logic_patches or {}), **GIVEN_MODULES}
-        saved_bools = saved_bools + list(self.extra_saved_bools) + [f for _, f in self.pot_own.values()]
+        saved_bools = saved_bools + list(self.extra_saved_bools) + [f for _, f in self.pot_own.values()] \
+            + boss_rooms.flags(self.boss_rooms)
         if self.extra_bool_exps:
             bool_exps = {**(bool_exps or {}), **self.extra_bool_exps}
         if start_flags or bool_exps or saved_ints or saved_bools:
@@ -4654,11 +4662,15 @@ class ModBuilder:
         report += self._write_ap_model(out_romfs)
         report += self._write_child_ice_walk(out_romfs)
         report += cosmetics.write(self.romfs, out_romfs, self.codec, self.restbl, self.colours)
+        for table, rows in boss_rooms.table_rows(self.boss_rooms).items():
+            rsdb_all.setdefault(table, {}).update(rows)
         if rsdb_all:
             report += self._write_rsdb(rsdb_all, out_romfs)
         report += self._write_pouch_table(out_romfs)
         if self.ignore_b_on_choices:  # last: every script is written by now
             report += self._write_no_choice_cancel(out_romfs)
+        if self.boss_rooms:  # after every map and script edit: it edits what the mod already holds
+            report += boss_rooms.write(self, self.boss_rooms, out_romfs)
 
         rel = self.restbl_path.relative_to(self.romfs)
         dest = out_romfs / rel

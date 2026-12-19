@@ -298,6 +298,8 @@ def build_worlds(players: list[Player], data_dir: Path | str = DATA_DIR) -> list
 def generate(players: list[Player], seed: int, max_attempts: int = 20,
              data_dir: Path | str = DATA_DIR, worlds: list[World] | None = None) -> MultiResult:
     worlds = worlds or build_worlds(players, data_dir)
+    if any(w.settings.get("shuffle_bosses") for w in worlds):
+        raise FillError("shuffle_bosses is not available in multiworld yet")
     rng = random.Random(seed)
     last_error: Exception | None = None
     if any(w.settings.get("shuffle_dungeon_entrances") for w in worlds):

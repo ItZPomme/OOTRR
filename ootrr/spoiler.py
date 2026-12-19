@@ -11,6 +11,7 @@ from .race import hash_symbols
 from .fill import Result
 from .keys import VANILLA_EVENT
 from .search import EVENT_PREFIX, State, is_beatable
+from .bosses import bosses
 from .world import World
 
 
@@ -20,6 +21,8 @@ def seed_hash(world: World, result: Result) -> str:
         data["i"] = result.starting_items
     if result.entrances:
         data["e"] = result.entrances
+    if result.bosses:
+        data["b"] = result.bosses
     blob = json.dumps(data, sort_keys=True)
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:10].upper()
 
@@ -77,6 +80,7 @@ def build(world: World, result: Result) -> dict[str, Any]:
         "playthrough": [[{"location": l, "item": i} for l, i in sphere] for sphere in spheres],
         "locations": areas,
         "entrances": result.entrances,
+        "bosses": result.bosses,
         "precompleted": list(world.precompleted),
     }
 
@@ -106,6 +110,10 @@ def to_text(spoiler: dict[str, Any]) -> str:
         out += ["", "== Dungeon entrances (entrance -> dungeon behind it) =="]
         for entrance, dungeon in spoiler["entrances"].items():
             out.append(f"  {entrance:<26} -> {dungeon}")
+    if spoiler.get("bosses"):
+        out += ["", "== Bosses (dungeon -> boss behind its boss door) =="]
+        for door, guest in spoiler["bosses"].items():
+            out.append(f"  {door:<26} -> {bosses()[guest]['boss']}")
     out += ["", "== Objets requis dans les coffres mélangés (voie du héros) =="]
     for entry in spoiler["required"]:
         if entry["shuffled"]:

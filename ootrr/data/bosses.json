@@ -1,0 +1,24 @@
+{
+  "_doc": [
+    "Boss shuffle (setting shuffle_bosses, ootrr/bosses.py). One entry per dungeon boss. locations / event: what beating this boss gives, wherever its room is. fight: what beating it takes, per age (player's tests and word, 2026-12-19; Morpha as a child checked in game).",
+    "Behind the boss door of dungeon A, boss B asks for A's original rule (everything it takes to get there; this still asks for A's own boss items, on the safe side) AND B's fight rule."
+  ],
+  "bosses": {
+    "Deku Tree": {"boss": "Queen Gohma", "locations": ["Deku Tree Queen Gohma Heart", "Queen Gohma"], "event": "Deku_Tree_Clear",
+      "fight": "(is_child and can_use(Slingshot)) or (is_adult and has_fire and (can_use(Progressive_Hookshot) or can_use(Bow)))"},
+    "Dodongos Cavern": {"boss": "King Dodongo", "locations": ["Dodongos Cavern King Dodongo Heart", "King Dodongo"], "event": "Dodongos_Cavern_Clear",
+      "fight": "dc_explosives"},
+    "Jabu Jabus Belly": {"boss": "Barinade", "locations": ["Jabu Jabus Belly Barinade Heart", "Barinade"], "event": "Jabu_Jabus_Belly_Clear",
+      "fight": "can_use(Boomerang)"},
+    "Forest Temple": {"boss": "Phantom Ganon", "locations": ["Forest Temple Phantom Ganon Heart", "Phantom Ganon"], "event": "Forest_Temple_Clear",
+      "fight": "(is_adult and can_use(Bow)) or (is_child and (can_use(Slingshot) or can_use(Boomerang)) and can_use(Kokiri_Sword))"},
+    "Fire Temple": {"boss": "Volvagia", "locations": ["Fire Temple Volvagia Heart", "Volvagia"], "event": "Fire_Temple_Clear",
+      "fight": "is_adult and can_use(Goron_Tunic) and can_use(Megaton_Hammer)"},
+    "Water Temple": {"boss": "Morpha", "locations": ["Water Temple Morpha Heart", "Morpha"], "event": "Water_Temple_Clear",
+      "fight": "(is_adult and can_use_longshot) or (is_child and can_use(Boomerang) and can_use(Kokiri_Sword))"},
+    "Shadow Temple": {"boss": "Bongo Bongo", "locations": ["Shadow Temple Bongo Bongo Heart", "Bongo Bongo"],
+      "fight": "(is_adult and shadow_boss) or (is_child and (can_use(Slingshot) or can_use(Boomerang)) and can_use(Kokiri_Sword))"},
+    "Spirit Temple": {"boss": "Twinrova", "locations": ["Spirit Temple Twinrova Heart", "Twinrova"],
+      "fight": "is_adult and spirit_boss"}
+  }
+}
