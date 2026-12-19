@@ -124,7 +124,7 @@ build log prints the colours drawn:
 
 - gear: `kokiri_cloth` (the cloth: cap, sleeves, shirt, skirt), `kokiri_vest` (the vest and the top of the
   cap), `gloves` (adult, also under the gauntlets), `boots`, `belts` (with the pouch and the adult's red belt),
-  `goron_tunic`, `zora_tunic`, `master_sword_hilt`, `master_sword_blade`, `kokiri_sword_blade`, `hylian_shield`,
+  `goron_tunic`, `zora_tunic`, `master_sword_hilt`, `master_sword_blade`, `kokiri_sword_blade`, `hylian_shield`, `mirror_shield` (red parts), `fairy_ocarina`, `ocarina_of_time`,
   `slingshot` (wood), `boomerang` (wood, with its tinted stripes), `bow` (wood), `hookshot` (Hookshot and Longshot: purple and blue), `hammer`, `bomb`, `bombchu`, `bombchu_body`,
   `skulltula_token`, `navi` (her ball; her light stays white);
 - effects: `spin_attack`, `spin_charge`, `spin_charge_full`, `navi_target` (Navi's light and ball on a target), `bomb_fuse`, `bombchu_trail`,

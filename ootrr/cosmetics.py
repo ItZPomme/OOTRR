@@ -110,7 +110,15 @@ PARTS = {
     "hammer": Part("Megaton Hammer", "Megaton Hammer", ("Mt_Item_Hammer_Alb",), (12.0, 50.0), 0.15),
     "skulltula_token": Part("Skulltula Tokens", "Gold Skulltula Tokens", ("Mt_Obj_Token_Gold_Alb",), (10.0, 65.0),
                             0.1),
+    # the wood of the Fairy Ocarina Link plays (.00; Saria's own is .01), the blue of the Ocarina of Time: the gem,
+    # the silver mouthpiece and the Triforce keep theirs
+    "fairy_ocarina": Part("Fairy Ocarina", "Fairy Ocarina (body)", ("Mt_Item_Ocarina_Fairy_Alb.00",), (12.0, 55.0),
+                          0.25),
+    "ocarina_of_time": Part("Ocarina of Time", "Ocarina of Time (blue body)", ("Mt_Item_Ocarina_Time_Alb",), (170.0, 270.0)),
     "hylian_shield": Part("Hylian Shield", "Hylian Shield (blue field)", ("Mt_Weapon_Shield_Hylian_Alb",), BLUE),
+    # the red of the atlas; the mirror face, the leather back and the gold studs keep theirs
+    "mirror_shield": Part("Mirror Shield", "Mirror Shield (red parts)", ("Mt_Weapon_Shield_Mirror_Alb",),
+                          (340.0, 14.0), 0.4),
     "bomb": Part("Bombs", "Bombs", ("Mt_Obj_Bomb_Alb",), (200.0, 275.0)),
     "bombchu": Part("Bombchu (blue)", "Bombchu (blue)", ("Mt_Item_Bombchu_Alb",), (200.0, 275.0)),
     "bombchu_body": Part("Bombchu (yellow)", "Bombchu (yellow)", ("Mt_Item_Bombchu_Alb",), (30.0, 65.0), 0.4),

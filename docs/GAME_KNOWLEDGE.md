@@ -1667,6 +1667,10 @@ frozen with his gift, Ice Cavern reached over the kept ice sheet, lake still ful
   0.25 m, belt and pouch around 0.45-0.65 m). Colours there are limited to the texels the shape's triangles at those
   heights cover (`cosmetics.Region`, UV footprint drawn by `preview3d.uv_mask`). Each atlas also holds red wraps and
   yellow fur, left alone by the brown hue range.
+- **[files]** (2026-12-19) Mirror Shield: one atlas, `Mt_Weapon_Shield_Mirror_Alb` (mirror face, leather back, straps,
+  red pieces); the `mirror_shield` colour takes the red hues only. **[game]** (2026-12-19, Longshot).
+- **[files]** (2026-12-19) Ocarinas: `Mt_Item_Ocarina_Fairy_Alb.00` (the Fairy Ocarina; `.01` is Saria's model and
+  `Npc_Equipment_009`), `Mt_Item_Ocarina_Time_Alb`. **[game]** (2026-12-19, Longshot).
 - **[files]** Effects: `Effect/<name>.Nin_Ounce_NVN2.vsetb.byml.zs` = BYML `{Esets: names, PtclBin, Textures}`;
   colours are edited in `PtclBin` (`ootrr/formats/vfx.py`, `docs/FORMATS.md`). In `static`: spin attack
   `Ply_Attack_Rotation_00/01` (+ `_Light`), sword charge `Ply_ChargeLv2_*` / `Lv3_*`, Navi `Npc_Navi_*`, spells
