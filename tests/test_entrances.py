@@ -21,6 +21,8 @@ CHILD_ONLY = ("Jabu Jabus Belly", "Bottom of the Well")  # doors
 CHILD_DUNGEONS = CHILD_ONLY + ("Deku Tree",)
 ADULT_ONLY = ("Forest Temple", "Fire Temple", "Water Temple", "Shadow Temple", "Ice Cavern",
               "Gerudo Proving Grounds")
+# the child gets through the Shadow Temple's door (Nocturne of Shadow)
+ADULT_DOORS = tuple(d for d in ADULT_ONLY if d != "Shadow Temple")
 SEEDS = int(os.environ.get("OOTRR_TEST_SEEDS", "100")) // 5 or 1
 
 
@@ -45,7 +47,9 @@ class DataTest(unittest.TestCase):
                 state = State(world, items)
                 for age in AGES:
                     original = state._check(vanilla, age)
-                    self.assertTrue(original or not state._check(both, age), (name, age))
+                    # the Deku Tree's mouth, shut to adults in the original game, is opened by the shuffle
+                    opened = age == "adult" and "adult_blockers" in d
+                    self.assertTrue(opened or original or not state._check(both, age), (name, age))
                     self.assertTrue(not original or state._check(door, age), (name, age))
 
     def test_doors_only_let_their_ages_in(self):
@@ -67,12 +71,15 @@ class DataTest(unittest.TestCase):
             for entrance in CHILD_ONLY:
                 self.assertNotIn(mapping[entrance], ADULT_ONLY)
                 self.assertNotEqual(mapping[entrance], "Spirit Temple")
-            for entrance in ADULT_ONLY:
+            for entrance in ADULT_DOORS:
                 self.assertNotIn(mapping[entrance], CHILD_DUNGEONS + ("Spirit Temple",))
         # Jabu-Jabu: never an adult dungeon, but not always itself either
         self.assertEqual(seen["Jabu Jabus Belly"], {*CHILD_DUNGEONS, "Dodongos Cavern"})
-        self.assertEqual(seen["Deku Tree"], set(DATA))  # its rocks go when an adult dungeon is behind
-        self.assertEqual(seen["Spirit Temple"], set(DATA))  # open to both ages: anything
+        # its rocks go when an adult dungeon is behind
+        self.assertEqual(seen["Deku Tree"], set(DATA) - {"Ice Cavern"})
+        self.assertEqual(seen["Spirit Temple"], set(DATA) - {"Ice Cavern"})  # open to both ages
+        # the Ice Cavern is useless to the child: only behind a door for adults
+        self.assertEqual({e for e, dungeons in seen.items() if "Ice Cavern" in dungeons}, set(ADULT_DOORS))
 
     def test_deku_tree_rocks(self):
         rocks = DATA["Deku Tree"]["adult_blockers"]

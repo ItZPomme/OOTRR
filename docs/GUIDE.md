@@ -358,6 +358,7 @@ Castle), and leaving through the dungeon's door brings you back to the door you 
 - A dungeon only goes behind a door your age can use: the Jabu-Jabu and Bottom of the Well doors (child only) never
   hold an adult dungeon, and the adult doors never hold a child dungeon. The Deku Tree, Dodongo's Cavern and Spirit
   Temple doors are open to both ages; the Spirit Temple itself needs both, so it stays behind one of these three.
+- The Ice Cavern only goes behind an adult door: a child can do nothing inside it.
 - When the dungeon behind the Deku Tree takes adults, the rocks in the tree's mouth are removed from the adult forest and
   the Deku Tree opens its mouth for adult Link. Going in as adult is validated in game.
 - What a door asks for stays with the door (e.g. the Goron Tunic at the Fire Temple's); what a dungeon asks for goes

@@ -12,7 +12,7 @@ import re
 import shutil
 import struct
 from pathlib import Path
-from . import chests as chest_looks, cosmetics, pot_tint
+from . import chests as chest_looks, child_ice, cosmetics, pot_tint
 
 from .formats.zs import ZsCodec, zstandard  # vérifie la présence de zstandard avec un message clair
 from .formats.byml import byml_version, read_byml, write_byml
@@ -4284,6 +4284,14 @@ class ModBuilder:
             report.append(f"{rel}: baked collision of {len(actors)} actors removed")
         return report
 
+    def _write_child_ice_walk(self, out_romfs: Path) -> list[str]:
+        """Child Link walks on ice floors (child_ice): the game gives him no ice animation."""
+        path = self.romfs / child_ice.CHILD_ANIM_GRAPH
+        dest = out_romfs / child_ice.CHILD_ANIM_GRAPH
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(self.codec.compress(path.name, child_ice.replace_ice_clips(self.codec.decompress(path))))
+        return [f"{child_ice.CHILD_ANIM_GRAPH}: the child walks on ice with his usual animations"]
+
     def build(self, changes: dict[int, dict], out_romfs: Path | str,
               start_flags: dict[str, object] | None = None,
               event_changes: dict[str, dict[str, str]] | None = None,
@@ -4644,6 +4652,7 @@ class ModBuilder:
         for table, rows in requiem_rows.items():
             rsdb_all.setdefault(table, {}).update(rows)
         report += self._write_ap_model(out_romfs)
+        report += self._write_child_ice_walk(out_romfs)
         report += cosmetics.write(self.romfs, out_romfs, self.codec, self.restbl, self.colours)
         if rsdb_all:
             report += self._write_rsdb(rsdb_all, out_romfs)

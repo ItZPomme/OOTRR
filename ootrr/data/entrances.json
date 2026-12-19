@@ -8,8 +8,8 @@
   "dungeons": {
     "Deku Tree": {
       "outside": "Kokiri Forest", "lobby": "Deku Tree Lobby",
-      "door": "(is_child and deku_tree_open) or is_adult", "inside": "is_child",
-      "ages": ["child"], "needs": ["child"], "door_ages": ["child", "adult"],
+      "door": "(is_child and deku_tree_open) or is_adult", "inside": "True",
+      "ages": ["child", "adult"], "needs": ["child"], "door_ages": ["child", "adult"],
       "adult_blockers": [3018160259590756533, 15123958794573127274, 16680444440944320445, 3542030604015290706, 14042205327208366681],
       "adult_actors": {"1873139170811345887": {"Gyaml": "Land_Kokiri_DekuTree_A_07", "Translate": [102.999, 109.516, -29.627], "Rotate": [0.0, -1.4285694, 0.0]}},
       "adult_collision": {"Phive/StaticCompoundBody/KokiriForest/KokiriForest_Adult_X2_Z1.Nin_Ounce_NVN2.bphsc": [3018160259590756533, 15123958794573127274, 16680444440944320445, 3542030604015290706, 14042205327208366681, 1873139170811345887]},
@@ -21,7 +21,7 @@
     },
     "Dodongos Cavern": {
       "outside": "Death Mountain Trail", "lobby": "Dodongos Cavern",
-      "door": "has_explosives or Progressive_Strength or can_use(Megaton_Hammer)", "inside": "dc_explosives",
+      "door": "has_explosives or Progressive_Strength or is_adult", "inside": "dc_explosives or can_use(Megaton_Hammer)",
       "ages": ["child", "adult"], "needs": [],
       "enter": [14899609633248452346, 7450436466790279046],
       "leave": [13182986850363170417],
@@ -39,8 +39,8 @@
     },
     "Forest Temple": {
       "outside": "Sacred Forest Meadow", "lobby": "Forest Temple",
-      "door": "is_adult and can_use(Progressive_Hookshot)", "inside": "is_adult and can_use(Progressive_Hookshot)",
-      "ages": ["adult"], "needs": ["adult"],
+      "door": "is_adult and can_use(Progressive_Hookshot)", "inside": "True",
+      "ages": ["child", "adult"], "needs": ["adult"], "door_ages": ["adult"],
       "enter": [16062333584792453828, 12111229406165987984],
       "leave": [6424309957238316552],
       "to": {"NextBancParamNameAdult": "ForestTemple", "NextBancParamNameChild": "ForestTemple", "NextStartPosName": "ForestTemple", "NextEventName": "Dm_SY_BancChangeArrive", "InitEventName": "Dm_ForestTemple_0000", "InitEventFlag": "HavePlayedEvent.Dm_ForestTemple_0000"},
@@ -48,7 +48,7 @@
     },
     "Fire Temple": {
       "outside": "DMC Central", "lobby": "Fire Temple",
-      "door": "is_adult and can_use(Goron_Tunic)", "inside": "is_adult and can_use(Goron_Tunic)",
+      "door": "is_adult and can_use(Goron_Tunic)", "inside": "is_adult",
       "ages": ["adult"], "needs": ["adult"],
       "enter": [7902523242437326635, 5610205918630370402],
       "leave": [15777142521042929903],
@@ -58,7 +58,7 @@
     "Water Temple": {
       "outside": "Lake Hylia", "lobby": "Water Temple",
       "door": "is_adult and can_use(Iron_Boots) and water_tunic and can_use(Progressive_Hookshot)",
-      "inside": "is_adult and can_use(Iron_Boots) and water_tunic and can_use(Progressive_Hookshot)",
+      "inside": "is_adult",
       "ages": ["adult"], "needs": ["adult"],
       "enter": [1570045424068288510, 17562902631547701330],
       "leave": [15195247349712517277],
@@ -67,9 +67,9 @@
     },
     "Shadow Temple": {
       "outside": "Graveyard Warp Pad", "lobby": "Shadow Temple",
-      "door": "is_adult and can_use(Dins_Fire) and can_see_invisible",
-      "inside": "is_adult and can_use(Dins_Fire) and can_see_invisible",
-      "ages": ["adult"], "needs": ["adult"],
+      "door": "True",
+      "inside": "is_adult",
+      "ages": ["child", "adult"], "needs": ["adult"], "door_ages": ["child", "adult"],
       "enter": [2492461338144615701, 8073930803580665285],
       "leave": [18111227224209553662],
       "to": {"NextBancParamNameAdult": "ShadowTemple", "NextBancParamNameChild": "ShadowTemple", "NextStartPosName": "Entrance", "NextEventName": "ShadowTemple_Arrive"},
@@ -86,8 +86,8 @@
     },
     "Bottom of the Well": {
       "outside": "Kakariko Village", "lobby": "Bottom of the Well",
-      "door": "is_child and Drain_Well", "inside": "is_child",
-      "ages": ["child"], "needs": ["child"],
+      "door": "is_child and Drain_Well", "inside": "True",
+      "ages": ["child", "adult"], "needs": ["child"], "door_ages": ["child"],
       "enter": [7282308262581659982, 7724348420662166424, 6398355764627578761],
       "leave": [5879842905123968374],
       "to": {"NextBancParamNameAdult": "BottomOfTheWell", "NextBancParamNameChild": "BottomOfTheWell", "NextStartPosName": "Well_KakarikoSide", "NextEventName": "Dm_SY_BancChangeArrive", "InitEventName": "Goto_KakarikoWells", "InitEventFlag": "HavePlayedEvent.Goto_KakarikoWells"},
@@ -96,7 +96,7 @@
     "Ice Cavern": {
       "outside": "Zoras Fountain", "lobby": "Ice Cavern",
       "door": "is_adult", "inside": "is_adult",
-      "ages": ["adult"], "needs": ["adult"],
+      "ages": ["adult"], "needs": ["adult"], "closed_to_others": true,
       "enter": [3056948024719440641],
       "leave": [4069798734802445712, 10544815606216485062],
       "to": {"NextBancParamNameAdult": "IceCavern", "NextBancParamNameChild": "IceCavern", "NextStartPosName": "IceCavern_FromZoraFountain", "NextEventName": "SageOfWater_Arrival_IceCavern"},
@@ -104,8 +104,8 @@
     },
     "Gerudo Proving Grounds": {
       "outside": "Gerudo Fortress", "lobby": "Gerudo Proving Grounds",
-      "door": "is_adult and Gerudo_Membership_Card", "inside": "is_adult",
-      "ages": ["adult"], "needs": ["adult"],
+      "door": "is_adult and Gerudo_Membership_Card", "inside": "True",
+      "ages": ["child", "adult"], "needs": ["adult"], "door_ages": ["adult"],
       "enter": [16659021570705780937],
       "leave": [9849011308940982015],
       "to": {"NextBancParamNameAdult": "GerudoTrainingGround", "NextBancParamNameChild": "GerudoTrainingGround", "NextStartPosName": "GerudoTrainingGround_FromGerudoFortress", "NextEventName": "FromGerudoFortress_ArriveTrainingGround", "InitEventName": "FromGerudoFortress_ArriveTrainingGround", "InitEventFlag": "HavePlayedEvent.Goto_GerudoTrainingGround"},

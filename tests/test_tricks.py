@@ -24,7 +24,7 @@ class TricksTest(unittest.TestCase):
     def test_order_is_frozen(self):
         # settings strings hold a trick's rank: only append to data/tricks.json
         self.assertEqual(list(settings.tricks())[:4],
-                         ["water_tunicless", "lensless_wasteland", "reverse_wasteland", "botw_lensless"])
+                         ["fewer_tunic_requirements", "lensless_wasteland", "reverse_wasteland", "botw_lensless"])
 
     def test_settings_string(self):
         values = {"tricks": "lensless_wasteland,botw_lensless", "start_with": "Item_Hookshot"}

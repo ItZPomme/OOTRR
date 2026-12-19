@@ -109,12 +109,19 @@
     },
     "Shadow Temple": {
       "dungeon": "Shadow Temple",
+      "exits": {
+        "Graveyard Warp Pad": "True",
+        "Shadow Temple Main": "can_use(Progressive_Hookshot) and can_use(Dins_Fire) and can_see_invisible"
+      }
+    },
+    "Shadow Temple Main": {
+      "dungeon": "Shadow Temple",
       "locations": {
         "Shadow Temple Bongo Bongo Heart": {"rule": "is_adult and shadow_boss and Boss_Key_Shadow_Temple and has(Small_Key_Shadow_Temple, 5)", "vanilla": "Obj_Heart_Container", "hashes": [17599164808183510748], "pickup": "boss"},
         "Bongo Bongo":                     {"kind": "reward", "rule": "is_adult and shadow_boss and Boss_Key_Shadow_Temple and has(Small_Key_Shadow_Temple, 5)", "vanilla": "Item_Medal_Shadow"}
       },
       "exits": {
-        "Graveyard Warp Pad": "True"
+        "Shadow Temple": "True"
       }
     },
     "Bottom of the Well": {
@@ -135,37 +142,37 @@
     "GPG Lava Room Front": {
       "dungeon": "Gerudo Proving Grounds",
       "events": {
-        "GPG_Silver_Rupee_Lava_Start_Platform": "True",
-        "GPG_Silver_Rupee_Lava_To_Water_Platform": "can_use(Hover_Boots)",
-        "GPG_Silver_Rupee_Lava_To_Back_1": "can_use(Hover_Boots) and can_use(Progressive_Hookshot)",
-        "GPG_Silver_Rupee_Lava_To_Back_2": "can_use(Hover_Boots) and can_use(Progressive_Hookshot)",
-        "GPG_Silver_Rupee_Lava_Flame_Circle": "can_play(Song_of_Time) or can_use(Hover_Boots)"
+        "GPG_Silver_Rupee_Lava_Start_Platform": "is_adult and can_use(Goron_Tunic)",
+        "GPG_Silver_Rupee_Lava_To_Water_Platform": "is_adult and can_use(Goron_Tunic) and can_use(Hover_Boots)",
+        "GPG_Silver_Rupee_Lava_To_Back_1": "is_adult and can_use(Goron_Tunic) and can_use(Hover_Boots) and can_use(Progressive_Hookshot)",
+        "GPG_Silver_Rupee_Lava_To_Back_2": "is_adult and can_use(Goron_Tunic) and can_use(Hover_Boots) and can_use(Progressive_Hookshot)",
+        "GPG_Silver_Rupee_Lava_Flame_Circle": "is_adult and can_use(Goron_Tunic) and (can_play(Song_of_Time) or can_use(Hover_Boots))"
       },
       "exits": {
-        "GPG Right Maze": "can_play(Song_of_Time)",
-        "GPG Lava Room Back": "can_use(Hover_Boots) and can_use(Progressive_Hookshot)",
-        "GPG Water Room": "gpg_lava_silver_rupees"
+        "GPG Right Maze": "is_adult and can_play(Song_of_Time)",
+        "GPG Lava Room Back": "is_adult and can_use(Hover_Boots) and can_use(Progressive_Hookshot)",
+        "GPG Water Room": "is_adult and gpg_lava_silver_rupees"
       }
     },
     "GPG Lava Room Back": {
       "dungeon": "Gerudo Proving Grounds",
       "events": {
-        "GPG_Silver_Rupee_Lava_To_Back_1": "True",
-        "GPG_Silver_Rupee_Lava_To_Back_2": "can_use(Progressive_Hookshot)"
+        "GPG_Silver_Rupee_Lava_To_Back_1": "is_adult and can_use(Goron_Tunic)",
+        "GPG_Silver_Rupee_Lava_To_Back_2": "is_adult and can_use(Goron_Tunic) and can_use(Progressive_Hookshot)"
       },
       "exits": {
-        "GPG Lava Room Front": "can_use(Hover_Boots) or can_use(Progressive_Hookshot)",
-        "GPG Hammer Room": "can_use(Progressive_Hookshot)"
+        "GPG Lava Room Front": "is_adult and (can_use(Hover_Boots) or can_use(Progressive_Hookshot))",
+        "GPG Hammer Room": "is_adult and can_use(Progressive_Hookshot)"
       }
     },
     "GPG Water Room": {
       "dungeon": "Gerudo Proving Grounds",
       "events": {
-        "GPG_Silver_Rupee_Water_Top": "can_play(Song_of_Time) and can_use(Iron_Boots) and can_use(Zora_Tunic)"
+        "GPG_Silver_Rupee_Water_Top": "is_adult and can_play(Song_of_Time) and can_use(Iron_Boots) and water_tunic"
       },
       "exits": {
         "GPG Lava Room Front": "True",
-        "GPG Underwater": "can_play(Song_of_Time) and can_use(Iron_Boots) and can_use(Zora_Tunic)"
+        "GPG Underwater": "is_adult and can_play(Song_of_Time) and can_use(Iron_Boots) and water_tunic"
       }
     },
     "GPG Underwater": {

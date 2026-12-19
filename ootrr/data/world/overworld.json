@@ -157,7 +157,7 @@
     "Graveyard Warp Pad": {
       "exits": {
         "Graveyard": "True",
-        "Shadow Temple": "is_adult and can_use(Dins_Fire) and can_see_invisible"
+        "Shadow Temple": "True"
       }
     },
     "Haunted Wasteland": {
@@ -383,7 +383,7 @@
       "locations": {
         "ZF Great Fairy Reward":       {"rule": "has_explosives and great_fairy", "vanilla": "Item_FaroreWind", "gift": true},
         "ZF Iceberg Freestanding PoH": {"rule": "is_adult", "vanilla": "Obj_Heart_Piece", "hashes": [12406896586250888098], "pickup": "freestanding"},
-        "ZF Bottom Freestanding PoH":  {"rule": "can_use(Iron_Boots) and can_use(Zora_Tunic)", "vanilla": "Obj_Heart_Piece", "hashes": [8030885465575590602], "pickup": "freestanding"}
+        "ZF Bottom Freestanding PoH":  {"rule": "can_use(Iron_Boots) and water_tunic", "vanilla": "Obj_Heart_Piece", "hashes": [8030885465575590602], "pickup": "freestanding"}
       },
       "exits": {
         "Zoras Domain": "True",

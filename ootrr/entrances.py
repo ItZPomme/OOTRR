@@ -48,8 +48,11 @@ def door_ages(entrance: str) -> set[str]:
 
 def compatible(entrance: str, dungeon: str) -> bool:
     """May `dungeon` sit behind `entrance`? Every age the dungeon needs can go through the door, and at least one of
-    the dungeon's own ages can."""
+    the dungeon's own ages can. A dungeon "closed_to_others" (Ice Cavern: the child gets in but can do nothing there)
+    only takes a door that no other age can use."""
     ages = door_ages(entrance)
+    if dungeons()[dungeon].get("closed_to_others") and not ages <= set(dungeons()[dungeon]["ages"]):
+        return False
     return set(dungeons()[dungeon]["needs"]) <= ages and bool(ages & set(dungeons()[dungeon]["ages"]))
 
 

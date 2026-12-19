@@ -21,7 +21,7 @@ parentheses (`and` binds tighter than `or`).
 
 ```
 "can_see_invisible or trick(lensless_wasteland)"
-"is_adult and can_use(Iron_Boots) and (can_use(Zora_Tunic) or trick(water_tunicless))"
+"is_adult and can_use(Iron_Boots) and (can_use(Zora_Tunic) or trick(fewer_tunic_requirements))"
 ```
 
 When many rules need the same trick, make a helper in `data/helpers.json` and use its name:
@@ -34,7 +34,7 @@ When many rules need the same trick, make a helper in `data/helpers.json` and us
 
 | Trick | Files |
 |---|---|
-| `water_tunicless` | already wired: helper `water_tunic`, used by the Water Temple's doors and by every check inside it |
+| `fewer_tunic_requirements` | already wired: helper `water_tunic`, used by the Water Temple's doors and checks, the underwater part of the Gerudo Proving Grounds and the Zora's Fountain bottom Heart Piece |
 | `lensless_wasteland` | `data/world/overworld.json`, region `Haunted Wasteland`, exit `Desert Colossus` |
 | `reverse_wasteland` | `data/world/overworld.json`: the way from the Colossus side (`Desert Colossus` -> `Haunted Wasteland`) |
 | `botw_lensless` | the `can_see_invisible` rules of Bottom of the Well (`data/world/chests.json`), through a helper |

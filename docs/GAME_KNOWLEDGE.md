@@ -422,7 +422,7 @@ confirmed.
   Kakariko) and `AddEventFlag` / `AddEventName` (Gerudo Training Ground). `FirstEventName` is the way of leaving
   (Jabu's swallow, the swim into the Water Temple) and stays with the actor. Redirecting a door = rewriting these
   values (`data/entrances.json`, `ootrr/entrances.py`).
-- Extra doors: the Spirit Temple's hands (two each way, their chests are on the statue) and the Ice Cavern's back door.
+- The Ice Cavern only goes behind a door for adults (`closed_to_others`): a child could walk in from the Deku Tree,\n  Dodongo's Cavern or Spirit Temple doors but cannot do anything inside (silver rupees out of reach, reported in game).\n- Extra doors: the Spirit Temple's hands (two each way, their chests are on the statue) and the Ice Cavern's back door.
 - Not touched, still to check in game: blue warps (`Dm_SY_BancChange_EscapeDungeon`, `ChangeBancBeforehandAnchor` in the
   dungeon maps), the arrival events when reached from another place, the map icons (`MapIconEntranceAnchor`).
 - **[files]** Adult Kokiri Forest closes the Deku Tree's mouth with `Land_Kokiri_RockMossy_A_01` x2 and
@@ -1018,6 +1018,14 @@ The five bottles that exist in the game files (scan of every `Event/EventFlow` s
     hits really do not reach it; the aim method above replaces this graft. Test mods with the bow need `Item_Quiver_Small`, `Item_Arrow_Normal` and
     `PouchData.Item_Arrow_Normal.StockNum`; a start in a banc without an `_Adult` variant (IceCavern) makes Link a
     child even with `starting_age=adult` (use `ZoraFountain_Adult=ZoraFountain_FromIceCavern`).
+
+## Child Link on ice floors (2026-12-19)
+
+- The child cannot walk on ice (Ice Cavern, reached as a child with entrance shuffle): he hangs in a static pose and
+  hops above the floor **[game]** (user's video). `AS/Player_Child.root.asb` asks for the same `Move_*_Ice*` clips as
+  the adult's graph, but no child animation file has any; `Player_Adult_02_Animation` has them **[files]**.
+- Every mod renames those clip names in the child's graph to his usual walk / run clips, same file size
+  (`child_ice.py`). Verified in the files, not validated in game.
 
 ## Dungeon keys **[files]** (2026-11-15, not validated in game)
 

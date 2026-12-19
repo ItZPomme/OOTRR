@@ -68,8 +68,8 @@
     },
     "Shadow Temple": {
       "game": "ShadowTemple",
-      "regions": ["Shadow Temple"],
-      "region": "Shadow Temple",
+      "regions": ["Shadow Temple", "Shadow Temple Main"],
+      "region": "Shadow Temple Main",
       "layout": true,
       "small": [
         {"hash": 1111717451118505545, "room": 6, "name": "Shadow Temple Small Key Chest 1", "rule": "is_adult and can_use(Progressive_Hookshot) and can_use(Hover_Boots) and can_see_invisible and has(Small_Key_Shadow_Temple, 0)"},
