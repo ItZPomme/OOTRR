@@ -2118,6 +2118,11 @@ class World:
         for h in KAKARIKO_ENTRANCES:  # see KAKARIKO_NOCTURNE_ARRIVAL
             out[h] = dict(KAKARIKO_NOCTURNE_ARRIVAL)
         out.update(entrances_mod.actor_changes(self.entrances))  # shuffle_dungeon_entrances
+        # a closed fight-room shutter forbids saving and warping, and the lock survives leaving the dungeon (Navi, a
+        # warp song) until the room's switch is hit: a chest can be opened without the weapon that hits it
+        for hashes in _read_json(DATA_DIR / "shutters.json")["shutters"].values():
+            for h in hashes:
+                out.setdefault(h, {})["IsDisableSaveAndWarp"] = False
         if self.settings.get("skip_cutscenes") == "safe":
             for h in KOKIRI_INTERRUPTIONS:
                 out[h] = {"Presence": dict(NEVER_AFTER_INTRO)}

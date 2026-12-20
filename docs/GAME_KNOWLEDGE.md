@@ -307,6 +307,13 @@ confirmed.
   (13 entry points left for 12 dungeons + outside). Validated in game: the Deku Tree, Forest Temple, Dodongo's Cavern and
   both ages outside ask the question; "Stuck? / Starting point" goes to the child (Kokiri Forest) or adult (Temple of
   Time) start. Cause of the entry's failure unknown.
+  **Closed fight-room shutter locks save and warp [validated in game, 2026-12-20]**: the `Obj_*_SwitchShutter_*` actors with
+  `IsDisableSaveAndWarp: true` (45, in 13 maps, listed in `data/shutters.json`) forbid saving and warp songs while closed, and
+  the lock outlives leaving the dungeon. Forest Temple room 17 (Stalfos, Bow Chest): opening the chest and leaving with
+  Navi left "You cannot warp now" everywhere until the eye switch was hit (reproduced on a default seed, so not an
+  entrance-shuffle effect; the chest can be opened without the Bow, so blocking the exit would soft-lock). The quest step
+  `Step06_1_1` alone does not block (tested). `World.actor_changes` sets the flag to false on all of them; validated in game (Bow Chest opened, left by
+  Navi, saving and the Prelude work). Where the game stores the lock is unknown.
   **Bottom of the Well escape [files]** (2026-12-03): leaving Dead Hand with Navi left
   `SubEvent_GetStormSong` at `step04` (a minigame), including after returning to Goron City; saving and warp songs
   were unavailable in the reported game. The well's room 6 logic advances `BeforeBossRoom` to `step04`, then
