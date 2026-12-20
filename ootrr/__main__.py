@@ -288,6 +288,8 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
         builder.mw_scrub_counts = patch.get("mw_scrub_counts") or {}
         builder.mw_keep_entries = patch.get("mw_keep_entries") or {}
         builder.mw_keep_copies = patch.get("mw_keep_copies") or {}
+        from .keys import outside_counters
+        builder.outside_keys = outside_counters(patch["chests"])
         builder.pickup_prices = shop_prices
         if shop_levels_plan:
             builder.shop_sold = shop_levels_plan["sold"]

@@ -394,7 +394,7 @@ def chest_changes(patch: dict[str, Any]) -> dict[int, dict]:
         # a progressive chest may give another item than the placed one: no item event (drop) either way
         if chest["event"] == "drop" and (chest["item"] != chest["vanilla"] or progressive):
             change["GetEventName"] = None
-        key = keys_mod.chest_change(chest["item"], chest.get("key_dungeon"), chest["event"])
+        key = keys_mod.chest_change(chest["item"], chest.get("key_dungeon"), chest["event"], chest.get("location"))
         if key:  # dungeon key: the game's key in its own dungeon, otherwise a "door key" + the chest event
             change.update(key)
         if chest.get("conditional"):

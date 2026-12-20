@@ -219,6 +219,7 @@ class ModBuilder:
             | set(self.gift_progressive)
             | set(self.mw_own_gifts)
             | set(self.mw_keep_entries)
+            | set(self.outside_keys)
             | {p for scene in self.gift_progressive for p in self.GIFT_PARENTS.get(scene, ())
                if self._gift_codes(self.gift_progressive[scene])}
             | set(self.event_ints)
@@ -281,6 +282,9 @@ class ModBuilder:
             if flow in self.mw_keep_entries:  # Archipelago: a chest's own event reports the chest first
                 new, keep_report = self._keep_event_counters(new, self.mw_keep_entries[flow])
                 report += [f"{flow}: {r}" for r in keep_report]
+            if flow in self.outside_keys:
+                new, key_report = self._outside_key_counters(new, self.outside_keys[flow])
+                report += [f"{flow}: {r}" for r in key_report]
             if flow == self.SARIA_SCENE and self.saria_balloon:  # first: the later edits of the gift step follow it
                 new, saria_report = self._quiet_saria(new)
                 report += [f"{flow}: {r}" for r in saria_report]
@@ -1130,6 +1134,7 @@ class ModBuilder:
     mw_event_keys: dict = {}  # Archipelago: {own chest event: [key kind, game dungeon]} counted by that event too
     mw_keep_entries: dict = {}  # Archipelago: {flow: [[entry point, saved Int]]} of the chests keeping their event
     mw_keep_copies: dict = {}  # Archipelago: {chest event: [row, flow, entry, saved Int]} copies of a shared event
+    outside_keys: dict = {}  # keys.outside_counters: {flow: [[entry point, kind, game dungeon]]}
     mw_scrub_counts: dict = {}  # Archipelago: {item sold by the player's Deku Scrubs: saved Int raised per sale}
 
     @staticmethod
@@ -1346,6 +1351,24 @@ class ModBuilder:
             flow, set_int = self._gift_int_nodes(flow)
             flow, _ = insert_flow(flow, entry, [dict(set_int, set={"GameDataName": counter, "Value": 1}, next="old")])
             report.append(f"chest event {entry}: {counter} = 1 first")
+        return flow, report
+
+    def _outside_key_counters(self, flow: bytes, entries: list) -> tuple[bytes, list[str]]:
+        """A dungeon key in a chest outside its dungeon's map (keys.OUTSIDE_CHESTS): the chest's event, kept, first
+        counts it."""
+        from . import keys as keys_mod
+        from .formats.evfl import ensure_actor_member, event_params, insert_flow
+
+        actions = self.codec.decompress(
+            self.romfs / "Event" / "EventFlow" / f"{keys_mod.ACTION_TEMPLATE_FLOW}.bfevfl.zs")
+        report = []
+        for entry, kind, game in entries:
+            action, counter = keys_mod.ACTION[kind], keys_mod.COUNTER[kind].format(game=game)
+            flow = ensure_actor_member(flow, "GameDataActor", "action", action)
+            flow, _ = insert_flow(flow, entry, [
+                {"actor": "GameDataActor", "action": action, "set": {"GameDataName": counter}, "next": "old",
+                 "template": (actions, event_params(actions, keys_mod.ACTION_TEMPLATE_STEP[kind]))}])
+            report.append(f"chest event {entry}: counts {counter} first")
         return flow, report
 
     def _write_keep_copies(self, out_romfs: Path) -> list[str]:
