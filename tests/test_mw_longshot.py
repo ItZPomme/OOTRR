@@ -226,6 +226,13 @@ class ItemGiverTest(unittest.TestCase):
             self.assertIn("waiting for the game's pouch action", giver.give(item, defer_pouch_action=True)[0])
         self.assertEqual((g.ints["PlayerStatus.MaxLife"], g.ints["PouchData.Obj_Heart_Piece.StockNum"]), (12, 0))
 
+    def test_scales_go_through_the_game(self):
+        """Written to GameData, a scale is owned but not equipped."""
+        giver = ItemGiver(FakeGame(bools={"IsGet.Item_Scale_Silver": False}))
+        self.assertEqual(giver.mod_grants(giver.adjusted("Item_Scale_Silver")), ["Item_Scale_Silver"])
+        giver = ItemGiver(FakeGame(bools={"IsGet.Item_Scale_Silver": True}))
+        self.assertEqual(giver.mod_grants(giver.adjusted("Item_Scale_Silver")), ["Item_Scale_Gold"])
+
     def test_bottles(self):
         """No counter: the first free slot of the five (main 0x110d570)."""
         g = FakeGame(bools={f"{s}.IsValid": False for s in BOTTLE_SLOTS})

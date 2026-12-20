@@ -274,6 +274,10 @@ The **PC bridge** (`ootrr/tools/mw_longshot.py`): Longshot pipe <-> multiworld s
     the small one back). 20 pouch actions: two request Ints (`OoTRR.MW.PouchActionRequest` codes 1-15,
     `...Request2` codes 16-30 as 1-15), one Int branch each (16 cases at most). If the game never runs the action, the
     fallback write also empties the smaller bags' StockNum. **Verified in the files, to validate in game.**
+  - **Scales** (2026-12-20): a received scale written to GameData was owned but not equipped **[game]**. Both scales are
+    now pouch actions, given by the grant mod (the Silver Scale given so arrives equipped, 2026-12-15) or by the
+    dispatcher (26 actions; not validated in game by that route). The bridge and the installed mod must match:
+    reinstall the multiworld mod.
   - **Received items and derived values** (2026-11-25, **to validate in game**): strength, magic and double defense also
     write what the game derives (`PlayerStatus.LiftGrade`, `MPMax` / `MP`, an unnamed Bool); the first magic upgrade
     received is the single magic; rupees stop at the wallet's limit (200 / 500 / 1000).

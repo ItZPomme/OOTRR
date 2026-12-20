@@ -22,5 +22,7 @@
  "Item_Wallet_Large",
  "Item_Wallet_Medium",
  "Obj_Heart_Container",
- "Obj_Heart_Piece"
+ "Obj_Heart_Piece",
+ "Item_Scale_Silver",
+ "Item_Scale_Gold"
 ]

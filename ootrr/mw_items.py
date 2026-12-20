@@ -1,7 +1,7 @@
 """Giving a received multiworld item (Longshot bridge, `ootrr.tools.mw_longshot`).
 
 Longshot cannot call game code directly. Most received items are written through the game's GameData write queues
-(`longshot_control.Longshot.set_int` / `set_bool`, saved like the game's own writes); Gauntlets, ocarinas and bags
+(`longshot_control.Longshot.set_int` / `set_bool`, saved like the game's own writes); Gauntlets, scales, ocarinas and bags
 (POUCH_ACTIONS) instead use a game-side EventFlow dispatcher to call the native pouch-add action:
 
 - `IsGet.<pouch name>` = true and `PouchData.<pouch name>.StockNum` (1, or +1 for bottles and tokens). Seen in
@@ -123,6 +123,9 @@ POUCH_ACTIONS: dict[str, tuple[str, ...]] = {
     # written container went back and the fourth Piece of Heart (counter reset to 0) gave no life [game, 2026-12-10];
     # the game's own add (AddOwnToPouch, as the chests and the bosses' scripts) raises the maximum itself
     "Obj_Heart_Container": ("Obj_Heart_Container",), "Obj_Heart_Piece": ("Obj_Heart_Piece",),
+    # scales (after the hearts, same reason): a scale written to GameData is owned but not equipped; the game's own add
+    # equips it [game, 2026-12-15: Silver Scale through the grant]
+    "Item_Scale_Silver": ("Item_Scale_Silver",), "Item_Scale_Gold": ("Item_Scale_Gold",),
 }
 POUCH_ACTION_ITEMS = tuple(POUCH_ACTIONS)
 POUCH_ACTION_CODES = {item: code for code, item in enumerate(POUCH_ACTION_ITEMS, 1)}
