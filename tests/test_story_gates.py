@@ -81,6 +81,15 @@ class StoryGateTests(unittest.TestCase):
             ("AND",),
         ])
 
+    def test_diving_game_leaves_a_completed_sapphire_quest(self):
+        from ootrr.modbuild import ModBuilder
+
+        gate = self.world.event_entry_gates()["Get_StoneOfWater"]["StoneOfWater_ClearDivingGame"]
+        nodes = ModBuilder._skip_gate_nodes(gate, ())
+        self.assertEqual([n["set"]["GameDataName"] for n in nodes],
+                         ["Get_StoneOfWater_IsAfter_Step06_Exp", "Get_StoneOfWater_IsCompleted_Exp"])
+        self.assertEqual([n["cases"] for n in nodes], [{0: None, 1: 1}, {0: None, 1: "old"}])
+
     def test_darunia_joy_after_dodongo(self):
         """Saria's Song plays the reward scene until it has played, whatever the Goron Ruby quest step."""
         self.assertEqual(self.world.event_strings()["Get_StoneOfFire"], [

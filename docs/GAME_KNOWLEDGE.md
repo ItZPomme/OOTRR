@@ -1833,7 +1833,9 @@ frozen with his gift, Ice Cavern reached over the kept ice sheet, lake still ful
 - **King Zora back after the letter**: the first win of Zora's Domain's diving game (`StoneOfWater_ClearDivingGame`)
   sets `Get_StoneOfWater` to Step05, and showing Ruto's Letter had set Step07 (`Get_StoneOfWater_IsAfter_Step06_Exp`,
   which moves the king). With shuffled items the letter can come first: the step is skipped once that expression is
-  true (`world.KING_ZORA_STEP_GATES`). A save already hit by it is not repaired by a rebuilt mod.
+  true (`world.KING_ZORA_STEP_GATES`). A save already hit by it is not repaired by a rebuilt mod. The step is also
+  skipped once the quest is completed (`Get_StoneOfWater_IsCompleted_Exp`): the Sapphire can be had without the letter
+  (Barinade behind another entrance, pre-completed Jabu-Jabu). **[files]**, not tried in game.
 - **Planted beans**: the GameData struct `IsPlantedMagicBean_SmallFarm` points to eleven unnamed Bools
   (`world.PLANTED_BEAN_FLAGS`).
 - **Adult Mido and Saria's Song**: his interest in the ocarina is excluded by

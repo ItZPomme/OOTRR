@@ -463,11 +463,8 @@ class ModBuilder:
                     if query is None:
                         raise KeyError("DoorOfTime: no GameDataActor.EventQueryIsGameDataBoolExp template")
                     new = ensure_actor_member(new, "GameDataActor", "query", "EventQueryIsGameDataBoolExp")
-                if "skip_to" in gate:  # condition true: jump over the events up to skip_to
-                    nodes = [{"actor": "GameDataActor", "query": "EventQueryIsGameDataBoolExp",
-                              "template": (query_flow, query), "set": {"GameDataName": gate["condition"]},
-                              "cases": {0: None if gate["skip_to"] is None else {"event": int(gate["skip_to"])},
-                                        1: "old"}}]
+                if "skip_to" in gate:
+                    nodes = self._skip_gate_nodes(gate, (query_flow, query))
                 else:
                     nodes = [
                         {"actor": "GameDataActor", "query": "EventQueryIsGameDataBoolExp",
@@ -489,6 +486,17 @@ class ModBuilder:
             if mapping:
                 report.append(f"{flow}: {mapping} ({count} références)")
         return report
+
+    @staticmethod
+    def _skip_gate_nodes(gate: dict, template: tuple) -> list[dict]:
+        """Queries of a gate with "skip_to": its condition, then "or" if it has one; either true jumps over the
+        events up to skip_to (None: the entry ends)."""
+        target = None if gate["skip_to"] is None else {"event": int(gate["skip_to"])}
+        conditions = [gate["condition"], *([gate["or"]] if "or" in gate else [])]
+        return [{"actor": "GameDataActor", "query": "EventQueryIsGameDataBoolExp", "template": template,
+                 "set": {"GameDataName": name},
+                 "cases": {0: target, 1: index + 1 if index + 1 < len(conditions) else "old"}}
+                for index, name in enumerate(conditions)]
 
     def _write_no_choice_cancel(self, out_romfs: Path) -> list[str]:
         """B no longer answers a choice box, in every script of the game (the mod's copy when it has one). The files

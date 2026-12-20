@@ -363,12 +363,13 @@ DARUNIA_JOY_STEP_GATES = {
 }
 # A first win of Zora's diving game sets Get_StoneOfWater back to Step05 (event 28 of StoneOfWater_ClearDivingGame).
 # Ruto's letter can be shown before the Silver Scale dive with shuffled items, so King Zora came back in front of his
-# door (reported 2026-12-17): the step is left alone once he has moved, read as his own AI does. "skip_to" None: the
-# entry ends there.
+# door (reported 2026-12-17): the step is left alone once he has moved, read as his own AI does. "or": also left alone
+# once the quest is completed, which can happen without the letter (Barinade behind another entrance, pre-completed
+# Jabu-Jabu). "skip_to" None: the entry ends there.
 KING_ZORA_STEP_GATES = {
     "Get_StoneOfWater": {
-        "StoneOfWater_ClearDivingGame": {"condition": "Get_StoneOfWater_IsAfter_Step06_Exp", "before": "28",
-                                         "skip_to": None},
+        "StoneOfWater_ClearDivingGame": {"condition": "Get_StoneOfWater_IsAfter_Step06_Exp",
+                                         "or": "Get_StoneOfWater_IsCompleted_Exp", "before": "28", "skip_to": None},
     },
 }
 # Dungeon entrance shuffle: Barinade can be beaten without Ruto's letter or the fish, which completes the Sapphire
