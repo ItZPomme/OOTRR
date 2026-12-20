@@ -99,7 +99,7 @@ Launcher open **Ocarina of Time Remake Client** and connect (`/connect host:port
    is already there (`%APPDATA%/OoTRR/archipelago_installed.json`: OoTRR version, seed, slot, data hash); if
    Longshot runs, it waits for it to close first;
 3. switches `OoTRR-Archipelago` on and every other `OoTRR*` mod off in the profile (`ap_play.activate`), then
-   starts Longshot with its control pipe (`HOS_CONTROL=ootrr-ap`, `HOS_CONTROL_MEM=rw`);
+   starts Longshot with its control pipe (`HOS_CONTROL=1`, `HOS_CONTROL_MEM=rw`);
 4. runs the bridge (`tools.mw_longshot`) on the client's connection: `ap_play.ItemsHub` gives it the received
    items as multiworld messages and sends its `LocationChecks` / goal through the client
    (log: `%APPDATA%/OoTRR/archipelago/<seed>_P<slot>.log`).

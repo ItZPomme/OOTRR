@@ -37,6 +37,8 @@ INDEX_NAME = "longshot_romfs.idx"
 PROFILE_FILE = "profile.json"
 CACHE_MARK = ".ootrr_romfs.json"
 CACHE_FORMAT = 1
+CONTROL_ENV = "longshot_env.txt"
+CONTROL_PIPE = "1"  # HOS_CONTROL: the control pipe of every OoTRR seed and multiworld (Windows: \\\\.\\pipe\\1)
 
 # Asset folders the mod builder never reads (about 25 of the game's 26 GB), left in the .nup.
 SKIPPED_TOP = {"Bake", "Effect", "Foliage", "Font2", "Model", "Movie", "Phive", "PreComputedCulling", "Shader",
@@ -199,6 +201,28 @@ def enable_mod(profile: Path, mod_name: str, family: str = "OoTRR") -> bool:
     tmp = path.with_name(PROFILE_FILE + ".ootrr-tmp")
     tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     os.replace(tmp, path)
+    return True
+
+
+def enable_control(profile: Path, memory: bool = False) -> bool:
+    """`HOS_CONTROL=1` in the profile's `longshot_env.txt`, so the control pipe is open however the game is started;
+    `memory` (multiworld) also allows the bridge's memory writes. Other lines are kept. Windows only: elsewhere the
+    value is a socket path, chosen at each launch. False when nothing could be written."""
+    if os.name != "nt":
+        return False
+    wanted = {"HOS_CONTROL": CONTROL_PIPE}
+    if memory:
+        wanted["HOS_CONTROL_MEM"] = "rw"
+    path = profile / CONTROL_ENV
+    try:
+        old = path.read_text(encoding="utf-8-sig").splitlines() if path.is_file() else []
+        keys = [line.split("=", 1)[0].strip() for line in old]
+        lines = [f"{key}={wanted[key]}" if key in wanted else line for key, line in zip(keys, old)]
+        lines += [f"{key}={value}" for key, value in wanted.items() if key not in keys]
+        if lines != old:
+            path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    except (OSError, ValueError):
+        return False
     return True
 
 

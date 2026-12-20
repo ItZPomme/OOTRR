@@ -147,7 +147,7 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
               test_drops: list[str] | None = None, test_start: str | None = None,
               test_give: list[str] | None = None, test_scrubs: list[str] | None = None,
               colours: dict | None = None, test_bosses: list[str] | None = None) -> None:
-    from .longshot_profile import enable_mod, is_profile, resolve_romfs
+    from .longshot_profile import enable_control, enable_mod, is_profile, resolve_romfs
     from .modbuild import ModBuilder, TITLE_ID, emulator_root
 
     romfs = resolve_romfs(romfs)  # a Longshot 4 profile: its game files, read from the .nup once
@@ -341,6 +341,8 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
                 shutil.rmtree(dest)
             shutil.copytree(mod_dir, dest)
             print(f"Mod copié dans {dest}")
+            if is_profile(keep_dir.parent) and enable_control(keep_dir.parent, bool(patch.get("multiworld"))):
+                print("Longshot control pipe on (HOS_CONTROL=1)")
             if is_profile(keep_dir.parent) and enable_mod(keep_dir.parent, mod_name):
                 # Longshot 4: a mod folder copied in later starts off unless the profile's list switches it on
                 print(f"Mod switched on in {keep_dir.parent / 'profile.json'}")

@@ -32,13 +32,14 @@ from .. import multiworld as mw
 from .. import mw_protocol as P
 from .. import settings as settings_mod
 from .. import settings_ui
+from ..longshot_profile import CONTROL_PIPE
 from ..mw_code import CodeError, RoomCode, decode
 from ..mw_session import Host, SessionError, fetch_slot, join_room, room_players, room_state, save_slot
 from .longshot_support import app_data_dir, launch_command, longshot_romfs
 
 APP_DIR = app_data_dir() / "OoTRR"
 MW_DIR = APP_DIR / "multiworld"
-PIPE = "ootrr-mw"  # Longshot's HOS_CONTROL value (its control pipe name)
+PIPE = CONTROL_PIPE  # Longshot's HOS_CONTROL value (its control pipe name)
 WAIT_EVERY = 3.0  # seconds between two looks at a waiting room (joined player)
 
 

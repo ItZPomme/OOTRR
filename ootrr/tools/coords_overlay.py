@@ -4,7 +4,7 @@ Longshot: the position comes from its control pipe (`HOS_CONTROL`, see `ootrr/lo
 needed. Start Longshot through the overlay, or start it yourself with `HOS_CONTROL` set:
 
     python -m ootrr.tools.coords_overlay --launch            # starts Longshot with the control pipe
-    python -m ootrr.tools.coords_overlay --pipe ootrr-mw     # attach to a Longshot already started with a pipe
+    python -m ootrr.tools.coords_overlay --pipe 1            # attach to a Longshot already started with a pipe
 
 Fritchii / Eden: the active mod must include the native module built with ``menutest --live-coords``; the
 position is read from the emulator log:
@@ -30,7 +30,7 @@ from .coords import LINE, default_log
 from .longshot_support import find_longshot, game_running, launch_command
 
 # Pipe names tried in turn when none is given: the overlay's own launch, the Multiworld window's, the docs' default.
-LONGSHOT_PIPES = ("ootrr-overlay", "ootrr-mw", "1")
+LONGSHOT_PIPES = ("1",)
 SUBSCRIBE_EVERY = 5  # frames between two positions (12 per second at 60 fps)
 
 OVERLAY_WIDTH = 360

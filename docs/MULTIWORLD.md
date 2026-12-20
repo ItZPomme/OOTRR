@@ -32,9 +32,11 @@ The app's **Multiworld** button (footer, "+") opens the Multiworld window (`ootr
   OoTRR version as the host is needed; joining again under the same name replaces them); the window then watches
   the room and says when the host has started. Then: your name -> *Install and play*: the app fetches **your
   player's data only** (`GETSLOT`: your world, never the others', no spoiler), builds your mod into Longshot's
-  `mods/OoTRR`, starts Longshot with its control endpoint (`HOS_CONTROL_MEM=rw`) and runs the
+  `mods/OoTRR`, starts Longshot with its control endpoint (`HOS_CONTROL=1`, `HOS_CONTROL_MEM=rw`) and runs the
   bridge in the app; the log shows who sent what to whom. On Linux the game binary is started directly and the
-  endpoint is a Unix socket in a private temporary directory. Longshot only for now; Linux multiworld is not yet
+  endpoint is a Unix socket in a private temporary directory. On Windows every mod install into a Longshot 4 profile (solo or multiworld) also writes `HOS_CONTROL=1` to the
+  profile's `longshot_env.txt` (multiworld: `HOS_CONTROL_MEM=rw` too), so the pipe is open when the game is started
+  from Longshot itself. Longshot only for now; Linux multiworld is not yet
   validated in game.
 - Waiting room (`tools.mw_server.Lobby`, `mw_session.Host.open_room` / `generate`, `join_room`, `room_state`):
   **validated** with the desktop app on one PC (2026-11-21): the host opened the room, a test player joined with

@@ -126,6 +126,17 @@ class LongshotProfileTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             lp.resolve_romfs(self.profile, log=lambda _: None)
 
+    @unittest.skipUnless(os.name == "nt", "the pipe name is Windows only")
+    def test_enable_control(self):
+        path = self.profile / lp.CONTROL_ENV
+        self.assertTrue(lp.enable_control(self.profile))
+        self.assertEqual(path.read_text(encoding="utf-8"), "HOS_CONTROL=1\n")
+        path.write_text("OTHER=x\nHOS_CONTROL=abc\nHOS_CONTROL_MEM=ro\n", encoding="utf-8")
+        self.assertTrue(lp.enable_control(self.profile))  # solo: the memory access is the player's choice
+        self.assertEqual(path.read_text(encoding="utf-8"), "OTHER=x\nHOS_CONTROL=1\nHOS_CONTROL_MEM=ro\n")
+        self.assertTrue(lp.enable_control(self.profile, memory=True))
+        self.assertEqual(path.read_text(encoding="utf-8"), "OTHER=x\nHOS_CONTROL=1\nHOS_CONTROL_MEM=rw\n")
+
     def test_enable_mod(self):
         self.assertTrue(lp.enable_mod(self.profile, "OoTRR"))
         data = json.loads((self.profile / "profile.json").read_text(encoding="utf-8"))

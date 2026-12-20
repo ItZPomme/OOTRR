@@ -29,12 +29,13 @@ from typing import Any, Callable
 from . import ap_logic
 from . import mw_protocol as P
 from .ap_slot import ApSlot
+from .longshot_profile import CONTROL_PIPE
 
 MOD_NAME = "OoTRR-Archipelago"  # beside the app's "OoTRR": one of them switched on at a time (`activate`)
 # bump when the mod built from the same slot changes, to rebuild it (4: every own location reported, ground keys and
 # weapon steps too; 5: DeathLink's game over in Navi's way back)
 MOD_FORMAT = 5
-PIPE = "ootrr-ap"  # Longshot's HOS_CONTROL value
+PIPE = CONTROL_PIPE  # Longshot's HOS_CONTROL value (its control pipe name)
 CLIENT_GOAL = 30
 
 
