@@ -197,7 +197,7 @@ SETTINGS: dict[str, tuple[Any, Any, str]] = {
                                   "Dungeon entrances shuffled between the eight dungeons, Bottom of the Well, the "
                                   "Ice Cavern and the Gerudo Training Ground (not Ganon's Castle); leaving a dungeon "
                                   "brings you back to the entrance you used. A dungeon only goes to an entrance that "
-                                  "lets in the age it needs; blue warps keep their original destinations"),
+                                  "lets in the age it needs; blue warps bring you back to that entrance too"),
     # PC-built mod only (script of the Lost Woods Skull Kids); added last, see small_keys
     "short_memory_game": (False, bool,
                           "Ocarina Memory Game (Lost Woods, the Skull Kids): winning the first phase gives the final "

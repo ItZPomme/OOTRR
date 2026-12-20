@@ -177,7 +177,7 @@ APP_TEXTS: dict[str, tuple[str, str, dict[str, str]]] = {
     # PC-only: destinations of the maps' entrance actors (the native menu's mod is built once and has no row)
     "shuffle_dungeon_entrances": ("Dungeon Entrances", "A dungeon's door may lead to another dungeon; going back out "
                                   "returns you to that door. Each dungeon stays behind a door your age can use. "
-                                  "Ganon's Castle and blue warps do not change.", {}),
+                                  "Blue warps return you to that door too. Ganon's Castle does not change.", {}),
     # PC-only: start flags, map actors and scripts of the mod (the native menu's mod is built once and has no row)
     "precompleted_dungeons": ("Pre-completed Dungeons", "Dungeons already beaten when the game starts, drawn by the "
                               "seed: you own their stone or medallion and nothing useful is hidden inside. Deku "

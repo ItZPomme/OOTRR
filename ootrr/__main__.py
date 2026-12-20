@@ -297,6 +297,7 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
         builder.drop_chains = drop_chains
         builder.given_flags = True
         builder.collision_removals = patch.get("collision_removals") or {}
+        builder.entrance_scripts = patch.get("entrance_scripts") or {}
         builder.event_ints = {f: [tuple(e) for e in v] for f, v in (patch.get("event_ints") or {}).items()}
         builder.event_bools = {f: [tuple(e) for e in v] for f, v in (patch.get("event_bools") or {}).items()}
         builder.event_strings = {f: [tuple(e) for e in v] for f, v in (patch.get("event_strings") or {}).items()}

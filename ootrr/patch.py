@@ -99,6 +99,7 @@ def build_patch(world: World, result: Result, seed_hash: str, remote_chains: boo
         "key_events": {event: list(key) for event, key in key_events.items()},
         "pack_changes": world.pack_changes(),
         "collision_removals": world.collision_removals(),
+        "entrance_scripts": world.script_changes(),
         "start_items": world.start_items(result.placements) + result.starting_items,
         "start_with": world.starting_with,  # those of start_items that left the pool (progressive_chains)
         "rewards": {l.name: result.placements[l.name] for l in world.reward_locations()},

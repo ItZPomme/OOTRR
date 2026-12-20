@@ -663,6 +663,44 @@ def insert_flow(d: bytes, entry: str | None, nodes: list[dict], before: int | No
     return build_relt(body, slots), report
 
 
+def append_flow(d: bytes, entry: str, ends: list[int], nodes: list[dict]) -> tuple[bytes, list[str]]:
+    """Add a small event graph (insert_flow's nodes) after the steps `ends` of `entry`, the ones that end it. A
+    yes / no question among them ends it on an answer it has no case for: that answer gets one."""
+    start = entry_event(d, entry)
+    first = _flowchart_full(d)["n_events"]
+    out, report = insert_flow(d, entry, nodes)
+    out = bytearray(out)
+    fc = _flowchart_full(out)
+    names = _dic_names(out, fc["entry_dic"])
+    struct.pack_into("<H", out, fc["entries"] + names.index(entry) * ENTRY_SIZE + 0x1C, start)
+    for end in ends:
+        at = fc["events"] + end * EVENT_SIZE
+        if out[at + 8] == EV_SWITCH:
+            n = struct.unpack_from("<H", out, at + 0x0A)[0]
+            table = _q(out, at + 0x18)
+            cases = dict(struct.unpack_from("<IH", out, table + 8 * c) for c in range(n))
+            missing = {0, 1} - set(cases)
+            if not missing:
+                raise ValueError(f"{entry}: step {end} does not end the script")
+            cases.update(dict.fromkeys(missing, first))
+            reloc, _ = _header(out)
+            slots = pointer_slots(out)
+            body = out[:reloc]
+            while len(body) % 8:
+                body.append(0)
+            struct.pack_into("<H", body, at + 0x0A, len(cases))
+            struct.pack_into("<Q", body, at + 0x18, len(body))
+            for value, target in sorted(cases.items()):
+                body.extend(struct.pack("<IHH", value, target, 0))
+            out = bytearray(build_relt(body, slots))
+            continue
+        if out[at + 8] not in (EV_ACTION, EV_JOIN, EV_SUBFLOW) or \
+                struct.unpack_from("<H", out, at + 0x0A)[0] != NO_EVENT:
+            raise ValueError(f"{entry}: step {end} does not end the script")
+        struct.pack_into("<H", out, at + 0x0A, first)
+    return bytes(out), report
+
+
 def leads_to(d: bytes, event: int) -> bool:
     """Whether an entry point or a step goes to this step."""
     fc = _flowchart_full(d)

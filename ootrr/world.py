@@ -2107,6 +2107,9 @@ class World:
             out["Player_Child"] = {CHILD_CONDITION_PARAM: {"IsEnableFrozen": True}}
         return out
 
+    def script_changes(self) -> dict[str, list]:
+        return entrances_mod.script_changes(self.entrances) if self.entrances else {}
+
     def collision_removals(self) -> dict[str, list[int]]:
         """Baked map collision to take away: {static compound file: [actor hash]} (ModBuilder._write_collision)."""
         return {**{cell: list(walls) for cell, walls in ZORA_RIVER_AIR_WALLS.items()},

@@ -99,6 +99,7 @@ class ModBuilder:
         self.romfs = Path(romfs)
         self.codec = ZsCodec(self.romfs)
         self.boss_rooms: dict[str, str] = {}  # {door dungeon: boss's dungeon}, ootrr/boss_rooms.py
+        self.entrance_scripts: dict[str, list] = {}  # entrances.script_changes
         self.restbl_path = next((self.romfs / "System" / "Resource").glob("ResourceSizeTable*.rsizetable.zs"))
         self.restbl = Restbl(zstandard.ZstdDecompressor().decompress(
             self.restbl_path.read_bytes(), max_output_size=1 << 28))
@@ -243,6 +244,9 @@ class ModBuilder:
             | ({self.MOAT_FLOW} if moat_gate or self._fast_moat_on() else set())
             | ({self.SCRUB_FLOW} if scrub_sales else set())
         )
+        if self.entrance_scripts.get("returns"):
+            flows.add(self.ESCAPE_FLOW)
+        flows |= {s["flow"] for s in self.entrance_scripts.get("swallows", ())}
         flows.add(self.ROLLING_FLOW)
         flows.add(self.CHILD_GORON_FLOW)
         if self.given_flags:
@@ -358,6 +362,13 @@ class ModBuilder:
             if flow == self.ESCAPE_FLOW and "Dm_Kakariko_0025" in timeline_skips.get(flow, ()):
                 new, escape_report = self._fire_warp(new)
                 report += escape_report
+            if flow == self.ESCAPE_FLOW and self.entrance_scripts.get("returns"):
+                new, return_report = self._dungeon_returns(new, self.entrance_scripts["returns"])
+                report += return_report
+            for swallow in self.entrance_scripts.get("swallows", ()):
+                if flow == swallow["flow"]:
+                    new, swallow_report = self._script_entrance(new, swallow)
+                    report += swallow_report
             if flow == self.DAMPE_FLOW:
                 new, dampe_report = self._dampe_edits(new)
                 report += dampe_report
@@ -2447,6 +2458,75 @@ class ModBuilder:
              "set": {"GameDataName": "HavePlayedEvent.Dm_Kakariko_0025", "Value": 1}, "next": 1},
             {"copy_event": self.FIRE_SAGES, "next": None}], before=self.FIRE_KAKARIKO)
         return new, report + [f"{self.ESCAPE_FLOW}: Volvagia's warp goes straight to the Chamber of Sages"]
+
+    # Dungeon entrance shuffle: destinations written in scripts (entrances.script_changes). The map change step of the
+    # Deku Tree's blue warp is the model: its destination is written in it.
+    MAP_CHANGE_STEP, AGE_STEP = 23, 40
+
+    def _map_change(self, values: list[str]) -> dict:
+        from .formats.evfl import event_params
+
+        src = self.codec.decompress(self.romfs / "Event" / "EventFlow" / f"{self.ESCAPE_FLOW}.bfevfl.zs")
+        return {"actor": "GameSystemActor", "action": "EventReserveBancChange", "next": None,
+                "template": (src, event_params(src, self.MAP_CHANGE_STEP)),
+                "set": dict(zip(("NextBanc", "NextStartPos", "BootEventName"), values))}
+
+    def _dungeon_returns(self, flow: bytes, returns: list[dict]) -> tuple[bytes, list[str]]:
+        """A moved dungeon's blue warp ends outside the entrance used. The first clear still arrives in the dungeon's
+        own area, whose script records the reward, and goes on from there; the repeats go straight to the entrance."""
+        from .formats.evfl import (append_flow, entry_event, event_params, find_action, insert_flow)
+        from .tools.events import event_line
+
+        report: list[str] = []
+        for warp in returns:
+            def tail(offset: int) -> list[dict]:
+                nodes = []
+                for name in warp.get("flags", ()):
+                    src = self.codec.decompress(
+                        self.romfs / "Event" / "EventFlow" / f"{self.TIMELINE_TEMPLATE}.bfevfl.zs")
+                    set_bool = ("GameDataActor", "EventTriggerSetGameDataBool")
+                    nodes.append({"actor": set_bool[0], "action": set_bool[1],
+                                  "template": (src, find_action(src, *set_bool)),
+                                  "set": {"GameDataName": name, "Value": 1}, "next": offset + len(nodes) + 1})
+                at = offset + len(nodes)
+                if warp["child"] == warp["adult"]:
+                    return nodes + [self._map_change(warp["child"])]
+                ask = {"actor": "Player_Event", "query": "EventQueryPlayerIsChild",
+                       "template": (flow, event_params(flow, self.AGE_STEP)), "cases": {0: at + 1, 1: at + 2}}
+                return nodes + [ask, self._map_change(warp["child"]), self._map_change(warp["adult"])]
+
+            for step in warp["repeats"]:
+                if "EventReserveBancChange" not in event_line(flow, step)[0]:
+                    raise KeyError(f"{self.ESCAPE_FLOW}: step {step} is not a map change")
+                flow, _ = insert_flow(flow, None, tail(0), before=step)
+            ends, seen, todo = [], set(), [entry_event(flow, warp["arrival"])]
+            while todo:
+                step = todo.pop()
+                if step in seen:
+                    continue
+                seen.add(step)
+                line, after = event_line(flow, step)
+                if " FORK " in line:
+                    after = after[-1:]  # the branches end at the join
+                elif " SI " in line:
+                    if len(after) < 2:  # the answer without a case ends the script
+                        ends.append(step)
+                elif after == [0xFFFF]:
+                    ends.append(step)
+                todo += [n for n in after if n != 0xFFFF]
+            flow, _ = append_flow(flow, warp["arrival"], ends, tail(0))
+            report.append(f"{self.ESCAPE_FLOW}: {warp['arrival']} goes on to {warp['child'][0]} {warp['child'][1]}")
+        return flow, report
+
+    def _script_entrance(self, flow: bytes, swallow: dict) -> tuple[bytes, list[str]]:
+        from .formats.evfl import ensure_actor_member, insert_flow
+        from .tools.events import event_line
+
+        if "EventReserveBancChange" not in event_line(flow, swallow["event"])[0]:
+            raise KeyError(f"{swallow['flow']}: step {swallow['event']} is not a map change")
+        flow = ensure_actor_member(flow, "GameSystemActor", "action", "EventReserveBancChange")
+        flow, _ = insert_flow(flow, None, [self._map_change(swallow["to"])], before=swallow["event"])
+        return flow, [f"{swallow['flow']}: leads to {swallow['to'][0]}"]
 
     # "Already given?" checks that test "does Link have the vanilla item?" (world.GIVEN_MODULES, PC-built mod): the
     # questions read a saved flag of our own, set when the check is given. (flag, step that gives, questions).

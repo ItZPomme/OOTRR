@@ -423,8 +423,13 @@ confirmed.
   (Jabu's swallow, the swim into the Water Temple) and stays with the actor. Redirecting a door = rewriting these
   values (`data/entrances.json`, `ootrr/entrances.py`).
 - The Ice Cavern only goes behind a door for adults (`closed_to_others`): a child could walk in from the Deku Tree,\n  Dodongo's Cavern or Spirit Temple doors but cannot do anything inside (silver rupees out of reach, reported in game).\n- Extra doors: the Spirit Temple's hands (two each way, their chests are on the statue) and the Ice Cavern's back door.
-- Not touched, still to check in game: blue warps (`Dm_SY_BancChange_EscapeDungeon`, `ChangeBancBeforehandAnchor` in the
-  dungeon maps), the arrival events when reached from another place, the map icons (`MapIconEntranceAnchor`).
+- **[files]** (2026-12-19) Blue warps of a moved dungeon (`entrances.script_changes`, not tried in game): the scripts of
+  `Dm_SY_BancChange_EscapeDungeon` write their destinations. A first clear boots an arrival entry in the dungeon's own
+  area (`Warp_Kokiri`, `Get_StoneOfWater_Clear`...) that records the reward, so a map change to the entrance used is
+  added at its end (some of its questions end the script on the answer they have no case for); the repeats (steps 9,
+  26, 55, 87) only play a scene and are replaced. Jabu-Jabu's mouth opens on `GaveFishToJabJab` (his AI), and feeding
+  him (`Get_StoneOfWater` event 1) writes `InsideJabuJabuBelly` as destination: both handled.
+- Not touched, still to check in game: `ChangeBancBeforehandAnchor` in the dungeon maps, the arrival events when reached from another place, the map icons (`MapIconEntranceAnchor`).
 - **[files]** Adult Kokiri Forest closes the Deku Tree's mouth with `Land_Kokiri_RockMossy_A_01` x2 and
   `Land_Kokiri_FieldProp_A_32` x3 (`adult_blockers` in `data/entrances.json`), actors the child map does not have there.
   They are `Bakeable` and listed in `Phive/StaticCompoundBody/KokiriForest/KokiriForest_Adult_X2_Z1` (hash +

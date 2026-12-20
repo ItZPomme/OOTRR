@@ -190,6 +190,20 @@ class GenerationTest(unittest.TestCase):
         world.set_entrances(None)
         self.assertEqual(before, {n: [(x.target, x.rule_src) for x in r.exits] for n, r in world.regions.items()})
 
+    def test_blue_warps_go_back_to_the_entrance_used(self):
+        names = list(DATA)
+        vanilla = {n: n for n in names}
+        self.assertEqual(entrances.script_changes(vanilla), {})
+        swapped = {**vanilla, "Bottom of the Well": "Jabu Jabus Belly", "Jabu Jabus Belly": "Bottom of the Well"}
+        changes = entrances.script_changes(swapped)
+        [warp] = changes["returns"]  # Bottom of the Well has no blue warp
+        self.assertEqual(warp["arrival"], DATA["Jabu Jabus Belly"]["warp"]["arrival"])
+        self.assertEqual(warp["child"][:2], ["KakarikoVillage_Child", "Kakariko_WellSide"])
+        self.assertEqual(warp["flags"], ["GaveFishToJabJab"])
+        [swallow] = changes["swallows"]
+        self.assertEqual(swallow["to"][:2], [DATA["Bottom of the Well"]["to"]["NextBancParamNameChild"],
+                                             DATA["Bottom of the Well"]["to"]["NextStartPosName"]])
+
     def test_patch_and_spoiler(self):
         world = make_world(open_forest="open")
         result = generate(world, 5)

@@ -368,11 +368,12 @@ Castle), and leaving through the dungeon's door brings you back to the door you 
   stone must be done before the Door of Time: Dodongo's Cavern, the Spirit Temple and Bottom of the Well keep their
   places. Shuffled rewards free the first two; Bottom of the Well mostly moves with shuffled songs too (it is drained
   with a song learnt as adult).
-- Blue warps (after a boss) take you to their original places, not back to the door you used; warp songs do not
-  change. Stuck somewhere? Call Navi (below).
+- Blue warps (after a boss) bring you back outside the door you used. After a first clear, the game still shows the
+  dungeon's own area (its scenes and reward), then takes you to that door. If another dungeon's clear closed the way to
+  Jabu-Jabu's mouth, he now opens it without a fish. Warp songs do not change. Stuck somewhere? Call Navi (below).
 
 Validated in game on Longshot with two swaps (Deku Tree and Dodongo's Cavern, Forest and Fire Temples); the other doors
-and the blue warps of a moved dungeon have not been tried.
+and the blue warps of a moved dungeon have not been tried in game.
 
 ### B on choice boxes
 

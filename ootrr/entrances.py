@@ -2,7 +2,7 @@
 
 A mapping is {entrance: dungeon behind it}, both named after a dungeon: the entrance by the dungeon it leads to in the
 original game. The doors are swapped as pairs: leaving a dungeon through its door brings Link back to the entrance he
-used. Blue warps, warp songs and the way back to a dungeon's entrance (Navi) keep their original destinations.
+used, and so does its blue warp (`script_changes`). Warp songs and the way back to a dungeon's entrance (Navi) keep their original destinations.
 
 Logic: the exit through an entrance asks for that entrance's door AND for what the dungeon behind it takes for granted
 (`inside`), so a dungeon's rules never meet an age or items they were not written for. A dungeon only goes to an
@@ -102,6 +102,27 @@ def collision_removals(mapping: Mapping[str, str]) -> dict[str, list[int]]:
 
 def _redirect(values: Mapping[str, str], keys: tuple[str, ...]) -> dict[str, str | None]:
     return {k: values.get(k) for k in keys}
+
+
+def script_changes(mapping: Mapping[str, str]) -> dict[str, list]:
+    """Script changes of a mapping (the destinations written in scripts, not taken from a map actor).
+    returns: the blue warp of a moved dungeon ends outside the entrance used, `child` / `adult` being the map and start
+    point there. swallows: an entrance opened by a script leads into its new dungeon. Empty when nothing moved."""
+    data = dungeons()
+    returns, swallows = [], []
+    for entrance, dungeon in mapping.items():
+        if entrance == dungeon:
+            continue
+        if "warp" in data[dungeon]:
+            back = data[entrance]["back"]
+            returns.append({**data[dungeon]["warp"], **{
+                age: [back[f"NextBancParamName{age.title()}"], back["NextStartPosName"], back["NextEventName"]]
+                for age in ("child", "adult")}})
+        if "script_enter" in data[entrance]:
+            to = data[dungeon]["to"]
+            swallows.append({**data[entrance]["script_enter"], "to": [
+                to["NextBancParamNameChild"], to["NextStartPosName"], to["NextEventName"]]})
+    return {"returns": returns, "swallows": swallows} if returns or swallows else {}
 
 
 def actor_changes(mapping: Mapping[str, str]) -> dict[int, dict]:
