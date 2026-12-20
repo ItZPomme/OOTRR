@@ -2,6 +2,7 @@
 
 The desktop app asks once at start, in a background thread, and shows an update button. Offline, rate limited or any
 other error: no answer, the app says nothing. Nothing is downloaded until the player clicks the button.
+The "What's new" window lists the notes of the last releases (`recent_releases`, `summary`).
 
 A packaged app (Windows exe or Linux AppImage) can replace itself: `installable` finds its release asset, `download`
 writes it next to the running file and checks its size and SHA-256 (the digest GitHub gives), `apply` swaps the two
@@ -32,6 +33,7 @@ from . import __version__
 REPO = "ItZPomme/OOTRR"
 LATEST_API = f"https://api.github.com/repos/{REPO}/releases/latest"  # latest published, non-prerelease release
 RELEASES_PAGE = f"https://github.com/{REPO}/releases/latest"
+LIST_API = f"https://api.github.com/repos/{REPO}/releases?per_page=20"  # newest first
 DOWNLOADS = f"https://github.com/{REPO}/releases/download/"  # assets are only taken from here
 ASSETS = {"win32": "{app}.exe", "linux": "{app}-x86_64.AppImage"}  # names given by release-desktop-assets.yml
 
@@ -76,15 +78,52 @@ def _assets(listed) -> dict[str, Asset]:
     return out
 
 
+def _get_json(url: str, timeout: float):
+    """The decoded answer of GitHub's API, or None on any error."""
+    req = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json", "User-Agent": "OoTRR-App"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except (OSError, ValueError, http.client.HTTPException):
+        return None
+
+
+def recent_releases(count: int = 5, timeout: float = 5.0) -> list[dict] | None:
+    """[{"tag", "date": "YYYY-MM-DD", "notes"}] of the last `count` published releases, newest first; None on any
+    error."""
+    data = _get_json(LIST_API, timeout)
+    if not isinstance(data, list):
+        return None
+    out = [{"tag": r["tag_name"], "date": str(r.get("published_at") or "")[:10], "notes": str(r.get("body") or "")}
+           for r in data if isinstance(r, dict) and isinstance(r.get("tag_name"), str)
+           and not r.get("draft") and not r.get("prerelease")]
+    return out[:count]
+
+
+def summary(notes: str) -> list[tuple[str, str]]:
+    """The notes of a release as ("heading" | "bullet" | "text", plain text) lines, without their "Updating" section
+    (install instructions, not changes)."""
+    out, skipped = [], False
+    for line in notes.splitlines():
+        line = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", line.strip()).replace("**", "").replace("`", "")
+        heading = re.match(r"#+\s*(.*)", line)
+        if heading:
+            skipped = heading.group(1).strip().lower() == "updating"
+            kind, line = "heading", heading.group(1)
+        elif line.startswith(("- ", "* ")):
+            kind, line = "bullet", line[2:]
+        else:
+            kind = "text"
+        if line and not skipped:
+            out.append((kind, line))
+    return out
+
+
 def latest_release(timeout: float = 5.0) -> dict | None:
     """{"tag": "v0.4.0", "name": ..., "url": release page, "assets": {name: Asset}} of the latest release, or None
     on any error."""
-    req = urllib.request.Request(LATEST_API, headers={"Accept": "application/vnd.github+json",
-                                                      "User-Agent": "OoTRR-App"})
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-    except (OSError, ValueError, http.client.HTTPException):
+    data = _get_json(LATEST_API, timeout)
+    if not isinstance(data, dict):
         return None
     tag = data.get("tag_name")
     if not isinstance(tag, str):

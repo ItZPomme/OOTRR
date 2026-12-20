@@ -417,6 +417,9 @@ stays beside the new one as `.old` until the next start. Updating the app does n
 install your seed again to get the new version's fixes (not in the middle of a playthrough or race: another version
 can place items differently).
 
+**What's new** (top left) opens a window with the notes of the last 5 releases, read from GitHub (it needs a
+connection).
+
 For a race:
 
 1. The host sets the options, presses **Install Seed**, then **Copy with Seed** (under Install Seed): a short string such

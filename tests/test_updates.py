@@ -71,6 +71,26 @@ class UpdatesTest(unittest.TestCase):
             self.assertEqual(parsed(bad), {}, bad)
 
 
+class WhatsNewTest(unittest.TestCase):
+    def test_recent_releases(self):
+        listed_releases = [{"tag_name": "v9", "draft": True}, {"tag_name": "v8", "prerelease": True}] + [
+            {"tag_name": f"v{n}", "published_at": "2026-01-02T03:04:05Z", "body": "notes"} for n in range(7, 0, -1)]
+        with answer(json.dumps(listed_releases).encode()):
+            got = updates.recent_releases()
+        self.assertEqual([r["tag"] for r in got], ["v7", "v6", "v5", "v4", "v3"])
+        self.assertEqual(got[0], {"tag": "v7", "date": "2026-01-02", "notes": "notes"})
+        with answer(b'{"message": "rate limited"}'):
+            self.assertIsNone(updates.recent_releases())
+        with mock.patch("urllib.request.urlopen", side_effect=OSError("offline")):
+            self.assertIsNone(updates.recent_releases())
+
+    def test_summary(self):
+        notes = ("## Longshot\r\n\r\n- **Fixed** `HOS_CONTROL` ([guide](https://example.org)).\r\n\r\nPlain.\r\n"
+                 "## Updating\r\n\r\nInstall again.\r\n## Other\r\n* last")
+        self.assertEqual(updates.summary(notes), [("heading", "Longshot"), ("bullet", "Fixed HOS_CONTROL (guide)."),
+                                                  ("text", "Plain."), ("heading", "Other"), ("bullet", "last")])
+
+
 class SelfUpdateTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

@@ -20,6 +20,7 @@ is told after the install whether they got the host's seed (a different hash = a
 At start, the app asks GitHub for the latest release (`ootrr.updates`, background thread); if it is newer, a
 button shows at the top right. In the Windows exe and the Linux AppImage, clicking it downloads the new version,
 checks it, replaces the running file and restarts; run from source, or if that fails, the release page is opened.
+"What's new" (top left) lists the notes of the last 5 releases (`tools.whatsnew_window`).
 
 Everything is drawn on a single tkinter canvas (no extra dependency): bronze leather rows, amber selectors on dark
 tracks, a white focus halo and ornamental dividers, like the in-game menu; only the text fields, the log and the
@@ -750,6 +751,8 @@ class App:
         self.text(W / 2 + 1, 33, "Ocarina of Time Randomizer", self.f_title, "#2b1c0a", anchor="center")
         self.text(W / 2, 31, "Ocarina of Time Randomizer", self.f_title, "#fff3d6", anchor="center")
         self.text(28, 31, TARGETS[self.target], self.f_small, "#e7cfa0", anchor="w")
+        self._small_button((112, 18, 222, 44), "What's new", "whatsnew", self.open_whats_new, True,
+                           "What changed in the last 5 versions of OoTRR.")
         if not self.new_release:
             self.text(W - 28, 31, f"OoTRR v{__version__}", self.f_small, "#e7cfa0", anchor="e")
             return
@@ -1290,6 +1293,15 @@ class App:
         from .preview_window import PreviewWindow
         self._preview_window = PreviewWindow(
             self.root, lambda: dict(self.colours), self._romfs, getattr(self, "_icon", None))
+
+    def open_whats_new(self):
+        """The notes of the last releases (tools.whatsnew_window)."""
+        win = getattr(self, "_whatsnew_window", None)
+        if win is not None and win.root.winfo_exists():
+            win.root.lift()
+            return
+        from .whatsnew_window import WhatsNewWindow
+        self._whatsnew_window = WhatsNewWindow(self.root, getattr(self, "_icon", None), self.S)
 
     def open_multiworld(self):
         """Host or join a multiworld (tools.mw_app), with these settings for every player when hosting."""
