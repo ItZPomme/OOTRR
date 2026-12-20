@@ -71,11 +71,11 @@
     "Fire Temple": {
       "dungeon": "Fire Temple",
       "locations": {
-        "Fire Temple Volvagia Heart": {"rule": "can_use(Goron_Tunic) and can_use(Megaton_Hammer) and Boss_Key_Fire_Temple and has(Small_Key_Fire_Temple, 0)", "vanilla": "Obj_Heart_Container", "hashes": [9478330070473364248], "pickup": "boss"},
-        "Volvagia":                   {"kind": "reward", "rule": "can_use(Goron_Tunic) and can_use(Megaton_Hammer) and Boss_Key_Fire_Temple and has(Small_Key_Fire_Temple, 0)", "vanilla": "Item_Medal_Fire"}
+        "Fire Temple Volvagia Heart": {"rule": "can_use(Goron_Tunic) and can_use(Megaton_Hammer) and Boss_Key_Fire_Temple and (can_use(Hover_Boots) or can_play(Song_of_Time)) and has(Small_Key_Fire_Temple, 0)", "vanilla": "Obj_Heart_Container", "hashes": [9478330070473364248], "pickup": "boss"},
+        "Volvagia":                   {"kind": "reward", "rule": "can_use(Goron_Tunic) and can_use(Megaton_Hammer) and Boss_Key_Fire_Temple and (can_use(Hover_Boots) or can_play(Song_of_Time)) and has(Small_Key_Fire_Temple, 0)", "vanilla": "Item_Medal_Fire"}
       },
       "events": {
-        "Fire_Temple_Clear": "can_use(Goron_Tunic) and can_use(Megaton_Hammer) and Boss_Key_Fire_Temple and has(Small_Key_Fire_Temple, 0)"
+        "Fire_Temple_Clear": "can_use(Goron_Tunic) and can_use(Megaton_Hammer) and Boss_Key_Fire_Temple and (can_use(Hover_Boots) or can_play(Song_of_Time)) and has(Small_Key_Fire_Temple, 0)"
       },
       "exits": {
         "DMC Central": "True",

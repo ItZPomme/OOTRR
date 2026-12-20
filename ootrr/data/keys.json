@@ -44,7 +44,7 @@
         {"hash": 9634924691849556346, "room": 5, "name": "Fire Temple Small Key Chest 5", "rule": "is_adult and can_use(Goron_Tunic) and ((can_use(Hover_Boots) and has(Small_Key_Fire_Temple, 3)) or has(Small_Key_Fire_Temple, 4))"},
         {"hash": 12567412825200613393, "room": 5, "name": "Fire Temple Small Key Chest 4", "rule": "is_adult and can_use(Goron_Tunic) and has(Small_Key_Fire_Temple, 3)"},
         {"hash": 12945617941305968586, "room": 10, "name": "Fire Temple Small Key Chest 7", "rule": "is_adult and can_use(Goron_Tunic) and ((can_use(Hover_Boots) and has(Small_Key_Fire_Temple, 4)) or has(Small_Key_Fire_Temple, 5))"},
-        {"hash": 10521366928524045067, "room": 11, "name": "Fire Temple Small Key Chest 8", "rule": "is_adult and can_use(Goron_Tunic) and ((can_use(Hover_Boots) and can_use(Megaton_Hammer) and has(Small_Key_Fire_Temple, 5)) or (can_use(Megaton_Hammer) and has(Small_Key_Fire_Temple, 6)))"}
+        {"hash": 10521366928524045067, "room": 11, "name": "Fire Temple Small Key Chest 8", "rule": "is_adult and can_use(Goron_Tunic) and ((can_use(Hover_Boots) and can_use(Megaton_Hammer) and has(Small_Key_Fire_Temple, 5) and can_play(Song_of_Time)) or (can_use(Megaton_Hammer) and has(Small_Key_Fire_Temple, 6) and can_play(Song_of_Time)))"}
       ],
       "freestanding": [],
       "boss_key": {"hash": 14060099092170010696, "room": 17, "rule": "is_adult and can_use(Goron_Tunic) and can_use(Megaton_Hammer)"},
