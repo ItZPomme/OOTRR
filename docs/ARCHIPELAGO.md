@@ -156,7 +156,7 @@ see them:
   fast_songs stand-ins;
 - shop articles: the place's flag `OoTRR.ShopSold.<n>`, set by `DisplayShop` after the purchase as for the per-level
   places (`ModBuilder._shop_sold_flags`, the item bought or the article's name);
-- Deku Scrubs: their common script cannot tell which scrub sells, so each item they sell has an Int
+- Deku Scrubs: their common script cannot tell which scrub sells the player's own items, so each item they sell has an Int
   (`OoTRR.AP.Scrub<n>`) raised by each purchase (`ScrubBusiness_BuySuccess`); the bridge checks that item's scrubs
   in order (`patch["multiworld"]["groups"]`): two scrubs selling the same item may be reported in the other order.
 - chests keeping a story event of their own (`keep`, `multiworld.KEEP_EVENTS`): the event stays; an event of one

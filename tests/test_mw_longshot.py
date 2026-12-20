@@ -331,9 +331,13 @@ class ProgressiveMixTest(unittest.TestCase):
         """A chain copy sold by a Deku Scrub uses the progressive path in both the mod and bridge."""
         players = [mw.Player(n, settings.build({"shuffle_scrubs": True})) for n in "AB"]
         worlds = mw.build_worlds(players)
-        result = mw.generate(players, 2, worlds=worlds)
-        places = result.placements[0]
-        ground = next(n for n, l in worlds[0].locations.items() if l.shuffle and l.scrub and places[n][0] == 0)
+        for seed in range(2, 20):  # one of A's scrubs must hold one of A's items (others may sell B's)
+            result = mw.generate(players, seed, worlds=worlds)
+            places = result.placements[0]
+            ground = next((n for n, l in worlds[0].locations.items()
+                           if l.shuffle and l.scrub and places[n][0] == 0), None)
+            if ground:
+                break
         here = next((n for n, p in places.items() if p == (0, "Item_Hookshot")), None)
         if here:
             places[here] = places[ground]
@@ -412,7 +416,8 @@ class SlotPatchTest(unittest.TestCase):
         builder.romfs = None
         texts = builder._mw_texts({"OoTRR_MW_A0001": {"owner": "B", "item": "Item_Hookshot"},
                                    "OoTRR_MW_A0002": {"owner": "Ev\x0eil\n", "item": "Item_Hookshot"}})
-        self.assertEqual(set(texts), {f"OoTRR_MW_A000{i}_{k}" for i in (1, 2) for k in ("Name", "GetMessage", "GetCaption")})
+        labels = ("Name", "GetMessage", "GetCaption", "Caption", "ShopCaption")
+        self.assertEqual(set(texts), {f"OoTRR_MW_A000{i}_{k}" for i in (1, 2) for k in labels})
         self.assertTrue(texts["OoTRR_MW_A0001_GetMessage"].startswith(b"You found B's "))
         self.assertTrue(texts["OoTRR_MW_A0002_GetMessage"].startswith(b"You found Evil's "))
         self.assertFalse(any(b"\x0e" in t or b"\n" in t for t in texts.values()))
@@ -423,6 +428,45 @@ class SlotPatchTest(unittest.TestCase):
         for slot in range(2):
             for loc in self.result.sent(slot):
                 self.assertTrue(mw.can_hold_remote(world.locations[loc]), loc)
+
+
+class RemoteShopAndScrubTest(unittest.TestCase):
+    """Another player's item sold by a shop or a Deku Scrub: the article is that location's key (never put in the
+    pouch); the shop's "sold" flag or the scrub's Int tells the bridge."""
+
+    def test_slot_patch(self):
+        from ootrr.patch import scrub_changes
+        from ootrr.shop_levels import SOLD_FLAG
+        from ootrr.world import World
+        options = settings.build({"shuffle_shops": "4", "shuffle_scrubs": True})
+        world = World(options)
+        players = [mw.Player("A", options), mw.Player("B", options)]
+        result = mw.generate(players, 3)
+        kinds = set()
+        for slot in range(2):
+            patch = mw.slot_patch(result, slot)
+            watch = patch["multiworld"]["locations"]
+            self.assertEqual(watch, mw.remote_watch(result, slot))
+            shops = mw.shop_places(c["location"] for c in patch["chests"] if c.get("shop"))
+            self.assertEqual(shops, mw.shop_places(n for n, l in world.locations.items() if l.shop and l.shuffle))
+            changes, sales = scrub_changes(patch)
+            for c in patch["chests"]:
+                if not c.get("remote") or c["remote"]["kind"] not in ("shop", "scrub"):
+                    continue
+                kind, key = c["remote"]["kind"], c["remote"]["actor"]
+                kinds.add(kind)
+                self.assertEqual(patch["mw_actors"][key]["item"], c["remote"]["item"])
+                self.assertNotIn(key, patch["mw_remote"])
+                if kind == "shop":
+                    self.assertEqual(watch[SOLD_FLAG.format(shops[c["location"]])], c["location"])
+                else:
+                    counter = mw.location_counter(c["index"])
+                    self.assertEqual(watch[counter], c["location"])
+                    self.assertEqual(patch["mw_scrub_counts"][key], counter)
+                    self.assertIn(key, sales)
+                    for h in c["hashes"]:
+                        self.assertEqual(changes[int(h)]["ScrubBusiness_ShopItemActorName0"], key)
+        self.assertEqual(kinds, {"shop", "scrub"})
 
 
 class RemoteGiftAndGroundTest(unittest.TestCase):
@@ -440,7 +484,7 @@ class RemoteGiftAndGroundTest(unittest.TestCase):
         kinds = {mw.remote_kind(l) for l in self.world.locations.values() if l.shuffle}
         self.assertTrue({"chest", "gift", "ground"} <= kinds)
         for loc in self.world.locations.values():
-            if loc.ocarina or loc.shop or loc.scrub or loc.kind != "general":
+            if loc.ocarina or loc.kind != "general":
                 self.assertIsNone(mw.remote_kind(loc), loc.name)
         sent = [mw.remote_kind(self.world.locations[l]) for s in range(2) for l in self.result.sent(s)]
         self.assertIn("gift", sent)
@@ -510,7 +554,7 @@ class RemoteGiftAndGroundTest(unittest.TestCase):
         builder = ModBuilder.__new__(ModBuilder)
         builder.romfs = None
         builder.fast_songs, builder.gift_progressive, builder.ground_chains = {}, {}, []
-        builder.pot_generic = {}
+        builder.pot_generic, builder.boss_rooms = {}, {}
         key = mw.remote_actor(3)
         builder.mw_remote = {key: {"owner": "Bob", "item": "Item_Hookshot", "counter": mw.location_counter(3),
                                    "kind": "ground"}}

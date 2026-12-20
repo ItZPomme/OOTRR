@@ -459,10 +459,11 @@ def scrub_changes(patch: dict[str, Any], price: int | None = None) -> tuple[dict
         if not loc.get("scrub"):
             continue
         # scrub_prices: same price as the native module would compute for this seed and location
-        sales[loc["item"]] = price or (shop_price(settings, int(patch.get("seed", 0)), loc["index"], SCRUB_PRICE,
+        item = (loc.get("remote") or {}).get("actor", loc["item"])  # multiworld: that location's key
+        sales[item] = price or (shop_price(settings, int(patch.get("seed", 0)), loc["index"], SCRUB_PRICE,
                                                   "scrub_prices") if "index" in loc else SCRUB_PRICE)
         for h in loc["hashes"]:
-            changes[int(h)] = {SCRUB_FIELDS[0]: loc["item"], SCRUB_FIELDS[1]: None, SCRUB_FIELDS[2]: None}
+            changes[int(h)] = {SCRUB_FIELDS[0]: item, SCRUB_FIELDS[1]: None, SCRUB_FIELDS[2]: None}
     return changes, sales
 
 

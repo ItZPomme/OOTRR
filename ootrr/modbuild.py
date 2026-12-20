@@ -1135,7 +1135,10 @@ class ModBuilder:
     mw_keep_entries: dict = {}  # Archipelago: {flow: [[entry point, saved Int]]} of the chests keeping their event
     mw_keep_copies: dict = {}  # Archipelago: {chest event: [row, flow, entry, saved Int]} copies of a shared event
     outside_keys: dict = {}  # keys.outside_counters: {flow: [[entry point, kind, game dungeon]]}
-    mw_scrub_counts: dict = {}  # Archipelago: {item sold by the player's Deku Scrubs: saved Int raised per sale}
+    # {item sold by the player's Deku Scrubs: saved Int raised per sale} (Archipelago's own items, and the keys of the
+    # other players' items, multiworld.slot_patch)
+    mw_scrub_counts: dict = {}
+    mw_actors: dict = {}  # {key (multiworld.remote_actor): {"owner", "item"}} of the chests, shops and scrubs
 
     @staticmethod
     def _silent_gift(old: str, steps: list) -> bool:
@@ -3854,6 +3857,8 @@ class ModBuilder:
             out[f"{actor}_Name"] = f"{owner}'s {item}".encode()
             out[f"{actor}_GetMessage"] = f"You found {owner}'s {item}!".encode()
             out[f"{actor}_GetCaption"] = f"It is on its way to {owner}'s game.".encode()
+            for label_ in ("Caption", "ShopCaption"):  # a shop's description of the article
+                out[f"{actor}_{label_}"] = f"It will be sent to {owner}'s game.".encode()
         return out
 
     NAVI_PACK = "Pack/NaviBallonMess.pack"
@@ -3920,7 +3925,6 @@ class ModBuilder:
         `_look`). Writes the archives, returns the RSDB rows."""
         from .formats.sarc import Sarc
         from .multiworld import REMOTE_PLACEHOLDER as base
-        from .mw_log import _ALIASES, _RELATED
 
         raw = self.codec.decompress(self.romfs / "Pack" / "Actor" / f"{base}.pack.zs")
         margin = self.restbl.get(f"Pack/Actor/{base}.pack") - len(raw)
@@ -3932,14 +3936,9 @@ class ModBuilder:
             new_param = f"Actor/{name}.engine__actor__ActorParam.bgyml"
             sarc.files[new_param] = sarc.files.pop(old_param)
             sarc.align[new_param] = sarc.align.pop(old_param)
-            item = _ALIASES.get(mw_actors[name]["item"], mw_actors[name]["item"])
-            candidates = [item] + [item.replace(a, b, 1) for a, b in _RELATED if item.startswith(a)]
-            if not any(self._has_actor(a) for a in candidates):
-                candidates = [self._look(item)]  # another game's item: the Archipelago logo; a dungeon key: a key
-            for actor in candidates:
-                if self._use_item_model(sarc, new_param, name, actor, pouch_params=False, rupee=True):
-                    models[name] = actor
-                    break
+            actor = self._use_owner_model(sarc, new_param, name, mw_actors[name]["item"])
+            if actor:
+                models[name] = actor
             data = sarc.to_bytes()
             rel = f"Pack/Actor/{name}.pack"
             self.restbl.set(rel, len(data) + margin)
@@ -3951,6 +3950,16 @@ class ModBuilder:
             rsdb["PouchActorInfo"][name] = {"__new": True, "__copy_from": base}
         self.mw_models = models
         return rsdb
+
+    def _use_owner_model(self, sarc, param_path: str, name: str, item: str) -> str | None:
+        """The model of another player's `item` on actor `name`; returns the actor it came from (None: unchanged)."""
+        from .mw_log import _ALIASES, _RELATED
+        item = _ALIASES.get(item, item)
+        candidates = [item] + [item.replace(a, b, 1) for a, b in _RELATED if item.startswith(a)]
+        if not any(self._has_actor(a) for a in candidates):
+            candidates = [self._look(item)]  # another game's item: the Archipelago logo; a dungeon key: a key
+        return next((a for a in candidates
+                     if self._use_item_model(sarc, param_path, name, a, pouch_params=False, rupee=True)), None)
 
     TBOX_AI = "AI/Obj_TBox_A_06.root.ainb"
     TBOX_HOLDER = "Component/ActorHolderParam/Obj_TBox_A_06.game__component__ActorHolderParam.bgyml"
@@ -4225,7 +4234,12 @@ class ModBuilder:
             new_param = f"Actor/{name}.engine__actor__ActorParam.bgyml"
             sarc.files[new_param] = sarc.files.pop(old_param)
             sarc.align[new_param] = sarc.align.pop(old_param)
-            if pouch_from != item:  # jeton SELF : modèle propre (copie de celui du cœur), redirigé en jeu
+            remote = self.mw_actors.get(item)  # a shop article selling another player's item (multiworld)
+            if remote:
+                from .multiworld import REMOTE_PLACEHOLDER
+                pouch_from = REMOTE_PLACEHOLDER  # the key's own row does not exist yet (_write_mw_actors)
+                self._use_owner_model(sarc, new_param, name, remote["item"])
+            elif pouch_from != item:  # jeton SELF : modèle propre (copie de celui du cœur), redirigé en jeu
                 self._use_item_model(sarc, new_param, name, base, pouch_params=False)
                 for path, data in (self.token_model_files or {}).items():
                     sarc.files[path] = data
@@ -4555,6 +4569,7 @@ class ModBuilder:
         missing = set(changes) - applied
         if missing:
             raise KeyError(f"acteurs introuvables : {sorted(missing)}")
+        self.mw_actors = mw_actors or {}  # _write_pickups: the shop articles selling one
         saved_ints = [e["timer"] for e in (ainb_edits or {}).values() if "timer" in e]
         for e in (ainb_edits or {}).values():
             saved_ints += list((e.get("debug") or {}).values())
@@ -4565,7 +4580,7 @@ class ModBuilder:
         saved_ints += sorted(spec["counter"] for spec in self.mw_remote.values())  # remote gifts and ground items
         saved_ints += sorted({c for entries in self.mw_own_gifts.values() for _, c in entries})  # own gifts
         saved_ints += [self.SARIA_BALLOON_INT] if self.saria_balloon else []
-        saved_ints += sorted(self.mw_scrub_counts.values())  # Archipelago: sales of the scrubs' items
+        saved_ints += sorted(self.mw_scrub_counts.values())  # sales of the scrubs' items (multiworld)
         saved_ints += sorted({c for entries in self.mw_keep_entries.values() for _, c in entries}
                              | {spec[3] for spec in self.mw_keep_copies.values()})  # chests keeping their event
         if mw_events or self.mw_remote or mw_item_actions:
