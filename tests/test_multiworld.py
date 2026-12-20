@@ -95,6 +95,24 @@ class MultiworldFillTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             mw.build_worlds(_players([{}, {"logic": "none"}]))
 
+    def test_adult_start(self):
+        """An adult player of a multiworld starts as a solo adult: in the Temple of Time, not as a child in Link's
+        house with the Master Sword."""
+        players = _players([{"starting_age": "adult"}, {}])
+        worlds = mw.build_worlds(players)
+        result = mw.generate(players, 5, worlds=worlds)
+        self._check(worlds, result)
+        adult, child = (mw.slot_patch(result, k) for k in range(2))
+        self.assertTrue(adult["start_warp"])
+        self.assertTrue(adult["settings"]["open_door_of_time"] and adult["settings"]["free_time_travel"])
+        self.assertIsNone(child["start_warp"])
+        # random: drawn by the seed, for each player
+        players = _players([{"starting_age": "random"}] * 4)
+        mw.build_worlds(players, seed=5)
+        self.assertEqual({p.settings["starting_age"] for p in players}, {"child", "adult"})
+        for p in players:
+            self.assertEqual(bool(p.settings["spawn_point"]), p.settings["starting_age"] == "adult")
+
     def test_prefill_keeps_single_world_draws(self):
         """fill.prefill is the start of fill._attempt: the single-world seeds must not change (generator.cpp)."""
         import random

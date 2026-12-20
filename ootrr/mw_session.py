@@ -170,7 +170,7 @@ class Host:
         try:
             if len(players) < 2:
                 raise SessionError("a multiworld needs at least 2 players")
-            worlds = mw.build_worlds(players)
+            worlds = mw.build_worlds(players, seed=seed)
             say(f"Generating the multiworld (seed {seed}, {len(players)} players)...")
             result = mw.generate(players, seed, worlds=worlds)
         except Exception:

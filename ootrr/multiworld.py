@@ -33,7 +33,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
-from . import __version__, mw_navi, settings as settings_mod
+from . import __version__, mw_navi, starting, settings as settings_mod
 from .fill import ENTRANCE_ATTEMPTS, FillError, prefill
 from .patch import progressive_location
 from .search import EVENT_PREFIX, State
@@ -284,27 +284,33 @@ def check(worlds: list[World], placements: list[dict[str, Placed]]) -> tuple[boo
     return state.beaten(), unreachable
 
 
-def build_worlds(players: list[Player], data_dir: Path | str = DATA_DIR) -> list[World]:
+def build_worlds(players: list[Player], data_dir: Path | str = DATA_DIR, seed: int | None = None) -> list[World]:
+    """One World per player. Each player's start is decided here as for a solo seed (`starting.resolve`): the
+    players' settings are replaced with the resolved ones. `seed` is needed for starting_age = random."""
     if not 2 <= len(players) <= MAX_PLAYERS:
         raise ValueError(f"a multiworld needs 2 to {MAX_PLAYERS} players")
     names = [p.name for p in players]
     if len(set(names)) != len(names) or any(not n.strip() for n in names):
         raise ValueError("player names must be unique and not empty")
     worlds = []
-    for p in players:
+    for i, p in enumerate(players):
         if p.settings.get("logic") == "none":
             raise ValueError(f"{p.name}: logic = none is not supported in a multiworld")
         if p.settings.get("precompleted_dungeons", "0") != "0" and not p.settings.get("precompleted_mask"):
             # the choice is drawn by the seed (`precompleted.resolve`): the Archipelago world does it, this file's
             # generator takes settings as they are
             raise ValueError(f"{p.name}: pre-completed dungeons are not supported in this multiworld generator yet")
+        if p.settings.get("starting_age") == "random" and seed is None:
+            raise ValueError(f"{p.name}: starting_age = random needs the seed to build the worlds")
+        # adult start: spawn point, Door of Time and time travel. seed + i: each player draws their own age
+        p.settings = settings_mod.build(starting.resolve(p.settings, (seed or 0) + i))
         worlds.append(World(p.settings, data_dir))
     return worlds
 
 
 def generate(players: list[Player], seed: int, max_attempts: int = 20,
              data_dir: Path | str = DATA_DIR, worlds: list[World] | None = None) -> MultiResult:
-    worlds = worlds or build_worlds(players, data_dir)
+    worlds = worlds or build_worlds(players, data_dir, seed)
     if any(w.settings.get("shuffle_bosses") for w in worlds):
         raise FillError("shuffle_bosses is not available in multiworld yet")
     rng = random.Random(seed)
@@ -809,7 +815,7 @@ def main(argv: list[str] | None = None) -> int:
     seed = args.seed if args.seed is not None else random.SystemRandom().randrange(1, 10**9)
     try:
         players = _players_from_args(args)
-        worlds = build_worlds(players)
+        worlds = build_worlds(players, seed=seed)
         result = generate(players, seed, worlds=worlds)
     except (ValueError, FillError) as exc:
         print(f"error: {exc}", file=sys.stderr)
