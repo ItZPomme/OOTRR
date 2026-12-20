@@ -598,7 +598,8 @@ def insert_flow(d: bytes, entry: str | None, nodes: list[dict], before: int | No
             pending.append((o, f"OoTRR_{entry}_{i}"))
             struct.pack_into("<H", body, o + 0x0A, target(node.get("next")))
             struct.pack_into("<Q", body, o + 0x10, params)
-            slots.append(o + 0x10)
+            if params:  # a sub-flow call has none: relocated, its null pointer hung the game (Dodongo's exit)
+                slots.append(o + 0x10)
             report.append(f"{entry or before} : copie de l'étape {node['copy_event']} {node.get('set', {})}")
         elif "query" in node:
             ai, qi = _actor_slot(d, fc, node["actor"], node["query"], "query")

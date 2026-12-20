@@ -107,7 +107,8 @@ def _redirect(values: Mapping[str, str], keys: tuple[str, ...]) -> dict[str, str
 def script_changes(mapping: Mapping[str, str]) -> dict[str, list]:
     """Script changes of a mapping (the destinations written in scripts, not taken from a map actor).
     returns: the blue warp of a moved dungeon ends outside the entrance used, `child` / `adult` being the map and start
-    point there. swallows: an entrance opened by a script leads into its new dungeon. Empty when nothing moved."""
+    point there. `dungeon` names the moved dungeon (the boss
+    shuffle's exit uses it, boss_rooms.destinations). swallows: an entrance opened by a script leads into its new dungeon. Empty when nothing moved."""
     data = dungeons()
     returns, swallows = [], []
     for entrance, dungeon in mapping.items():
@@ -115,7 +116,7 @@ def script_changes(mapping: Mapping[str, str]) -> dict[str, list]:
             continue
         if "warp" in data[dungeon]:
             back = data[entrance]["back"]
-            returns.append({**data[dungeon]["warp"], **{
+            returns.append({"dungeon": dungeon, **data[dungeon]["warp"], **{
                 age: [back[f"NextBancParamName{age.title()}"], back["NextStartPosName"], back["NextEventName"]]
                 for age in ("child", "adult")}})
         if "script_enter" in data[entrance]:

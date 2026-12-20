@@ -88,14 +88,27 @@ class BossRooms(unittest.TestCase):
         self.assertEqual([round(v, 6) for v in boss_rooms.moved(step, boss, door)],
                          [door["pos"][0] + 1, door["pos"][1], door["pos"][2]])
 
+    def test_exit_goes_where_the_door_dungeon_ends(self):
+        from ootrr import entrances
+        ends = boss_rooms.destinations("Deku Tree", [])
+        self.assertEqual(ends["child"], ("KokiriForest_Child", "FrontDekuTree"))
+        self.assertEqual(ends["adult"], ("KokiriForest_Adult", "FrontDekuTree"))
+        moved = entrances.script_changes({"Dodongos Cavern": "Deku Tree", "Deku Tree": "Dodongos Cavern"})["returns"]
+        self.assertEqual(boss_rooms.destinations("Deku Tree", moved), {
+            "child": ("DeathMountainTrail_Child", "MountainTrail_DodongoCavernSide"),
+            "adult": ("DeathMountainTrail_Adult", "MountainTrail_DodongoCavernSide")})
+        self.assertEqual(boss_rooms.destinations("Water Temple", moved)["adult"],
+                         ("HyruleField_Adult", "WaterSerenade"))
+
     def test_only_the_listed_pairs(self):
         boss_rooms.check({"Deku Tree": "Water Temple", "Fire Temple": "Fire Temple"})
         boss_rooms.check({"Deku Tree": "Water Temple", "Water Temple": "Deku Tree"})
         self.assertEqual(len(boss_rooms.flags({"Deku Tree": "Water Temple", "Water Temple": "Deku Tree"})), 2)
+        boss_rooms.check({"Fire Temple": "Water Temple", "Water Temple": "Fire Temple"})
         with self.assertRaises(ValueError):
-            boss_rooms.check({"Fire Temple": "Water Temple"})
+            boss_rooms.check({"Spirit Temple": "Water Temple"})
         with self.assertRaises(ValueError):
-            boss_rooms.check({"Deku Tree": "Fire Temple"})
+            boss_rooms.check({"Deku Tree": "Jabu Jabus Belly"})
 
 
 if __name__ == "__main__":

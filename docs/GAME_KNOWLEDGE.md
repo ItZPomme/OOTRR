@@ -1961,8 +1961,39 @@ frozen with his gift, Ice Cavern reached over the kept ice sheet, lake still ful
   Seen: with a 30-frame wait and no fade-in the balloon was not seen although `HavePlayedNaviBalloonMessage` was true;
   the same balloon asked from the PC with Link in control was seen. Now: fade-in, 60 frames, then the request.
   **[game]** (2026-12-19) With this the balloon is seen on arrival: the Water door → Gohma → Lake Hylia side works
-  (door passage, emerald given, adult kept, balloon). The other side (Deku door → Morpha) with its new exit is not
-  checked in game yet.
+  (door passage, emerald given, adult kept, balloon).
+- **[game]** (2026-12-20) The other side works too: child Link beats Morpha behind the Deku Tree door, stays a child,
+  arrives in front of the Deku Tree with the water medallion, and Navi's balloon is seen (player: all good).
+- **[game]** (2026-12-20) With the dungeon entrance shuffle, a door dungeon that moved ends outside the entrance
+  used (`boss_rooms.destinations`, from `script_changes`' returns), after a question on Link's age when the child
+  and adult maps differ. Seen with a child: Morpha behind the Deku door, out at the Spirit Temple entrance, balloon
+  seen with a 150-frame wait. The adult branch is not checked in game.
+- **[game]** (2026-12-20) Same test out at the Dodongo's Cavern entrance, still closed (the test never opened it):
+  teleport fine, odd camera, balloon not seen with a 60-frame wait although its flag was true; asked again from the
+  PC it showed. Cause not settled (camera in the closed entrance, or too early).
+
+- **[files]** (2026-12-20) Rooms added for King Dodongo, Phantom Ganon, Volvagia and Bongo Bongo (all six build, exit
+  sequences walked in the built script). Each boss's departure scene is `before` in its exit
+  (Volvagia has two, one per path); `only_unless` steps run while a question is false; `after_boss` names a map and
+  point per age, so an adult behind the Deku door now comes out on the adult map. Forest has no child point in Kokiri
+  Forest (`WarpFromForestTemple`): a child goes to `OutsideOfForestTemple`. `Land_ShadowTemple_Room10_A_03` keeps its
+  own presence condition (`not_copied`).
+- **[game]** (2026-12-20) Phantom Ganon behind the Deku Tree door, with a child: all good (player), and Bongo Bongo
+  there too. King Dodongo's exit is checked in game, Volvagia is not.
+- **[game]** (2026-12-20) `StartPos_Get_StoneOfFire` is at the bottom of King Dodongo's pit, under the area that
+  makes him appear: arriving there, he never appears. The entry is now just inside the door, above the pit.
+- **[game]** (2026-12-20) A boss door opens from inside too: arriving in a visited room, Link could walk out into a
+  dungeon he had not entered. **[game]** Invisible walls added to the map (`_Static` and `_Dynamic`) did not stop Link: he stood inside one with the
+  Open prompt. **[files]** Instead, while the map is visited (`OoTRR_BossVisit_<map>`, cleared by the boss's exit), a
+  passage trigger 1.8 outside the door loads the same map again at its way in. The return was seen working. Open: after a
+  death or a quit during a visit the flag stays set, and coming from the door's own dungeon the trigger would take Link straight into the room.
+  The Deku Tree arch has no door: walking back into its passage trigger is not blocked.
+- **[files]** Not done: Barinade (its boss door's script `Get_StoneOfWater_BossAppear` starts the boss) and Twinrova
+  (the door before it is the Iron Knuckle's, whose chain script is its own).
+- **[files]** A BFEVFL entry point lists the sub-flow calls of its graph. **[game]** (2026-12-20) A call copied into an
+  exit without being listed never came back (Dodongo's blue warp froze on `DoorOfTime_CheckStoneNum`);
+  adding it to that list left the blue warp doing nothing at all. The exit now copies the called steps themselves
+  (`inlined` in `boss_rooms._write_exit`): Link then left through King Dodongo's blue warp **[game]** (2026-12-20).
 
 ## A dungeon's arrival without its scenes
 

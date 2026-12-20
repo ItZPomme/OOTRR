@@ -2602,8 +2602,9 @@ class ModBuilder:
 
         rewards = {scene: boss for boss, (scene, _) in self.REWARD_SCENES.items()}
         # a boss met behind another door (boss shuffle) goes in front of its first scene: that one stays
-        keep = {boss_rooms.data()["rooms"][guest]["exit"]["before"] for _, guest in
-                boss_rooms.moved_doors(self.boss_rooms) if "exit" in boss_rooms.data()["rooms"].get(guest, {})}
+        keep = {step for _, guest in boss_rooms.moved_doors(self.boss_rooms)
+                if "exit" in boss_rooms.data()["rooms"].get(guest, {})
+                for step in boss_rooms.befores(boss_rooms.data()["rooms"][guest]["exit"])}
         report = []
         for step in range(_flowchart_full(flow)["n_events"]):
             match = re.search(r"EventTransition .*'EventName': \"'(Dm_\w+)'\"", event_line(flow, step)[0])

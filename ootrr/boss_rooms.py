@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import copy
 import json
+import ast
 import math
 import re
 from functools import lru_cache
@@ -33,12 +34,16 @@ LEAVE_TEMPLATE = ("Dm_SY_BancChange_EscapeDungeon", 23)
 ARRIVE_FLOW, ARRIVE_ENTRY = "Dm_SY_BancChange_EscapeDungeon", "SpiritTemple_Level_Room_34_Escape"
 ARRIVE_ROW = "BancChangeArrive_DungeonWarp_Base"
 ARRIVE_STEPS = {"participate": 1, "fade": 157, "wait": 163, "camera": 225}
-ARRIVE_FRAMES = 60  # after the fade-in, before the balloon: asked for sooner, it is counted as shown but not seen
+ARRIVE_FRAMES = 150  # after the fade-in, before the balloon: asked sooner, counted as shown but not seen
 SETTER_TEMPLATE = "DoorOfTime"  # a script with a SetGameDataBool step to copy
 ENTRY_HASH = 0x00BAD0551234568
 MODEL_HASH = 0x00BAD0560000000
 TRIGGER_HASH = 0x00BAD0570000000
 VIEW_HASH = 0x00BAD0551234567
+# the way back: walking out of a visited room through its own boss door brings Link back into it. The area sits this
+# far outside the door, thin enough never to reach the room (an exit asked from inside one is refused, seen in game)
+BACK_HASH = 0x00BAD0590000000
+BACK_AT, BACK_DEPTH = 1.8, 1.0
 
 
 @lru_cache(maxsize=None)
@@ -187,7 +192,8 @@ def write(builder, mapping: dict[str, str], out_romfs: Path) -> list[str]:
         report.append(f"boss room: {guest_name} behind the {door_name} door")
         if "exit" in boss:
             exit_ = boss["exit"]
-            _write_exit(files, door, guest_name, exit_, (builder.boss_skips or {}).get(exit_["flow"], []))
+            _write_exit(files, destinations(door_name, builder.entrance_scripts.get("returns", [])), guest_name, exit_,
+                        (builder.boss_skips or {}).get(exit_["flow"], []))
             write_arrival(builder, out_romfs, arrival_name(guest_name), balloon_key(guest_name))
         else:
             report.append(f"boss room: the way out after {guest_name}'s boss is unchanged (not done yet)")
@@ -307,8 +313,10 @@ def _write_door(files: _Files, door: dict, boss: dict, passage: str) -> None:
         if part == "Static":
             _add_view_start(root, door)
             _add_models(root, models, boss["frame"], door["frame"], flag)
+            if "shutter" in door:
+                _add_way_back(root, source, template["actor"], door, flag)
             if "shutter" not in door:
-                _add_trigger(root, source, template["actor"], door, boss, passage)
+                _add_trigger(root, source, template["actor"], door["frame"], door["trigger_at"], boss, passage)
         if "shutter" in door:  # the door may be in either part of the map
             shutter = door["shutter"]
             for actor in root["Actors"]:
@@ -389,7 +397,18 @@ def _add_models(root, models: list, source: dict, target: dict, flag: str) -> No
         new["Presence"] = _shown(flag, False)
 
 
-def _add_trigger(root, source, exit_hash: int, door: dict, boss: dict, passage: str) -> None:
+def _add_way_back(root, source, exit_hash: int, door: dict, flag: str) -> None:
+    """While this map's arena is visited from another door, its boss door leads nowhere: the game lets it be opened
+    from inside (and an added wall does not stop Link, seen in game), so a passage just outside loads this room
+    again, at its way in."""
+    frame = door["frame"]
+    outward = {"pos": frame["pos"], "yaw": frame["yaw"] + 180}
+    _add_trigger(root, source, exit_hash, outward, BACK_AT, door, PASSAGE_TEMPLATE, BACK_HASH,
+                 shown=_shown(flag, True), depth=BACK_DEPTH)
+
+
+def _add_trigger(root, source, exit_hash: int, frame: dict, at: float, boss: dict, passage: str,
+                 base: int = TRIGGER_HASH, shown: dict | None = None, depth: float | None = None) -> None:
     """A copy of a dungeon exit (actor, area, the two points it walks Link between, their logic module) at the arena's
     way in, towards the boss's map."""
     actors = {a["Hash"]: a for a in source["Actors"]}
@@ -397,13 +416,16 @@ def _add_trigger(root, source, exit_hash: int, door: dict, boss: dict, passage: 
     group = next(g for g in source["AiGroups"] if any(r.get("Reference") == exit_hash for r in g["References"]))
     area = next(actors[r["Reference"]] for r in group["References"] if actors[r["Reference"]]["Gyaml"] == "Area")
     ahead, behind = (actors[l["Dst"]] for l in exit_actor["Links"])
-    frame, at = door["frame"], door["trigger_at"]
     rotation = (0, math.radians(frame["yaw"]), 0)
-    base = TRIGGER_HASH
     actor = _add_actor(root, exit_actor, base, _ahead(frame, at, 13.0), rotation)
-    _add_actor(root, area, base + 1, _ahead(frame, at, -1.0), rotation)
-    _add_actor(root, ahead, base + 2, _ahead(frame, at + 3.0), rotation)
-    _add_actor(root, behind, base + 3, _ahead(frame, at - 5.5, -1.0), rotation)
+    zone = _add_actor(root, area, base + 1, _ahead(frame, at, -1.0), rotation)
+    if depth is not None:
+        zone["Scale"] = _vector(area["Scale"], (float(area["Scale"][0]), float(area["Scale"][1]), depth))
+    walk = [_add_actor(root, ahead, base + 2, _ahead(frame, at + 3.0), rotation),
+            _add_actor(root, behind, base + 3, _ahead(frame, at - 5.5, -1.0), rotation)]
+    if shown is not None:
+        for part in (actor, zone, *walk):
+            part["Presence"] = dict(shown)
     actor["Name"] = "OoTRR_BossRoom"
     actor["Dynamic"] = {"FirstEventName": passage,
                         "NextBancParamNameAdult": boss["map"], "NextBancParamNameChild": boss["map"],
@@ -417,6 +439,23 @@ def _add_trigger(root, source, exit_hash: int, door: dict, boss: dict, passage: 
     root.setdefault("AiGroups", []).append(logic)
     for key in ("SimultaneousGroups", "FarDeleteGroups"):
         root.setdefault(key, []).append([U64(base), U64(base + 1)])
+
+
+def destinations(door_name: str, returns: list[dict]) -> dict[str, tuple[str, str]]:
+    """{age: (map, start point)} where Link goes after a boss met behind the `door_name` door: where finishing that
+    dungeon takes him. A dungeon moved by the entrance shuffle (`returns`, entrances.script_changes) ends outside the
+    entrance used, on the map of Link's age."""
+    for warp in returns:
+        if warp["dungeon"] == door_name:
+            return {age: tuple(warp[age][:2]) for age in ("child", "adult")}
+    after = data()["rooms"][door_name]["after_boss"]
+    return {age: tuple(after[age]) for age in ("child", "adult")}
+
+
+def befores(exit_: dict) -> list[int]:
+    """The departure steps of a boss's flow that its exit goes in front of (one, or one per path)."""
+    before = exit_["before"]
+    return before if isinstance(before, list) else [before]
 
 
 def balloon_key(guest: str) -> str:
@@ -433,9 +472,9 @@ def balloons(builder, mapping: dict[str, str]) -> dict[str, tuple[str, ...]]:
     return out
 
 
-def _write_exit(files: _Files, door: dict, guest: str, exit_: dict, skipped: list[str]) -> None:
+def _write_exit(files: _Files, ends: dict[str, tuple[str, str]], guest: str, exit_: dict, skipped: list[str]) -> None:
     """Replaces the boss's scenes (its own dungeon's end) by their lasting effects, the reward given directly with
-    Navi naming it, and the way to the door dungeon's end."""
+    Navi naming it, and the way to the door dungeon's end (`ends`, see destinations)."""
     builder = files.builder
     rel = f"Event/EventFlow/{exit_['flow']}.bfevfl.zs"
     flow = files.read(rel)
@@ -448,31 +487,94 @@ def _write_exit(files: _Files, door: dict, guest: str, exit_: dict, skipped: lis
     flow = evfl.ensure_actor_member(flow, builder.POUCH_ACTION[0], "action", builder.POUCH_ACTION[1])
 
     def copied(event: int, query: bool = False) -> dict:
-        match = re.match(r"\d+: (?:\D*? )?(\w+)\.(\w+)", event_line(flow, event)[0])
+        line = event_line(flow, event)[0]
+        match = re.match(r"\d+: (?:\D*? )?(\w+)\.(\w+)", line)
+        call = re.match(r"\d+: SOUS-SÉQUENCE (\w+):(\w+)", line)
+        if call and not query:  # a call of another script's sequence: its steps are copied instead
+            return {"call": (call[1], call[2])}
         if not match:
             raise ValueError(f"{exit_['flow']}: event {event} is not an action or a question")
         if query:  # a question is built anew from its parameters (copying its step only works for actions)
             return {"actor": match[1], "query": match[2], "template": (flow, evfl.event_params(flow, event))}
         return {"actor": match[1], "action": match[2], "copy_event": event}
 
+    def inlined(name: str, entry: str, at: int) -> list[dict]:
+        """The steps of the sequence `name`:`entry` as nodes from index `at`, going on at the node after them. The
+        sequence cannot be called from the exit: unlisted, the call never came back; listed in the entry point, the
+        event did not start at all (both seen in game)."""
+        other = load(name)
+        order: list[int] = []
+        todo = [evfl.entry_event(other, entry)]
+        while todo:
+            event = todo.pop(0)
+            if event != evfl.NO_EVENT and event not in order:
+                order.append(event)
+                todo += event_line(other, event)[1]
+        end = at + len(order)
+
+        def node_of(event: int) -> int:
+            return end if event == evfl.NO_EVENT else at + order.index(event)
+
+        nonlocal flow
+        out = []
+        for event in order:
+            line, after = event_line(other, event)
+            match = re.match(r"\d+: (SI )?(\w+)\.(\w+)", line)
+            if not match:
+                raise ValueError(f"{name}:{entry}: step {event} is not an action or a question")
+            _, question, actor, what = (match[0], *match.groups())
+            node = {"actor": actor, "template": (other, evfl.event_params(other, event))}
+            flow = evfl.ensure_actor_member(flow, actor, "query" if question else "action", what)
+            if question:
+                offset = event_line(other, event)[0].rsplit("cas=", 1)[1]
+                cases = dict(ast.literal_eval(offset))
+                node.update(query=what, cases={v: node_of(cases.get(v, evfl.NO_EVENT)) for v in (0, 1)})
+            else:
+                node.update(action=what, next=node_of(after[0]))
+            out.append(node)
+        return out
+
     reward = builder.boss_rewards[exit_["reward"]]
     steps = [{"actor": builder.POUCH_ACTION[0], "action": builder.POUCH_ACTION[1],
               "template": (pouch, evfl.find_action(pouch, *builder.POUCH_ACTION)), "set": {"Actor": reward}}]
     steps += [{"actor": set_bool[0], "action": set_bool[1], "template": (setter, evfl.find_action(setter, *set_bool)),
-               "set": {"GameDataName": f"HavePlayedEvent.{name}", "Value": 1}} for name in exit_["seen"]]
+               "set": {"GameDataName": name, "Value": 1}}
+              for name in [f"HavePlayedEvent.{n}" for n in exit_["seen"]] + exit_.get("flags", [])]
     # a quest step the builder already skips in this flow (it would take a later step back) stays skipped
     steps += [copied(e) for e in exit_["steps"]
               if not any(f"'{name}'" in event_line(flow, e)[0] for name in skipped)]
-    after = door["after_boss"]
-    leave = dict(copied(exit_["leave"]),
-                 set={"NextBanc": after["map"], "NextStartPos": after["point"], "BootEventName": ""})
-    arrive = dict(leave, set=dict(leave["set"], BootEventName=arrival_name(guest)))  # Navi names the reward there
+    step_of_age = evfl.event_params(flow, builder.AGE_STEP)
+
+    def ending(at: int, boot: str) -> list[dict]:
+        """The map change from node `at`, after a question on Link's age when the two ages end on different maps."""
+        def change(age: str) -> dict:
+            map_name, point = ends[age]
+            return dict(copied(exit_["leave"]), next=None,
+                        set={"NextBanc": map_name, "NextStartPos": point, "BootEventName": boot})
+
+        if ends["child"] == ends["adult"]:
+            return [change("child")]
+        ask = {"actor": "Player_Event", "query": "EventQueryPlayerIsChild", "template": (flow, step_of_age),
+               "cases": {0: at + 1, 1: at + 2}}
+        return [ask, change("child"), change("adult")]
 
     # node 0: already completed (the boss fought again)? then only leave
     nodes: list[dict] = [dict(copied(exit_["completed"], query=True))]
-    nodes += [dict(step) for step in steps]
-    for i in range(1, len(nodes)):
-        nodes[i]["next"] = i + 1
+    for step in steps:
+        if "call" in step:
+            nodes += inlined(*step["call"], len(nodes))
+        else:
+            nodes.append(dict(step, next=len(nodes) + 1))
+    for extra in exit_.get("only_unless", []):  # a step the game runs only while its question is false
+        at = len(nodes)
+        nodes += [dict(copied(extra["unless"], query=True), cases={0: at + 2, 1: at + 1}),
+                  dict(copied(extra["do"]), next=at + 2)]
+    def visit_over(at: int) -> dict:  # this map shows the room behind its own door again, without the wall
+        return {"actor": set_bool[0], "action": set_bool[1], "next": at + 1,
+                "template": (setter, evfl.find_action(setter, *set_bool)),
+                "set": {"GameDataName": visit_flag(data()["rooms"][guest]["map"]), "Value": 0}}
+
+    nodes.append(visit_over(len(nodes)))
     sages = exit_.get("all_sages")
     if sages:  # the Temple of Time's count of sages, as the arrival scene moves it
         at = len(nodes)
@@ -483,12 +585,20 @@ def _write_exit(files: _Files, door: dict, guest: str, exit_: dict, skipped: lis
                   dict(copied(sages["yes"]), next=end),
                   dict(copied(sages["no"]), next=end)]
     end = len(nodes)
-    nodes += [dict(arrive, next=None), dict(leave, next=None)]
-    nodes[0]["cases"] = {0: end + 1, 1: 1}
+    nodes += ending(end, arrival_name(guest))  # Navi names the reward there
+    plain = len(nodes)
+    nodes.append(visit_over(plain))
+    nodes += ending(plain + 1, "")
+    nodes[0]["cases"] = {0: plain, 1: 1}
     first = evfl._flowchart_full(flow)["n_events"]
-    flow, _ = evfl.insert_flow(flow, None, nodes, before=exit_["before"])
+    before, *others = befores(exit_)
+    flow, _ = evfl.insert_flow(flow, None, nodes, before=before)
+    for other in others:
+        flow, count = evfl.redirect_event(flow, other, first)
+        if not count:
+            raise ValueError(f"{exit_['flow']}: nothing leads to step {other}")
     if not evfl.leads_to(flow, first):  # the game would play the vanilla ending
-        raise ValueError(f"{exit_['flow']}: nothing leads to step {exit_['before']}")
+        raise ValueError(f"{exit_['flow']}: nothing leads to step {before}")
     files.write(rel, old, flow)
 
 
