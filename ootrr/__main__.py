@@ -289,7 +289,7 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
         builder.mw_scrub_counts = patch.get("mw_scrub_counts") or {}
         builder.mw_keep_entries = patch.get("mw_keep_entries") or {}
         builder.mw_keep_copies = patch.get("mw_keep_copies") or {}
-        from .keys import outside_counters
+        from .keys import key_actors, outside_counters
         builder.outside_keys = outside_counters(patch["chests"])
         builder.pickup_prices = shop_prices
         if shop_levels_plan:
@@ -301,6 +301,7 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
         builder.given_flags = True
         builder.collision_removals = patch.get("collision_removals") or {}
         builder.entrance_scripts = patch.get("entrance_scripts") or {}
+        builder.reward_skip = bool(patch.get("reward_skip"))
         builder.event_ints = {f: [tuple(e) for e in v] for f, v in (patch.get("event_ints") or {}).items()}
         builder.event_bools = {f: [tuple(e) for e in v] for f, v in (patch.get("event_bools") or {}).items()}
         builder.event_strings = {f: [tuple(e) for e in v] for f, v in (patch.get("event_strings") or {}).items()}
@@ -326,7 +327,7 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
                                 key_events={e: tuple(k) for e, k in (patch.get("key_events") or {}).items()}
                                 or None,
                                 mw_events=patch.get("mw_events") or None,
-                                mw_actors=patch.get("mw_actors") or None,
+                                mw_actors={**(patch.get("mw_actors") or {}), **key_actors(patch["chests"])} or None,
                                 mw_navi=patch.get("mw_navi") or None,
                                 mw_item_actions=bool(patch.get("mw_item_actions")))
         load_dir = None

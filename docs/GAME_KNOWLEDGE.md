@@ -427,8 +427,14 @@ confirmed.
   `Dm_SY_BancChange_EscapeDungeon` write their destinations. A first clear boots an arrival entry in the dungeon's own
   area (`Warp_Kokiri`, `Get_StoneOfWater_Clear`...) that records the reward, so a map change to the entrance used is
   added at its end (some of its questions end the script on the answer they have no case for); the repeats (steps 9,
-  26, 55, 87) only play a scene and are replaced. Jabu-Jabu's mouth opens on `GaveFishToJabJab` (his AI), and feeding
-  him (`Get_StoneOfWater` event 1) writes `InsideJabuJabuBelly` as destination: both handled.
+  26, 55, 87) only play a scene and are replaced. Jabu-Jabu's mouth opens on `GaveFishToJabJab` (his AI), set by
+  feeding him only (not by beating Barinade elsewhere); feeding him (`Get_StoneOfWater` event 1) writes
+  `InsideJabuJabuBelly` as destination, redirected.
+- **[files]** Rewards (`skip_cutscenes=safe`, `ModBuilder._skip_reward_scenes`, not tried in game): all eight reward
+  scenes (`Dm_Kokiri_0130`, `Dm_DeathMtTrail_0025`, `Dm_ZoraFountain_0030`, `Dm_Awake_<sage>_Get`) are transitions of
+  `Dm_SY_BancChange_EscapeDungeon`; they only add the item (and `AllSage_AwakeSage_Fire_Or_Forest` for Forest and
+  Fire). Every post-boss scene there is replaced by its flag, the reward added silently, and Navi names it at the end
+  of the area's arrival entry.
 - Not touched, still to check in game: `ChangeBancBeforehandAnchor` in the dungeon maps, the arrival events when reached from another place, the map icons (`MapIconEntranceAnchor`).
 - **[files]** Adult Kokiri Forest closes the Deku Tree's mouth with `Land_Kokiri_RockMossy_A_01` x2 and
   `Land_Kokiri_FieldProp_A_32` x3 (`adult_blockers` in `data/entrances.json`), actors the child map does not have there.
@@ -1066,7 +1072,8 @@ The five bottles that exist in the game files (scan of every `Event/EventFlow` s
   `DesertColossus` (the statue's hands): a Spirit key given there was counted nowhere **[game]** (reported
   2026-12-19). `keys.OUTSIDE_CHESTS`: they give the "door key" actor and their own event (`SageOfSpirit`), kept,
   adds the key first **[files]**, not validated in game yet.)
-  - the chest drops `Obj_MiniGame_SmallKey` (the Treasure Chest Shop's key: "You got a door key!", PouchSpecialDeal
+  - the chest drops a copy of `Obj_MiniGame_SmallKey` per key (`keys.key_actor`, its get texts name the dungeon,
+    e.g. "Spirit Temple Small Key"; **[files]**, not validated in game) (the Treasure Chest Shop's key: "You got a door key!", PouchSpecialDeal
     `NotPushToPouch`, so it is not counted anywhere by itself);
   - its `GetEventName` names a new RSDB `EventSetting` row (+ `GameAnalyzedEventInfo` row), copy of
     `ForesetTemple_GetBossKey` (the event of every vanilla boss key chest, flow `ForestTemple_Gimmick`, entry
@@ -1954,3 +1961,32 @@ frozen with his gift, Ice Cavern reached over the kept ice sheet, lake still ful
   **[game]** (2026-12-19) With this the balloon is seen on arrival: the Water door → Gohma → Lake Hylia side works
   (door passage, emerald given, adult kept, balloon). The other side (Deku door → Morpha) with its new exit is not
   checked in game yet.
+
+## A dungeon's arrival without its scenes
+
+With every post-boss scene skipped, Barinade's arrival script (`Get_StoneOfWater_Clear`) ran at once, and its map
+change to the entrance used never happened: softlock outside Jabu **[game]** (2026-12-20; the log shows no map load
+after ZoraFountain). Every reward arrival now fades in and waits 60 frames right after the participation
+(`ModBuilder.ARRIVE_WAIT`). With it, Link reaches the entrance used (the Deku Tree) **[game]** (2026-12-20); the other
+bosses are not tried.
+
+## Barinade without Ruto's Letter (dungeon entrance shuffle)
+
+- **[game]** (2026-12-20) Beating Barinade behind another door completes `Get_StoneOfWater`: Jabu-Jabu then takes no
+  fish, King Zora is drawn moved aside (his collision stayed in place), and a Navi balloon asked for in the leaving
+  script, before the map change to the entrance, was not seen.
+- **[files]** `ZoraFountain_Child_Prefab_41c4` node 7 deletes the fish target (node 14) once the quest is past Step08;
+  King Zora's AI and attention params read `Get_StoneOfWater_IsAfter_Step06_Exp`. With the shuffle, node 7 reads
+  `GaveFishToJabJab` and that expression reads `OoTRR.ShowedRutoLetter`, set by `StoneOfWater_ShowLetter`, whose
+  Step07 progression is skipped once the quest is completed (`world.JABU_QUEST_EXPS`). A moved dungeon's reward is
+  named by an arrival event on the entrance's map (`OoTRR_RewardArrive_*`).
+- **[game]** (2026-12-20) After that Barinade, Navi's balloon is seen in front of the Deku Tree and Jabu-Jabu still
+  takes the fish. King Zora was still drawn aside, his collision in place.
+- **[files]** What takes him aside is his AI schedule: the action (`ActionType` 3610578669) that `Get_StoneOfWater`'s
+  Step07 and his own `AIScheduleParam/Npc_Zora_KingZora_child` (used once the quest is completed) have, and Step01
+  does not. **[game]** (2026-12-20) With the quest set back to Step01, or with the action removed from every schedule,
+  he stays in place; a first conditional entry on `OoTRR.ShowedRutoLetter` did not keep him there. With the shuffle,
+  both schedules (Step07's in `Pack/AIScheduleParam.pack`) now end with an entry without the action, applied while
+  `Get_StoneOfWater_IsAfter_Step06_Exp` (the letter) is false (`ModBuilder._write_king_zora_schedule`): the base
+  schedule's own entries suggest that a later one wins. He stays in place with the letter not shown **[game]**
+  (2026-12-20); his moving once it is shown is not tried.

@@ -86,16 +86,24 @@ def shutter_name(room: dict, kind: str) -> str:
     return f"OoTRR_BossDoor_{room['map']}_{kind}"
 
 
+def arrival_rows(names) -> dict[str, dict[str, dict]]:
+    """The RSDB rows of these arrival events (write_arrival)."""
+    if not names:
+        return {}
+    return {"EventSetting": {name: {"__new": True, "__copy_from": ARRIVE_ROW, "EntryPointName": ARRIVE_ENTRY,
+                                    "FlowchartFileName": f"Work/Event/EventFlow/{name}.evfc"} for name in names},
+            "GameAnalyzedEventInfo": {name: {"__new": True, "__copy_from": ARRIVE_ROW} for name in names}}
+
+
 def table_rows(mapping: dict[str, str]) -> dict[str, dict[str, dict]]:
     """The RSDB rows of the passage scripts, copies of the dungeon doors' own."""
     events, analyzed = {}, {}
     for door, guest in moved_doors(mapping):
         room = data()["rooms"][door]
         if "exit" in data()["rooms"][guest]:  # see _write_arrival
-            name = arrival_name(guest)
-            events[name] = {"__new": True, "__copy_from": ARRIVE_ROW, "EntryPointName": ARRIVE_ENTRY,
-                            "FlowchartFileName": f"Work/Event/EventFlow/{name}.evfc"}
-            analyzed[name] = {"__new": True, "__copy_from": ARRIVE_ROW}
+            rows = arrival_rows([arrival_name(guest)])
+            events.update(rows["EventSetting"])
+            analyzed.update(rows["GameAnalyzedEventInfo"])
         if "shutter" in room:  # copies of the door's opening scripts, see _write_shutter
             for kind, spec in room["shutter"]["events"].items():
                 name = shutter_name(room, kind)
@@ -180,7 +188,7 @@ def write(builder, mapping: dict[str, str], out_romfs: Path) -> list[str]:
         if "exit" in boss:
             exit_ = boss["exit"]
             _write_exit(files, door, guest_name, exit_, (builder.boss_skips or {}).get(exit_["flow"], []))
-            _write_arrival(files, guest_name)
+            write_arrival(builder, out_romfs, arrival_name(guest_name), balloon_key(guest_name))
         else:
             report.append(f"boss room: the way out after {guest_name}'s boss is unchanged (not done yet)")
     return report
@@ -484,13 +492,12 @@ def _write_exit(files: _Files, door: dict, guest: str, exit_: dict, skipped: lis
     files.write(rel, old, flow)
 
 
-def _write_arrival(files: _Files, guest: str) -> None:
-    """The arrival event of `guest`'s exit: Link takes part, the screen comes back, a wait, then Navi's balloon naming
-    the reward."""
-    builder, name = files.builder, arrival_name(guest)
+def write_arrival(builder, out_romfs: Path, name: str, key: str) -> None:
+    """The arrival event `name`: Link takes part, the screen comes back, a wait, then Navi's balloon `key` naming the
+    reward."""
     raw = builder.codec.decompress(builder.romfs / "Event" / "EventFlow" / f"{ARRIVE_FLOW}.bfevfl.zs")
     flow = evfl.rename_flow(raw, ARRIVE_FLOW, name)
-    flow, navi = builder._fast_navi_node(flow, balloon_key(guest))
+    flow, navi = builder._fast_navi_node(flow, key)
 
     def copied(step: str) -> dict:
         event = ARRIVE_STEPS[step]
@@ -504,6 +511,6 @@ def _write_arrival(files: _Files, guest: str) -> None:
     flow, _ = evfl.insert_flow(flow, ARRIVE_ENTRY, nodes)
     builder.restbl.set(f"Event/EventFlow/{name}.bfevfl",
                        builder.restbl.get(f"Event/EventFlow/{ARRIVE_FLOW}.bfevfl") + max(0, len(flow) - len(raw)))
-    path = files.out / f"Event/EventFlow/{name}.bfevfl.zs"
+    path = out_romfs / f"Event/EventFlow/{name}.bfevfl.zs"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(builder.codec.compress(path.name, flow))

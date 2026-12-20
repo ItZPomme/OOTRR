@@ -371,6 +371,32 @@ KING_ZORA_STEP_GATES = {
                                          "skip_to": None},
     },
 }
+# Dungeon entrance shuffle: Barinade can be beaten without Ruto's letter or the fish, which completes the Sapphire
+# quest. Its readers follow what Link did instead [files]: King Zora moves once the letter was shown to him
+# (KING_ZORA_MOVED_EXP is rewritten, ModBuilder.REPLACED_EXPS), and Jabu-Jabu's fish target stays until he was fed.
+KING_ZORA_MOVED_EXP = "Get_StoneOfWater_IsAfter_Step06_Exp"
+LETTER_SHOWN_FLAG = "OoTRR.ShowedRutoLetter"  # set by the letter scene (ModBuilder.LETTER_GIVEN)
+JABU_FED_EXP = "OoTRR_JabuFed_Exp"
+JABU_QUEST_EXPS = {KING_ZORA_MOVED_EXP: [("Bool", LETTER_SHOWN_FLAG)], JABU_FED_EXP: [("Bool", "GaveFishToJabJab")]}
+# showing the letter after Barinade must not take the completed quest back to Step07
+LETTER_AFTER_JABU_GATE = {"condition": "Get_StoneOfWater_IsCompleted_Exp", "before": "20", "skip_to": None}
+JABU_FISH_LOGIC_GRAPH_EDITS = {
+    "ZoraFountain_Child_Prefab_41c4": {
+        "node": 7,
+        "expected": "HoldChallengeCurrentStepCheckOrder",
+        "expected_inputs": {
+            "ChallengeName": "Work/Challenge/Get_StoneOfWater.game__challenge__Challenge.gyml",
+            "ChallengeStepName": "Step08",
+        },
+        "template_module": "Market_Adult_Prefab_edc2",
+        "template_node": 3,
+        "template_node_name": "HoldGameDataGetBoolExpSimple",
+        "expression": JABU_FED_EXP,
+        "output": "Bool",
+        "consumers": [{"node": 14, "expected": "ActorLogicAttentionActor", "input": "Logic_Delete",
+                       "source_output": 0}],
+    }
+}
 # Adult Mido says nothing (asked for). HaveTalked_..._Event24 is set from the start, so both scripts take their short
 # "already met" path, and the talking steps of that path are skipped ("#N": step N of the script) [files]:
 MIDO_MET_FLAG = "HaveTalked_Special.SageOfForest_ForestTemple_SageOfForest_StopInFrontOfForestTemple_Event24"
@@ -1972,7 +1998,8 @@ class World:
     def logic_graph_edits(self) -> dict[str, dict]:
         """Runtime AI-module gates that cannot be represented by same-length string replacements."""
         return {**LIGHT_ARROW_LOGIC_GRAPH_EDITS, **CRATER_SHEIK_LOGIC_GRAPH_EDITS, **MOAT_OCARINA_LOGIC_GRAPH_EDITS,
-                **GERUDO_CARD_LOGIC_GRAPH_EDITS}
+                **GERUDO_CARD_LOGIC_GRAPH_EDITS,
+                **(JABU_FISH_LOGIC_GRAPH_EDITS if self._jabu_quest_split() else {})}
 
     def schedule_flags(self) -> dict[str, dict[str, str]]:
         """NPC AI schedule conditions to change: {actor: {old ConditionFlag: new}} (ModBuilder._write_schedule_flags)."""
@@ -1980,8 +2007,11 @@ class World:
 
     def event_entry_gates(self) -> dict[str, dict[str, dict[str, str]]]:
         """Conditions inserted in scripts: call an existing entry ("entry") or jump to an event ("skip_to") when true."""
-        return {flow: {entry: dict(gate) for entry, gate in entries.items()}
-                for flow, entries in {**DARUNIA_JOY_STEP_GATES, **KING_ZORA_STEP_GATES}.items()}
+        gates = {flow: {entry: dict(gate) for entry, gate in entries.items()}
+                 for flow, entries in {**DARUNIA_JOY_STEP_GATES, **KING_ZORA_STEP_GATES}.items()}
+        if self._jabu_quest_split():
+            gates["Get_StoneOfWater"]["StoneOfWater_ShowLetter"] = dict(LETTER_AFTER_JABU_GATE)
+        return gates
 
     def event_strings(self) -> dict[str, list[tuple[int, str, str, str]]]:
         """Text parameters of precise script events: {flow: [(event, parameter, vanilla text, new text)]}."""
@@ -2029,7 +2059,12 @@ class World:
         out.update(ganon_key_exps(self.ganon_key, self.settings.get("ganon_boss_key_count", 0)))
         if self.settings.get("fast_bunny_hood"):
             out[BUNNY_WORN_EXP] = [("Bool", BUNNY_WORN_FLAG)]
+        if self._jabu_quest_split():
+            out.update(JABU_QUEST_EXPS)
         return out
+
+    def _jabu_quest_split(self) -> bool:
+        return bool(self.settings.get("shuffle_dungeon_entrances")) and "Jabu Jabus Belly" not in self.precompleted
 
     def navi_return(self) -> dict[str, Any]:
         points = {age: list(p) for age, p in RETURN_POINTS.items()}

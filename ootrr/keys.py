@@ -33,7 +33,9 @@ SHUFFLED = ("own_dungeon", "any_dungeon", "random")  # modes where the key items
 
 ITEM_PREFIX = {SMALL: "OoTRR_SmallKey_", BOSS: "OoTRR_BossKey_"}  # + game dungeon name: one item per dungeon
 GAME_ITEM = {SMALL: "Item_Dungeon_SmallKey", BOSS: "Item_Dungeon_BossKey"}  # given in the key's own dungeon
-FOREIGN_ACTOR = "Obj_MiniGame_SmallKey"  # given elsewhere ("You got a door key!", NotPushToPouch)
+# given elsewhere: a copy of the Treasure Chest Shop's "door key" (NotPushToPouch) per key, whose get texts name its
+# dungeon (key_actor, ModBuilder._write_mw_actors)
+FOREIGN_ACTOR = "Obj_MiniGame_SmallKey"
 COUNTER = {SMALL: "DungeonInfo.{game}.SmallKeyNum", BOSS: "DungeonInfo.{game}.IsGetBossKey"}
 # chest event copied for a key given outside its dungeon: EventSetting / GameAnalyzedEventInfo row, its script and
 # the entry point (EventTransition Dm_SY_Treasurebox, then Navi's line at TEMPLATE_STEP, replaced)
@@ -126,6 +128,25 @@ def parse_item(item: str) -> tuple[str, str] | None:
 def event_name(kind: str, game: str) -> str:
     """Chest event (RSDB EventSetting row) that gives this key outside its dungeon."""
     return f"OoTRR_Get{'SmallKey' if kind == SMALL else 'BossKey'}_{game}"
+
+
+def key_actor(kind: str, game: str) -> str:
+    """The actor a chest drops for this key outside its dungeon (copy of FOREIGN_ACTOR). ZZ_: its PouchActorInfo row
+    must sort after every vanilla one (multiworld.remote_actor)."""
+    return f"ZZ_OoTRR_{'SmallKey' if kind == SMALL else 'BossKey'}_{game}"
+
+
+def key_actors(chests: list[dict]) -> dict[str, dict]:
+    """{actor: {"key": [kind, game], "item": the game's own key actor}} of the chests (patch["chests"] entries)."""
+    out: dict[str, dict] = {}
+    for chest in chests:
+        key = parse_item(chest["item"])
+        if not key or chest.get("remote"):
+            continue
+        outside = chest.get("location") in OUTSIDE_CHESTS
+        if outside or (chest["item"] != chest["vanilla"] and chest.get("key_dungeon") != key[1]):
+            out[key_actor(*key)] = {"key": list(key), "item": GAME_ITEM[key[0]]}
+    return dict(sorted(out.items()))
 
 
 def flow_name(kind: str, game: str) -> str:
@@ -331,13 +352,13 @@ def chest_change(item: str, location_game: str | None, event: str | None = None,
         return None
     kind, game = key
     if location in OUTSIDE_CHESTS:  # counted by the chest's own event (outside_counters)
-        return {"Drop__DropActor": FOREIGN_ACTOR}
+        return {"Drop__DropActor": key_actor(*key)}
     if location_game == game:
         change = {"Drop__DropActor": GAME_ITEM[kind]}
         if kind == BOSS and event != "keep":
             change["GetEventName"] = BOSS_CHEST_EVENT
         return change
-    return {"Drop__DropActor": FOREIGN_ACTOR, "GetEventName": event_name(kind, game)}
+    return {"Drop__DropActor": key_actor(*key), "GetEventName": event_name(kind, game)}
 
 
 def foreign_events(chests: list[dict]) -> dict[str, tuple[str, str]]:

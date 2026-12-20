@@ -18,8 +18,9 @@ from .formats.zs import ZsCodec, zstandard  # vérifie la présence de zstandard
 from .formats.byml import byml_version, read_byml, write_byml
 from .formats.gamedata import flag_hash
 from .formats.restbl import Restbl
+from .formats.sarc import Sarc
 from . import boss_rooms
-from .world import FAIRY_GIVEN, SONG_SCENES
+from .world import DATA_DIR, FAIRY_GIVEN, KING_ZORA_MOVED_EXP, LETTER_SHOWN_FLAG, SONG_SCENES
 
 TITLE_ID = "0400486024DEC000"
 # A bow or slingshot added by a script (EventTriggerAddOrRemovePouchContent: gifts, progressive gifts, ground item
@@ -155,9 +156,13 @@ class ModBuilder:
             report.append(f"GameData {name}: {old} -> {e['DefaultValue']}")
         for name, program in (bool_exps or {}).items():
             h = flag_hash(name)
+            values = [[U64(x) for x in step] for step in encode_bool_exp(program)]
+            if h in idx and name in self.REPLACED_EXPS:  # a game expression rewritten
+                next(e for e in root["Data"]["BoolExp"] if e["Hash"] == h)["Values"] = values
+                report.append(f"GameData : expression {name} rewritten")
+                continue
             if h in idx:
                 raise KeyError(f"expression déjà présente dans GameData : {name}")
-            values = [[U64(x) for x in step] for step in encode_bool_exp(program)]
             root["Data"]["BoolExp"].append({"Hash": U32(h), "ResetTypeValue": 0, "SaveFileIndex": -1,
                                             "Values": values})
             report.append(f"GameData : nouvelle expression {name}")
@@ -235,6 +240,7 @@ class ModBuilder:
             | set(event_entry_gates)
             | {self.FIELD_ARRIVE_FLOW}
             | set(self.scene_stubs)
+            | ({self.ESCAPE_FLOW} if self.reward_skip else set())
             | ({self.SARIA_SCENE} if self.saria_balloon else set())
             | ({self.COLLAPSE_FLOW} if self.skip_collapse else set())
             | ({self.SCARECROW_FLOW} if self.free_scarecrow else set())
@@ -366,6 +372,10 @@ class ModBuilder:
             if flow == self.ESCAPE_FLOW and "Dm_Kakariko_0025" in timeline_skips.get(flow, ()):
                 new, escape_report = self._fire_warp(new)
                 report += escape_report
+            if flow == self.ESCAPE_FLOW and self.reward_skip:  # before the returns: they go after Navi's words
+                new, reward_report = self._skip_reward_scenes(
+                    new, {w["arrival"] for w in self.entrance_scripts.get("returns", ())})
+                report += reward_report
             if flow == self.ESCAPE_FLOW and self.entrance_scripts.get("returns"):
                 new, return_report = self._dungeon_returns(new, self.entrance_scripts["returns"])
                 report += return_report
@@ -376,6 +386,9 @@ class ModBuilder:
             if flow == self.DAMPE_FLOW:
                 new, dampe_report = self._dampe_edits(new)
                 report += dampe_report
+            if self.letter_flag and flow == "Get_StoneOfWater":
+                new, given_report = self._given_flag(new, flow, *self.LETTER_GIVEN)
+                report += given_report
             if self.given_flags and flow == self.WINDMILL_FLOW:
                 new, given_report = self._given_flag(new, flow, *self.WINDMILL_GIVEN)
                 report += given_report
@@ -2185,6 +2198,8 @@ class ModBuilder:
         for item in self._pot_steps():
             gifts.setdefault(self._balloon_key("pot", item), (item,))  # Navi names what Link takes from a shuffled object
         gifts.update(boss_rooms.balloons(self, self.boss_rooms))  # a boss met behind another door: no scene
+        if self.reward_skip:
+            gifts.update({f"boss:{boss}": (self.boss_rewards[boss],) for boss in self.REWARD_SCENES})
         numbers = list(reversed(NUMBERS))
         return {key: (numbers[i], items) for i, (key, items) in enumerate(sorted(gifts.items()))}
 
@@ -2497,50 +2512,164 @@ class ModBuilder:
                 "template": (src, event_params(src, self.MAP_CHANGE_STEP)),
                 "set": dict(zip(("NextBanc", "NextStartPos", "BootEventName"), values))}
 
+    # skip_cutscenes=safe: nothing is shown after a boss. {boss: (scene that gives its reward, entry booted in the
+    # dungeon's area afterwards, where Navi names it)}
+    REWARD_SCENES = {
+        "Queen Gohma": ("Dm_Kokiri_0130", "Warp_Kokiri"),
+        "King Dodongo": ("Dm_DeathMtTrail_0025", "Get_StoneOfFire_Complete"),
+        "Barinade": ("Dm_ZoraFountain_0030", "Get_StoneOfWater_Clear"),
+        "Phantom Ganon": ("Dm_Awake_Forest_Get", "ForestTemple_SageOfForest_EscapeFromTempleOutSide"),
+        "Volvagia": ("Dm_Awake_Fire_Get", "SageOfFire_Arrive_FireBolero"),
+        "Morpha": ("Dm_Awake_Water_Get", "SageOfWater_Arrive_WaterSerenade"),
+        "Bongo Bongo": ("Dm_Awake_Shadow_Get", "ShadowTemple_Warp_Graveyard"),
+        "Twinrova": ("Dm_Awake_Spirit_Get", "SpiritTemple_Level_Room_34_Escape"),
+    }
+    # the other scenes of the way out: no effect of their own [files]. Jabu's belly scenes stay (one changes the map)
+    EXIT_SCENES = frozenset((
+        "Dm_Deku_0010", "Dm_Kokiri_0080", "Dm_Kokiri_0090", "Dm_Kokiri_0095", "Dm_Kokiri_0140", "Dm_Kokiri_0158",
+        "Dm_Kokiri_0160", "Dm_Kokiri_0162", "Dm_DodongoCave_0030", "Dm_DeathMtTrail_0020", "Dm_DeathMtTrail_0027",
+        "Dm_ZoraFountain_0020", "Dm_ForestTemple_0020", "Dm_FireTemple_0030", "Dm_Kakariko_0025",
+        "Dm_DeathMtCrater_0010", "Dm_WaterTemple_0040", "Dm_LakeHrl_0020", "Dm_ShadowTemple_0020",
+        "Dm_Graveyard_0030", "Dm_SpiritTemple_0040", "Dm_DesertColossus_0040", "Dm_Awake_Forest", "Dm_Awake_Fire",
+        "Dm_Awake_Water", "Dm_Awake_Shadow", "Dm_Awake_Spirit"))
+    # the one state these reward scenes set themselves [files]
+    REWARD_FLAGS = {"Dm_Awake_Forest_Get": "AllSage_AwakeSage_Fire_Or_Forest",
+                    "Dm_Awake_Fire_Get": "AllSage_AwakeSage_Fire_Or_Forest"}
+    reward_skip = False  # skip_cutscenes=safe (patch "reward_skip")
+    BALLOON_WAIT = 90  # frames: time to read Navi before the map changes
+    # frames after the fade-in of a dungeon's arrival: its scenes held the script until the area was up. Without them,
+    # the map change to the entrance used never happened (softlock, seen in game)
+    ARRIVE_WAIT = 60
+
+    def _reward_arrivals(self) -> dict[str, str]:
+        """{event: balloon key} of the moved dungeons: the map change to the entrance used plays this event, where
+        Navi names the reward (a balloon asked for before a map change is lost, seen in game)."""
+        if not self.reward_skip:
+            return {}
+        moved = {w["arrival"] for w in self.entrance_scripts.get("returns", ())}
+        return {self._reward_arrival(arrival): f"boss:{boss}"
+                for boss, (_, arrival) in self.REWARD_SCENES.items() if arrival in moved}
+
+    @staticmethod
+    def _reward_arrival(arrival: str) -> str:
+        return f"OoTRR_RewardArrive_{arrival}"
+
+    def _skip_reward_scenes(self, flow: bytes, moved: set[str] = frozenset()) -> tuple[bytes, list[str]]:
+        """No scene after a boss: the reward goes into the pouch without a show, and Navi names it once Link is in the
+        dungeon's area."""
+        from .formats.evfl import (_flowchart_full, append_flow, ensure_actor_member, entry_event, event_params,
+                                   find_action, insert_flow)
+        from .tools.events import event_line
+
+        folder = self.romfs / "Event" / "EventFlow"
+        load = lambda n: self.codec.decompress(folder / f"{n}.bfevfl.zs")
+        setter, pouch = load(self.TIMELINE_TEMPLATE), load(self.POUCH_TEMPLATE)
+        set_bool = ("GameDataActor", "EventTriggerSetGameDataBool")
+        flow = ensure_actor_member(flow, set_bool[0], "action", set_bool[1])
+        flow = ensure_actor_member(flow, self.POUCH_ACTION[0], "action", self.POUCH_ACTION[1])
+
+        def flag(name: str) -> dict:
+            return {"actor": set_bool[0], "action": set_bool[1], "template": (setter, find_action(setter, *set_bool)),
+                    "set": {"GameDataName": name, "Value": 1}}
+
+        flow = ensure_actor_member(flow, "UISystemActor", "action", "EventEventFadeIn")
+        flow = ensure_actor_member(flow, "GameSystemActor", "action", "EventWait")
+        door = load(self.TIMELINE_TEMPLATE)
+        wait_src = load(self.STUB_WAIT_TEMPLATE[0])
+
+        def fade_in() -> dict:
+            return {"actor": "UISystemActor", "action": "EventEventFadeIn",
+                    "template": (door, find_action(door, "UISystemActor", "EventEventFadeIn"))}
+
+        def wait(frames: int) -> dict:
+            return {"actor": "GameSystemActor", "action": "EventWait", "set": {"Frames": frames},
+                    "template": (wait_src, event_params(wait_src, self.STUB_WAIT_TEMPLATE[1]))}
+
+        # every arrival first brings the screen back and waits, before anything else it does
+        for _, arrival in self.REWARD_SCENES.values():
+            first = event_line(flow, entry_event(flow, arrival))[1][0]  # after the participation
+            nodes = [dict(fade_in(), next=1), dict(wait(self.ARRIVE_WAIT), next="after")]
+            flow, _ = insert_flow(flow, None, nodes, before=first)
+
+        rewards = {scene: boss for boss, (scene, _) in self.REWARD_SCENES.items()}
+        # a boss met behind another door (boss shuffle) goes in front of its first scene: that one stays
+        keep = {boss_rooms.data()["rooms"][guest]["exit"]["before"] for _, guest in
+                boss_rooms.moved_doors(self.boss_rooms) if "exit" in boss_rooms.data()["rooms"].get(guest, {})}
+        report = []
+        for step in range(_flowchart_full(flow)["n_events"]):
+            match = re.search(r"EventTransition .*'EventName': \"'(Dm_\w+)'\"", event_line(flow, step)[0])
+            if not match or step in keep or match[1] not in (self.EXIT_SCENES | set(rewards)):
+                continue
+            scene = match[1]
+            nodes = []
+            if scene in rewards:
+                nodes.append({"actor": self.POUCH_ACTION[0], "action": self.POUCH_ACTION[1],
+                              "template": (pouch, find_action(pouch, *self.POUCH_ACTION)),
+                              "set": {"Actor": self.boss_rewards[rewards[scene]]}})
+            if scene in self.REWARD_FLAGS:
+                nodes.append(flag(self.REWARD_FLAGS[scene]))
+            nodes.append(flag(f"HavePlayedEvent.{scene}"))
+            for i, node in enumerate(nodes):
+                node["next"] = i + 1 if i + 1 < len(nodes) else "after"
+            flow, _ = insert_flow(flow, None, nodes, before=step)
+            report.append(f"{self.ESCAPE_FLOW}: {scene} (step {step}) not played")
+        for boss, (_, arrival) in self.REWARD_SCENES.items():
+            if arrival in moved:  # named where Link ends up (_reward_arrivals)
+                continue
+            ends = self._ends(flow, arrival)
+            flow, navi = self._fast_navi_node(flow, f"boss:{boss}")
+            nodes = [fade_in(), wait(self.BALLOON_WAIT), navi]
+            for i, node in enumerate(nodes):
+                node["next"] = i + 1 if i + 1 < len(nodes) else None
+            flow, _ = append_flow(flow, arrival, ends, nodes)
+            report.append(f"{self.ESCAPE_FLOW}: {arrival} ends with Navi naming {self.boss_rewards[boss]}")
+        return flow, report
+
+    def _ends(self, flow: bytes, entry: str) -> list[int]:
+        """The steps that end the script, from the entry point `entry`."""
+        from .formats.evfl import entry_event
+        from .tools.events import event_line
+
+        ends, seen, todo = [], set(), [entry_event(flow, entry)]
+        while todo:
+            step = todo.pop()
+            if step in seen:
+                continue
+            seen.add(step)
+            line, after = event_line(flow, step)
+            if " FORK " in line:
+                after = after[-1:]  # the branches end at the join
+            elif " SI " in line:
+                if len(after) < 2:  # the answer without a case ends the script
+                    ends.append(step)
+            elif after == [0xFFFF]:
+                ends.append(step)
+            todo += [n for n in after if n != 0xFFFF]
+        return ends
+
     def _dungeon_returns(self, flow: bytes, returns: list[dict]) -> tuple[bytes, list[str]]:
         """A moved dungeon's blue warp ends outside the entrance used. The first clear still arrives in the dungeon's
         own area, whose script records the reward, and goes on from there; the repeats go straight to the entrance."""
-        from .formats.evfl import (append_flow, entry_event, event_params, find_action, insert_flow)
+        from .formats.evfl import (append_flow, event_params, find_action, insert_flow)
         from .tools.events import event_line
 
         report: list[str] = []
         for warp in returns:
-            def tail(offset: int) -> list[dict]:
-                nodes = []
-                for name in warp.get("flags", ()):
-                    src = self.codec.decompress(
-                        self.romfs / "Event" / "EventFlow" / f"{self.TIMELINE_TEMPLATE}.bfevfl.zs")
-                    set_bool = ("GameDataActor", "EventTriggerSetGameDataBool")
-                    nodes.append({"actor": set_bool[0], "action": set_bool[1],
-                                  "template": (src, find_action(src, *set_bool)),
-                                  "set": {"GameDataName": name, "Value": 1}, "next": offset + len(nodes) + 1})
-                at = offset + len(nodes)
-                if warp["child"] == warp["adult"]:
-                    return nodes + [self._map_change(warp["child"])]
+            def tail(offset: int, boot: str | None = None) -> list[dict]:
+                child, adult = (warp[age] if boot is None else [*warp[age][:2], boot] for age in ("child", "adult"))
+                if child == adult:
+                    return [self._map_change(child)]
                 ask = {"actor": "Player_Event", "query": "EventQueryPlayerIsChild",
-                       "template": (flow, event_params(flow, self.AGE_STEP)), "cases": {0: at + 1, 1: at + 2}}
-                return nodes + [ask, self._map_change(warp["child"]), self._map_change(warp["adult"])]
+                       "template": (flow, event_params(flow, self.AGE_STEP)), "cases": {0: offset + 1, 1: offset + 2}}
+                return [ask, self._map_change(child), self._map_change(adult)]
 
             for step in warp["repeats"]:
                 if "EventReserveBancChange" not in event_line(flow, step)[0]:
                     raise KeyError(f"{self.ESCAPE_FLOW}: step {step} is not a map change")
                 flow, _ = insert_flow(flow, None, tail(0), before=step)
-            ends, seen, todo = [], set(), [entry_event(flow, warp["arrival"])]
-            while todo:
-                step = todo.pop()
-                if step in seen:
-                    continue
-                seen.add(step)
-                line, after = event_line(flow, step)
-                if " FORK " in line:
-                    after = after[-1:]  # the branches end at the join
-                elif " SI " in line:
-                    if len(after) < 2:  # the answer without a case ends the script
-                        ends.append(step)
-                elif after == [0xFFFF]:
-                    ends.append(step)
-                todo += [n for n in after if n != 0xFFFF]
-            flow, _ = append_flow(flow, warp["arrival"], ends, tail(0))
+            ends = self._ends(flow, warp["arrival"])
+            boot = self._reward_arrival(warp["arrival"]) if self.reward_skip else None
+            flow, _ = append_flow(flow, warp["arrival"], ends, tail(0, boot))
             report.append(f"{self.ESCAPE_FLOW}: {warp['arrival']} goes on to {warp['child'][0]} {warp['child'][1]}")
         return flow, report
 
@@ -2558,6 +2687,10 @@ class ModBuilder:
     # questions read a saved flag of our own, set when the check is given. (flag, step that gives, questions).
     # Dampé: the flag is set with the chest state OpenedHookShot; windmill: before the song's scene (Dm_MelodyGet_Storm).
     given_flags = False
+    # World.JABU_QUEST_EXPS: the flag read by King Zora is set when the letter scene moves the quest on
+    REPLACED_EXPS = (KING_ZORA_MOVED_EXP,)
+    letter_flag = False
+    LETTER_GIVEN = (LETTER_SHOWN_FLAG, (20, "Step07"), {})
     WINDMILL_FLOW = "Npc_Hylia_009_Adult"
     DAMPE_GIVEN = ("OoTRR.DampeHookshot", (125, "OpenedHookShot"),
                    {39: "Item_Hookshot", 74: "Item_Hookshot", 75: "Item_Longshot", 165: "Item_Hookshot",
@@ -3684,6 +3817,44 @@ class ModBuilder:
     schedule_flags: dict[str, dict[str, str]] = {}
     SCHEDULE_DIR = "Component/AIScheduleParam"
 
+    def _write_king_zora_schedule(self, out_romfs: Path) -> list[str]:
+        """Two of King Zora's schedules take him aside: Step07's of the Sapphire quest (and the later steps, which
+        inherit it) and his own, used outside the quest's steps. Until Ruto's Letter was shown (only possible with a
+        moved Barinade), a last conditional entry of each keeps him in place: the same without the action. Last, because
+        a later entry wins over an earlier one, and on KING_ZORA_MOVED_EXP, which follows the letter."""
+        def stay_put(raw: bytes) -> bytes:
+            data = read_byml(raw)
+            stay = copy.deepcopy(data["DefaultSchedule"])
+            for action in stay["ActionSchedule"]:
+                del action["ActionType"]
+                action["Setting"].update(ArrivalAS="Act_Sad_Wait", WaitArrivalAS="Act_Sad_Wait")
+            stay.update(ConditionFlag=KING_ZORA_MOVED_EXP, IsReverseCondition=True)
+            data["ConditionalSchedule"].append(stay)
+            return write_byml(data, byml_version(raw))
+
+        suffix = "Npc_Zora_KingZora_child.game__component__AIScheduleParam.bgyml"
+        rel = f"{self.SCHEDULE_DIR}/{suffix}"
+        raw = (self.romfs / rel).read_bytes()
+        out = stay_put(raw)
+        self.restbl.resize_like(rel, len(raw), len(out))
+        dest = out_romfs / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(out)
+
+        pack = self.romfs / "Pack" / "AIScheduleParam.pack.zs"
+        raw = self.codec.decompress(pack)
+        sarc = Sarc(raw)
+        inner = f"{self.SCHEDULE_DIR}/Get_StoneOfWater_Step07_{suffix}"
+        before = len(sarc.files[inner])
+        sarc.files[inner] = stay_put(sarc.files[inner])
+        self._raise_inner_entry(inner, before, len(sarc.files[inner]))
+        new = sarc.to_bytes()
+        self.restbl.resize_like("Pack/AIScheduleParam.pack", len(raw), len(new))
+        dest = out_romfs / "Pack" / pack.name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(self.codec.compress(pack.name, new))
+        return [f"{rel}, {inner}: stays in place until {LETTER_SHOWN_FLAG}"]
+
     def _write_schedule_flags(self, out_romfs: Path) -> list[str]:
         report = []
         for actor, changes in sorted(self.schedule_flags.items()):
@@ -3932,6 +4103,9 @@ class ModBuilder:
         label = labeller(self.romfs)
         out: dict[str, bytes] = {}
         for actor, spec in sorted(mw_actors.items()):
+            if "key" in spec:  # a dungeon key outside its dungeon (keys.key_actor)
+                out.update(self._key_texts(actor, *spec["key"]))
+                continue
             owner = self.MW_TEXT_FORBIDDEN.sub("", spec["owner"]).strip() or "another player"
             item = self.MW_TEXT_FORBIDDEN.sub("", label(spec["item"]))
             out[f"{actor}_Name"] = f"{owner}'s {item}".encode()
@@ -3940,6 +4114,16 @@ class ModBuilder:
             for label_ in ("Caption", "ShopCaption"):  # a shop's description of the article
                 out[f"{actor}_{label_}"] = f"It will be sent to {owner}'s game.".encode()
         return out
+
+    def _key_texts(self, actor: str, kind: str, game: str) -> dict[str, bytes]:
+        from . import keys as keys_mod
+        dungeon = next(d for d in keys_mod.load(DATA_DIR).values() if d.game == game).name
+        what = "Small Key" if kind == keys_mod.SMALL else "Boss Key"
+        door = "a locked door" if kind == keys_mod.SMALL else "the boss door"
+        texts = {"Name": f"{dungeon} {what}", "GetMessage": f"You got the {dungeon} {what}!",
+                 "GetCaption": f"It opens {door} of the {dungeon}."}
+        texts["Caption"] = texts["ShopCaption"] = texts["GetCaption"]
+        return {f"{actor}_{label}": text.encode() for label, text in texts.items()}
 
     NAVI_PACK = "Pack/NaviBallonMess.pack"
     NAVI_PARAM = "Game/NaviBalloonMessageParam/{}.game__navi__NaviBalloonMessageParam"
@@ -4682,6 +4866,9 @@ class ModBuilder:
             logic_patches = {**(logic_patches or {}), **GIVEN_MODULES}
         saved_bools = saved_bools + list(self.extra_saved_bools) + [f for _, f in self.pot_own.values()] \
             + boss_rooms.flags(self.boss_rooms)
+        self.letter_flag = KING_ZORA_MOVED_EXP in (bool_exps or {})
+        if self.letter_flag:
+            saved_bools = saved_bools + [LETTER_SHOWN_FLAG]
         if self.extra_bool_exps:
             bool_exps = {**(bool_exps or {}), **self.extra_bool_exps}
         if start_flags or bool_exps or saved_ints or saved_bools:
@@ -4694,6 +4881,8 @@ class ModBuilder:
             report += self._write_logic(logic_patches, out_romfs)
         if self.schedule_flags:
             report += self._write_schedule_flags(out_romfs)
+        if self.letter_flag:
+            report += self._write_king_zora_schedule(out_romfs)
         if logic_graph_edits:
             edited_modules = set(logic_patches or {}) | set(logic_ints or {})
             duplicates = set(logic_graph_edits) & edited_modules
@@ -4782,6 +4971,10 @@ class ModBuilder:
         report += cosmetics.write(self.romfs, out_romfs, self.codec, self.restbl, self.colours)
         for table, rows in boss_rooms.table_rows(self.boss_rooms).items():
             rsdb_all.setdefault(table, {}).update(rows)
+        for table, rows in boss_rooms.arrival_rows(self._reward_arrivals()).items():
+            rsdb_all.setdefault(table, {}).update(rows)
+        for name, key in self._reward_arrivals().items():
+            boss_rooms.write_arrival(self, out_romfs, name, key)
         if rsdb_all:
             report += self._write_rsdb(rsdb_all, out_romfs)
         report += self._write_pouch_table(out_romfs)

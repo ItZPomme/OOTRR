@@ -102,6 +102,7 @@ def build_patch(world: World, result: Result, seed_hash: str, remote_chains: boo
         "entrance_scripts": world.script_changes(),
         "start_items": world.start_items(result.placements) + result.starting_items,
         "start_with": world.starting_with,  # those of start_items that left the pool (progressive_chains)
+        "reward_skip": world.settings.get("skip_cutscenes") == "safe",
         "rewards": {l.name: result.placements[l.name] for l in world.reward_locations()},
         "event_changes": _merge_events(world.reward_event_changes(result.placements),
                                        world.ocarina_event_changes(result.placements),

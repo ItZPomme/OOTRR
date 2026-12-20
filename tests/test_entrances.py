@@ -199,7 +199,7 @@ class GenerationTest(unittest.TestCase):
         [warp] = changes["returns"]  # Bottom of the Well has no blue warp
         self.assertEqual(warp["arrival"], DATA["Jabu Jabus Belly"]["warp"]["arrival"])
         self.assertEqual(warp["child"][:2], ["KakarikoVillage_Child", "Kakariko_WellSide"])
-        self.assertEqual(warp["flags"], ["GaveFishToJabJab"])
+        self.assertNotIn("flags", warp)  # Jabu-Jabu still has to be fed, wherever Barinade was beaten
         [swallow] = changes["swallows"]
         self.assertEqual(swallow["to"][:2], [DATA["Bottom of the Well"]["to"]["NextBancParamNameChild"],
                                              DATA["Bottom of the Well"]["to"]["NextStartPosName"]])
