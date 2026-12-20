@@ -105,9 +105,9 @@
       "region": "Bottom of the Well",
       "layout": true,
       "small": [
-        {"hash": 8397646530660039355, "room": 1, "rule": "can_see_invisible and has(Small_Key_Bottom_of_the_Well, 0)"}
+        {"hash": 8397646530660039355, "room": 1, "rule": "botw_can_see and has(Small_Key_Bottom_of_the_Well, 0)"}
       ],
-      "freestanding": [{"hash": 17649154319341333603, "room": 3, "rule": "(can_play(Zeldas_Lullaby) or has_gold_scale) and can_see_invisible and has(Small_Key_Bottom_of_the_Well, 0)"}],
+      "freestanding": [{"hash": 17649154319341333603, "room": 3, "rule": "(can_play(Zeldas_Lullaby) or has_gold_scale) and botw_can_see and has(Small_Key_Bottom_of_the_Well, 0)"}],
       "boss_key": null,
       "boss": []
     },

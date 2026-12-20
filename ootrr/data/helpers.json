@@ -19,6 +19,7 @@
     "can_ride_epona":        "is_adult and can_play(Eponas_Song)",
     "can_cross_gerudo_bridge": "can_ride_epona or can_use_longshot",
     "can_see_invisible":     "not logic_lens_required or can_use(Lens_of_Truth)",
+    "botw_can_see":          "can_see_invisible or trick(botw_lensless)",
     "child_ranged":          "can_use(Slingshot) or can_use(Boomerang)",
     "water_tunic":           "can_use(Zora_Tunic) or trick(fewer_tunic_requirements)",
     "dc_explosives":         "has_explosives or Progressive_Strength",

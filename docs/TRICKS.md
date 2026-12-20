@@ -30,14 +30,16 @@ When many rules need the same trick, make a helper in `data/helpers.json` and us
 "botw_can_see": "can_see_invisible or trick(botw_lensless)"
 ```
 
-## Where the four declared tricks go
+## Where the four declared tricks are wired
 
-| Trick | Files |
+| Trick | Rules |
 |---|---|
-| `fewer_tunic_requirements` | already wired: helper `water_tunic`, used by the Water Temple's doors and checks, the underwater part of the Gerudo Proving Grounds and the Zora's Fountain bottom Heart Piece |
-| `lensless_wasteland` | `data/world/overworld.json`, region `Haunted Wasteland`, exit `Desert Colossus` |
-| `reverse_wasteland` | `data/world/overworld.json`: the way from the Colossus side (`Desert Colossus` -> `Haunted Wasteland`) |
-| `botw_lensless` | the `can_see_invisible` rules of Bottom of the Well (`data/world/chests.json`), through a helper |
+| `fewer_tunic_requirements` | helper `water_tunic`: the Water Temple's doors and checks, the underwater part of the Gerudo Proving Grounds, the Zora's Fountain bottom Heart Piece |
+| `lensless_wasteland` | `data/world/overworld.json`, exit `Haunted Wasteland` -> `Desert Colossus` |
+| `reverse_wasteland` | `data/world/overworld.json`, exit `Desert Colossus` -> `Haunted Wasteland` (adult), which only exists with the trick |
+| `botw_lensless` | helper `botw_can_see`: the Bottom of the Well chests and small keys (`data/world/chests.json`, `data/keys.json`) |
+
+None of them is validated in game yet.
 
 ## Check
 
