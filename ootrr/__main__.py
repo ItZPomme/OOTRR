@@ -111,12 +111,13 @@ def _shop_changes(patch: dict, romfs: Path, changes: dict[int, dict], pickups: d
                            "chain": [[st, pouch.get(st, st)] for st in chains[loc["item"]]]})
             continue
         name = f"{shops_mod.PC_TOKEN_PREFIX}{k:02d}"
-        pickups[name] = f"{loc['item']}@{shops_mod.PC_TOKEN_BASE}"
+        item = (loc.get("remote") or {}).get("actor", loc["item"])  # multiworld: that location's key
+        pickups[name] = f"{item}@{shops_mod.PC_TOKEN_BASE}"
         # every other article: the place's saved flag "sold" is set after a purchase (the item bought, or the article),
         # and the article then costs an unpayable price (shops.set_article); multiworld._report_own: the bridge
         # watches the flag of the player's own items
         sold_flags[name] = shop_levels.SOLD_FLAG.format(k)
-        own_sold.append({"talking": shop_levels.TALKING[shop], "steps": [loc["item"], name], "flag": sold_flags[name]})
+        own_sold.append({"talking": shop_levels.TALKING[shop], "steps": [item, name], "flag": sold_flags[name]})
         prices[name] = price
         slots.setdefault(shop, {})[slot_of[loc["location"]]] = name
         for h in hashes:
@@ -200,8 +201,8 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
     scrub_progressive = progressive_scrubs(patch)
     for h, change in scrubs.items():
         changes.setdefault(h, {}).update(change)
-    secret = next(((c["item"], scrub_sales[c["item"]]) for c in patch["chests"]
-                   if c.get("scrub") and c["location"] == SCRUB_SECRET_LOCATION), None)
+    secret = next(((i, scrub_sales[i]) for i in ((c.get("remote") or {}).get("actor", c["item"])
+                   for c in patch["chests"] if c.get("scrub") and c["location"] == SCRUB_SECRET_LOCATION)), None)
     if scrubs:
         print(f"Peste Mojo mélangées : {len(scrub_sales)} objets vendus")
     for entry in test_scrubs or []:
@@ -288,6 +289,8 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
         builder.mw_scrub_counts = patch.get("mw_scrub_counts") or {}
         builder.mw_keep_entries = patch.get("mw_keep_entries") or {}
         builder.mw_keep_copies = patch.get("mw_keep_copies") or {}
+        from .keys import outside_counters
+        builder.outside_keys = outside_counters(patch["chests"])
         builder.pickup_prices = shop_prices
         if shop_levels_plan:
             builder.shop_sold = shop_levels_plan["sold"]

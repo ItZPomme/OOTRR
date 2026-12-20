@@ -1062,6 +1062,10 @@ The five bottles that exist in the game files (scan of every `Event/EventFlow` s
   (0 map, 1 compass, 2 boss key, 3 small key, 4 other) -> `GameSystemActor.EventGetDungeonSmallKey` /
   `EventGetDungeonBossKey`, **without a dungeon parameter**: the key goes to the dungeon of the current map. Hence a
   key of dungeon A found elsewhere needs another way:
+  (The Spirit Temple's Silver Gauntlets and Mirror Shield chests are **not** on the `SpiritTemple` map but on
+  `DesertColossus` (the statue's hands): a Spirit key given there was counted nowhere **[game]** (reported
+  2026-12-19). `keys.OUTSIDE_CHESTS`: they give the "door key" actor and their own event (`SageOfSpirit`), kept,
+  adds the key first **[files]**, not validated in game yet.)
   - the chest drops `Obj_MiniGame_SmallKey` (the Treasure Chest Shop's key: "You got a door key!", PouchSpecialDeal
     `NotPushToPouch`, so it is not counted anywhere by itself);
   - its `GetEventName` names a new RSDB `EventSetting` row (+ `GameAnalyzedEventInfo` row), copy of

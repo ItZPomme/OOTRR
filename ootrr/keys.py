@@ -46,6 +46,13 @@ TEMPLATE_STEP = 101
 ACTION_TEMPLATE_FLOW = "MiniGame_SequentialChoiceTreasure"
 ACTION_TEMPLATE_STEP = {SMALL: 33, BOSS: 195}
 ACTION = {SMALL: "EventTriggerAddOrSubGameDataInt", BOSS: "EventTriggerSetGameDataBool"}
+# Chests of a dungeon that stand on another map (the statue's hands, in Banc/DesertColossus): the game counts a key in
+# the current map's dungeon, so there it counts nowhere (reported in game 2026-12-19). Their event stays (story) and
+# counts the key itself: {location: (flow, entry point of the chest's event)}
+OUTSIDE_CHESTS = {
+    "Spirit Temple Silver Gauntlets Chest": ("SageOfSpirit", "SageOfSpirit_NaboorIsTakenAway"),
+    "Spirit Temple Mirror Shield Chest": ("SageOfSpirit", "SageOfSpirit_GetShield"),
+}
 
 
 @dataclass
@@ -313,7 +320,8 @@ def mentions(rule: str, kind: str, dungeon: str) -> bool:
 BOSS_CHEST_EVENT = "ForesetTemple_GetBossKey"  # event of the vanilla boss key chests (every dungeon)
 
 
-def chest_change(item: str, location_game: str | None, event: str | None = None) -> dict[str, Any] | None:
+def chest_change(item: str, location_game: str | None, event: str | None = None,
+                 location: str | None = None) -> dict[str, Any] | None:
     """Chest fields for a key item, or None if the item is not a key. location_game = game dungeon of the chest;
     event = the location's `event`. A small chest opens with Dm_SY_TreasureboxSmall, which puts its item in the
     pouch: a boss key so given is never counted (IsGetBossKey stayed false, seen in game 2026-11-24). The event of
@@ -322,6 +330,8 @@ def chest_change(item: str, location_game: str | None, event: str | None = None)
     if key is None:
         return None
     kind, game = key
+    if location in OUTSIDE_CHESTS:  # counted by the chest's own event (outside_counters)
+        return {"Drop__DropActor": FOREIGN_ACTOR}
     if location_game == game:
         change = {"Drop__DropActor": GAME_ITEM[kind]}
         if kind == BOSS and event != "keep":
@@ -334,12 +344,23 @@ def foreign_events(chests: list[dict]) -> dict[str, tuple[str, str]]:
     """{chest event: (kind, game)} for the keys given outside their dungeon (patch["chests"] entries)."""
     out: dict[str, tuple[str, str]] = {}
     for chest in chests:
-        if chest["item"] == chest["vanilla"]:
+        if chest["item"] == chest["vanilla"] or chest.get("location") in OUTSIDE_CHESTS:
             continue
         key = parse_item(chest["item"])
         if key and chest.get("key_dungeon") != key[1]:
             out[event_name(*key)] = key
     return dict(sorted(out.items()))
+
+
+def outside_counters(chests: list[dict]) -> dict[str, list[list[str]]]:
+    """{flow: [[entry point, kind, game dungeon]]} of the keys in OUTSIDE_CHESTS (patch["chests"] entries)."""
+    out: dict[str, list[list[str]]] = {}
+    for chest in chests:
+        key = parse_item(chest["item"])
+        if key and not chest.get("remote") and chest.get("location") in OUTSIDE_CHESTS:
+            flow, entry = OUTSIDE_CHESTS[chest["location"]]
+            out.setdefault(flow, []).append([entry, *key])
+    return out
 
 
 def rsdb_rows(events: dict[str, tuple[str, str]]) -> dict[str, dict[str, dict]]:

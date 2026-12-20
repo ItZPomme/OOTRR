@@ -228,13 +228,30 @@ class KeysTest(unittest.TestCase):
                                      chest["location"])
                     continue
                 change = changes[chest["hashes"][0]]
-                if chest["key_dungeon"] == key[1]:
+                if chest["location"] in keys_mod.OUTSIDE_CHESTS:  # counted by the chest's own event
+                    self.assertEqual(change, {"Drop__DropActor": keys_mod.FOREIGN_ACTOR})
+                elif chest["key_dungeon"] == key[1]:
                     self.assertEqual(change["Drop__DropActor"], keys_mod.GAME_ITEM[key[0]])
                 else:
                     self.assertEqual(change["Drop__DropActor"], keys_mod.FOREIGN_ACTOR)
                     event = change["GetEventName"]
                     self.assertEqual(patch["key_events"][event], list(key))
                     self.assertIn(event, patch["rsdb_changes"]["EventSetting"])
+
+    def test_keys_outside_the_dungeon_map(self):
+        """The Silver Gauntlets and Mirror Shield chests are on the Desert Colossus, where the game counts no key: their
+        event, kept, counts it."""
+        chests = [{"location": name, "item": keys_mod.item_name(kind, "SpiritTemple"), "vanilla": "Item_Shield_Mirror",
+                   "key_dungeon": "SpiritTemple"}
+                  for name, kind in zip(keys_mod.OUTSIDE_CHESTS, (keys_mod.SMALL, keys_mod.BOSS))]
+        for chest in chests:
+            kind, game = keys_mod.parse_item(chest["item"])
+            self.assertEqual(keys_mod.chest_change(chest["item"], game, "keep", chest["location"]),
+                             {"Drop__DropActor": keys_mod.FOREIGN_ACTOR})
+        self.assertEqual(keys_mod.outside_counters(chests), {"SageOfSpirit": [
+            ["SageOfSpirit_NaboorIsTakenAway", keys_mod.SMALL, "SpiritTemple"],
+            ["SageOfSpirit_GetShield", keys_mod.BOSS, "SpiritTemple"]]})
+        self.assertFalse(keys_mod.foreign_events(chests))
 
     def test_presets(self):
         results = submit_cases(PRESETS, range(1, N_SEEDS + 1))

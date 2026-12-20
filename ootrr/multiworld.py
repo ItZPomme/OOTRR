@@ -83,10 +83,17 @@ def remote_kind(loc: Location) -> str | None:
     - "gift": a scene or NPC gift, given silently (`ModBuilder._progressive_gift`): the gift raises the location's
       saved Int instead of adding an item, then the "You found Bob's X!" text;
     - "ground": a freestanding item, a Gold Skulltula drop or a shuffled pot / crate / grass / rock: a pickup of its
-      own (`patch.remote_pickup`) whose pickup script raises the saved Int instead of adding an item.
-    Never the ocarina scenes, shops or Deku Scrub sales."""
-    if loc.kind != "general" or loc.ocarina or loc.shop or loc.scrub:
+      own (`patch.remote_pickup`) whose pickup script raises the saved Int instead of adding an item;
+    - "shop": a shop article selling the location's key (`remote_actor`, never put in the pouch), the place's "sold"
+      flag telling the bridge (`shop_levels.SOLD_FLAG`);
+    - "scrub": a Deku Scrub selling that key, each scrub its own, the location's saved Int raised by the purchase.
+    Never the ocarina scenes."""
+    if loc.kind != "general" or loc.ocarina:
         return None
+    if loc.shop:
+        return "shop"
+    if loc.scrub:
+        return "scrub"
     if loc.gift:
         return "gift"
     if loc.is_chest:
@@ -526,6 +533,10 @@ def slot_patch(source: MultiResult | SlotData, slot: int | None = None, world: W
             chest["remote"]["event"] = remote_event(rank)
             events[remote_event(rank)] = location_counter(rank)
             actors[remote_actor(rank)] = spec
+        elif kind in ("shop", "scrub"):  # sold: the key is an actor of its own, as the chests'
+            actors[remote_actor(rank)] = spec
+            if kind == "scrub":  # raised by the purchase (ModBuilder._scrub_container_nodes)
+                patch.setdefault("mw_scrub_counts", {})[remote_actor(rank)] = location_counter(rank)
         else:
             others[remote_actor(rank)] = dict(spec, counter=location_counter(rank), kind=kind)
     if found != len(remote):
@@ -633,8 +644,7 @@ def _report_own(patch: dict[str, Any], world: World, remote: Mapping[str, Placed
     from .world import SONG_SCENES
 
     gifts: dict[str, list[list]] = {}
-    shops = sorted((c for c in patch["chests"] if c.get("shop")), key=lambda c: c["location"])
-    place = {c["location"]: k for k, c in enumerate(shops)}  # as __main__._shop_changes numbers them
+    place = shop_places(c["location"] for c in patch["chests"] if c.get("shop"))
     scrubs: dict[str, list[str]] = {}
     for chest in patch["chests"]:
         name = chest["location"]
@@ -706,8 +716,14 @@ def _report_own(patch: dict[str, Any], world: World, remote: Mapping[str, Placed
         else:
             watch[f"HavePlayedEvent.{SONG_SCENES[loc.vanilla]}"] = name
     patch["mw_own_gifts"] = gifts
-    patch["mw_scrub_counts"] = {item: scrub_counter(n) for n, item in enumerate(sorted(scrubs))}
+    patch.setdefault("mw_scrub_counts", {}).update(  # beside the other players' items' (slot_patch)
+        {item: scrub_counter(n) for n, item in enumerate(sorted(scrubs))})
     patch["mw_groups"] = {scrub_counter(n): sorted(scrubs[item]) for n, item in enumerate(sorted(scrubs))}
+
+
+def shop_places(locations) -> dict[str, int]:
+    """{shop location: its place number}, the `n` of `OoTRR.ShopSold.<n>`, as `__main__._shop_changes` numbers them."""
+    return {name: k for k, name in enumerate(sorted(locations))}
 
 
 def scrub_counter(n: int) -> str:
@@ -747,12 +763,15 @@ def fixed_chains(data: SlotData, world: World | None = None) -> list[str]:
 
 def remote_watch(source: MultiResult | SlotData, slot: int | None = None,
                  world: World | None = None) -> dict[str, str]:
-    """{saved Int raised by the mod: location} for the locations of one player's world holding another player's
-    item (rank = index in World.locations, as patch.build_patch)."""
+    """{saved value raised by the mod: location} for the locations of one player's world holding another player's
+    item: the location's Int (rank = index in World.locations, as patch.build_patch), a shop place's "sold" Bool."""
     data = source if isinstance(source, SlotData) else slot_data(source, slot, hints=False)
     world = world or World(data.settings)
     rank = {name: i for i, name in enumerate(world.locations)}
-    return {location_counter(rank[loc]): loc for loc in sorted(data.sent())}
+    from .shop_levels import SOLD_FLAG
+    place = shop_places(n for n, l in world.locations.items() if l.shop and l.shuffle)
+    return {SOLD_FLAG.format(place[loc]) if loc in place else location_counter(rank[loc]): loc
+            for loc in sorted(data.sent())}
 
 
 def mw_rsdb_rows(events: dict[str, str]) -> dict[str, dict[str, dict]]:

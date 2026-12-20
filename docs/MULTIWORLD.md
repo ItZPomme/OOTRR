@@ -187,11 +187,17 @@ Verified live:
 
 The **PC bridge** (`ootrr/tools/mw_longshot.py`): Longshot pipe <-> multiworld server.
 - **Found locations**: another player's item may go into a plain chest, a gift or a ground location
-  (`multiworld.remote_kind`; never the ocarina scenes, shops or Deku Scrub sales, nor a chest that keeps its own event
-  or is conditional). With default settings: 88 + 9 plain chests, 43 gifts and 24 freestanding items and boss hearts;
+  (`multiworld.remote_kind`; a shop or a Deku Scrub too, see below; never the ocarina scenes, nor a chest that keeps
+  its own event or is conditional). With default settings: 88 + 9 plain chests, 43 gifts and 24 freestanding items and boss hearts;
   shuffled Gold Skulltulas and pots add theirs (a 2-player test seed with both: ~395 locations of one world held the
   other's items). The ground and gift limits on items (`World.can_place`) do not apply to another player's item,
   which is never given there; only "no progression here" does (`multiworld._accepts`).
+- **Shops and Deku Scrubs** (**verified by tests only, to validate in game**): the article / the scrub sells the
+  location's key `ZZ_OoTRR_MW_A<rank>` (as the chests': never put in the pouch), with the owner's item model and texts
+  ("Bob's Hookshot"). A shop place reports by its "sold" flag `OoTRR.ShopSold.<n>` (the price then becomes unpayable);
+  a scrub by `OoTRR.MW.L<rank>`, raised on `ScrubBusiness_BuySuccess`. Each scrub has its own key, so it is known
+  which one sold. Unknown until tried: whether the game lets Link buy a `NotPushToPouch` item (the pouch check of
+  `DisplayShop` / the scrub's sale) and how the get demo plays.
 - **Plain chests** (validated in game, 2026-11-20): the chest gives its own copy of `Obj_MiniGame_SmallKey` ("door key", not put in the pouch),
   `ZZ_OoTRR_MW_A<rank>` (`multiworld.remote_actor`; the `ZZ_` prefix keeps the PouchActorInfo rows after every vanilla one, see GAME_KNOWLEDGE "Rows added to PouchActorInfo", `ModBuilder._write_mw_actors`), whose get texts name the owner:
   "You found Bot's Purple Rupee!" / "It is on its way to Bot's game." (`_mw_texts`, English in every language,

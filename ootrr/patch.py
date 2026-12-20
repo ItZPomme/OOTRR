@@ -395,7 +395,7 @@ def chest_changes(patch: dict[str, Any]) -> dict[int, dict]:
         # a progressive chest may give another item than the placed one: no item event (drop) either way
         if chest["event"] == "drop" and (chest["item"] != chest["vanilla"] or progressive):
             change["GetEventName"] = None
-        key = keys_mod.chest_change(chest["item"], chest.get("key_dungeon"), chest["event"])
+        key = keys_mod.chest_change(chest["item"], chest.get("key_dungeon"), chest["event"], chest.get("location"))
         if key:  # dungeon key: the game's key in its own dungeon, otherwise a "door key" + the chest event
             change.update(key)
         if chest.get("conditional"):
@@ -460,10 +460,11 @@ def scrub_changes(patch: dict[str, Any], price: int | None = None) -> tuple[dict
         if not loc.get("scrub"):
             continue
         # scrub_prices: same price as the native module would compute for this seed and location
-        sales[loc["item"]] = price or (shop_price(settings, int(patch.get("seed", 0)), loc["index"], SCRUB_PRICE,
+        item = (loc.get("remote") or {}).get("actor", loc["item"])  # multiworld: that location's key
+        sales[item] = price or (shop_price(settings, int(patch.get("seed", 0)), loc["index"], SCRUB_PRICE,
                                                   "scrub_prices") if "index" in loc else SCRUB_PRICE)
         for h in loc["hashes"]:
-            changes[int(h)] = {SCRUB_FIELDS[0]: loc["item"], SCRUB_FIELDS[1]: None, SCRUB_FIELDS[2]: None}
+            changes[int(h)] = {SCRUB_FIELDS[0]: item, SCRUB_FIELDS[1]: None, SCRUB_FIELDS[2]: None}
     return changes, sales
 
 
