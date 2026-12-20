@@ -2596,7 +2596,8 @@ class ModBuilder:
         # every arrival first brings the screen back and waits, before anything else it does
         for _, arrival in self.REWARD_SCENES.values():
             first = event_line(flow, entry_event(flow, arrival))[1][0]  # after the participation
-            nodes = [dict(fade_in(), next=1), dict(wait(self.ARRIVE_WAIT), next="after")]
+            # "old" is `first` itself; "after" would skip it (and, a question, jump anywhere)
+            nodes = [dict(fade_in(), next=1), dict(wait(self.ARRIVE_WAIT), next="old")]
             flow, _ = insert_flow(flow, None, nodes, before=first)
 
         rewards = {scene: boss for boss, (scene, _) in self.REWARD_SCENES.items()}

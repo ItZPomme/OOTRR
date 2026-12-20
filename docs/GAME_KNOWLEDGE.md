@@ -1971,6 +1971,10 @@ change to the entrance used never happened: softlock outside Jabu **[game]** (20
 after ZoraFountain). Every reward arrival now fades in and waits 60 frames right after the participation
 (`ModBuilder.ARRIVE_WAIT`). With it, Link reaches the entrance used (the Deku Tree) **[game]** (2026-12-20); the other
 bosses are not tried.
+- **[game]** (2026-12-20) The fade-in and wait added at each arrival must go on to the arrival's own first step (`"old"`
+  in `insert_flow`, not `"after"`). With `"after"` (releases 0.42.1 to 0.42.3), King Dodongo's arrival ran the Forest
+  Temple's end and took Link in front of the Deku Tree. **[files]** All 8 arrivals keep their first step in a new build;
+  the fix is not checked in game.
 
 ## Barinade without Ruto's Letter (dungeon entrance shuffle)
 
