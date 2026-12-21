@@ -47,6 +47,18 @@ ICE_TRAP_LOGIC = "Logic/Module/Gimmick_TrapTreasureBox_Set/Gimmick_TrapTreasureB
 ICE_TRAP_CHEST_ID, ICE_TRAP_EVENT_ID = "Obj_TBox_A_04_1d8f", "EventRequestActor_eb07"
 
 
+# A plain chest keeps its open state in a saved Bool found through the GameData struct IsTreasureBoxOpen: one member per
+# chest, keyed by murmur3(decimal actor hash). The six game's trap chests have none (the trap logic keeps its own
+# state), so a trap chest turned plain closed again when the area was reloaded [game, 2026-12-21: GPG, Ganon's Castle
+# Water Trial; memory diff: the plain chests set a saved Bool, these set none]: each gets a member and a saved Bool.
+TREASURE_OPEN_STRUCT = "IsTreasureBoxOpen"
+TRAP_OPEN_RESET = 24  # ResetTypeValue of the plain chests' own Bools
+
+
+def trap_open_flag(chest_hash: int) -> str:
+    return f"OoTRR_TrapChestOpen_{int(chest_hash)}"
+
+
 def _remove_ice_trap(root: dict, chest: dict) -> None:
     """A game's trap chest turned into a plain one: taken out of the trap logic (left in it, the chest of the GPG
     Like Like room could not be opened, Longshot 2026-12-12)."""
@@ -179,6 +191,15 @@ class ModBuilder:
                                   "DefaultValue": type(template["DefaultValue"])(
                                       flags.get(name, 0) if section == "Bool" else 0)})
                     root["Data"][section].append(entry)
+            if self.trap_open_flags:  # former trap chests: a member of IsTreasureBoxOpen, the Bool reset like theirs
+                from .formats.gamedata import murmur3_32
+                struct = next(e for e in root["Data"]["Struct"] if e["Hash"] == flag_hash(TREASURE_OPEN_STRUCT))
+                bools = {e["Hash"]: e for e in root["Data"]["Bool"]}
+                for chest_hash, name in sorted(self.trap_open_flags.items()):
+                    bools[flag_hash(name)]["ResetTypeValue"] = TRAP_OPEN_RESET
+                    struct["DefaultValue"].append({"Hash": U32(murmur3_32(str(chest_hash).encode())),
+                                                   "Value": U32(flag_hash(name))})
+                    report.append(f"GameData: {TREASURE_OPEN_STRUCT} member for the former trap chest {chest_hash}")
             report += add_saved_entries(root, PROGRESS_SAVE, len(saved_ints or []) + len(saved_bools or []))
         new = write_byml(root, byml_version(raw))
         rel = path.relative_to(self.romfs).as_posix()
@@ -3190,6 +3211,7 @@ class ModBuilder:
     # merchant copies of the per-level shops (shop_levels): [{"name", "keeper", "file", "list"}]
     merchant_variants: list = []
     extra_saved_bools: list = []
+    trap_open_flags: dict = {}  # {former trap chest hash: its saved Bool} (_remove_ice_trap callers, _write_gamedata)
     pot_own: dict = {}  # {pickup actor: (item, saved flag)}: pots tracked one by one (patch.pot_own_pickups)
     # multiworld, another player's item in a gift or on the ground (multiworld.slot_patch "mw_remote"):
     # {key (multiworld.remote_actor): {"owner", "item", "counter", "kind"}}, and {pickup actor: key}
@@ -4638,6 +4660,7 @@ class ModBuilder:
         start_flags : {nom de drapeau: valeur au début d'une nouvelle partie}
         event_changes : {flux d'événements: {ancien objet: nouvel objet}}"""
         out_romfs = Path(out_romfs)
+        self.trap_open_flags = {}
         self.short_scenes = bool(timeline_skips)  # skip_cutscenes=safe (boss_rooms: a fight starts without its scene)
         self.boss_skips = event_skips  # steps of the exit script a replaced boss scene must not bring back
         from .patch import pot_own_pickups
@@ -4799,6 +4822,7 @@ class ModBuilder:
                 applied.add(actor["Hash"])
             for actor in untrapped:
                 _remove_ice_trap(root, actor)
+                self.trap_open_flags[int(actor["Hash"])] = trap_open_flag(actor["Hash"])
             for actor in traps:
                 _add_ice_trap(root, actor)
             for source, clone in added:
@@ -4884,7 +4908,7 @@ class ModBuilder:
             saved_bools = [DAMPE_FLAG, WINDMILL_FLAG] + [flag for flag, _, _ in FAIRY_GIVEN.values()]
             logic_patches = {**(logic_patches or {}), **GIVEN_MODULES}
         saved_bools = saved_bools + list(self.extra_saved_bools) + [f for _, f in self.pot_own.values()] \
-            + boss_rooms.flags(self.boss_rooms)
+            + boss_rooms.flags(self.boss_rooms) + sorted(self.trap_open_flags.values())
         self.letter_flag = KING_ZORA_MOVED_EXP in (bool_exps or {})
         if self.letter_flag:
             saved_bools = saved_bools + [LETTER_SHOWN_FLAG]

@@ -53,6 +53,14 @@ confirmed.
     other than `off`, the mod sets it back to `True` (`World.pack_changes`), so every ice attack freezes the child too.
     A converted trap chest then freezes child Link **[game]** (Longshot, 2026-12-12, Kakariko grotto).
   - **[game]** Detached from the trap logic, the Like Like room's chest opens (Longshot, 2026-12-12).
+  - **Open state [game]** (Longshot, 2026-12-21): a plain chest keeps its open state in a saved Bool (`ResetTypeValue`
+    24) found through the GameData struct `IsTreasureBoxOpen`, which has one member per chest (`Hash` =
+    murmur3 of the decimal actor hash, `Value` = the Bool). All 141 plain chests of `chests.json` have one; the six trap
+    chests have none (the trap logic keeps its own state), so a trap chest turned plain closed again when the area was
+    reloaded (GPG and Ganon's Castle Water Trial). `modbuild` adds a member and a saved Bool
+    (`OoTRR_TrapChestOpen_<hash>`) for each: the GPG chest then stays open after a reload. Not related to the map
+    (static / dynamic) nor to the room's logic group. Finding it: diff the guest memory (`mem_read` of the GameData Bool
+    entries, value byte at entry + 0x16) before and after opening a chest.
   - **[files]** Still to check in game: the other five former trap chests; a chest turned into a trap stays open; the
     Spirit Temple one (made by the room's logic) still shows up.
 
