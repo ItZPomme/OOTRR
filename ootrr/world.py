@@ -301,6 +301,33 @@ GERUDO_CARD_LOGIC_GRAPH_EDITS = {
         _gerudo_card_edit(1, [(2, "OperateOR", "BoolMulti", "IsEqual"), (2, "OperateOR", "BoolMulti", "IsBefore")]),
         _gerudo_card_edit(4, [(3, "ActorLogicAreaActor", "Logic_Create", "IsAfter")])],
 }
+# reverse_wasteland trick: coming back from the Haunted Wasteland, Link arrives (GerudoFortress_FromHountedWasteland)
+# outside the desert gate, which only opens from the fortress side (Npc_Gerudo_006's talk sets Gerudo_phantomdesert_gate),
+# so he was stuck there [files]. A copy of the gate guard stands on his side: it is the same actor type, hence the same
+# scripts. Seen without the card she runs the capture scene (GerudoFortress_GotoPrison: the cell with the hookshot,
+# otherwise the Gerudo Valley, GerudoFortress_RunFromFortress); with the card, her talk opens the gate. Her links are the
+# gate guard's, minus her own patrol anchor (inside the gate) and the "surprise" guard: only the two destination
+# anchors (cell and valley return) that the capture scene warps to.
+# Quest SageOfSpirit = GameData Enum hash 421043869 (SageOfSpirit_IsAfter_Step01_Exp tests it against Step01). Step01 is
+# set by the carpenter boss (Npc_Hylia_012_Adult, event 56) when he stops Link in the valley in front of the fortress; the
+# rescue (thieves, cells, the card) needs it. Coming from the wasteland (reverse_wasteland) Link never meets him: he had
+# to go back to the valley and return (reported in game 2026-12-20), so the quest always starts at Step01.
+SPIRIT_QUEST_STEP = ("Enum", 421043869, "Step01")
+# His stop (EventRequestActor GerudoValley_StopInFrontOfGerudoFortress, GerudoValley_Adult_Static) went on playing with the
+# quest at Step01 from the start (reported in game 2026-12-20): hidden, like the Kokiri interruptions.
+VALLEY_CARPENTER_STOP = 12473022511612516171
+GERUDO_GATE_GUARD = 6405189521526170752
+GERUDO_GATE_ANCHOR = 3061511385951032466  # her patrol anchor (AnchorAction1), in her logic group
+GERUDO_WASTELAND_GUARD = 0x00BAD05B0000001
+GERUDO_WASTELAND_ANCHOR = 0x00BAD05B0000002
+GERUDO_WASTELAND_GROUP = 0x00BAD05B0000003
+GERUDO_WASTELAND_GUARD_AT = [-32.4, 105.0, -101.4]  # next to the arrival point (-31.3, 104.9, -105.1), gate at x = -28.3
+GERUDO_WASTELAND_ANCHOR_AT = [-30.7, 104.8, -100.3]  # same offset from her as the original anchor from the original
+GERUDO_WASTELAND_GUARD_YAW = 2.85  # towards the arrival point (the first build, yaw 0, faced the wall [game])
+# The guard's behaviour (alarm, discovery, patrol) comes from her logic group (GerudoFortress_Common_1d80: her and her
+# anchor), not from the actor alone: the first copy, outside any group, stood still and ignored sword hits [game].
+GERUDO_WASTELAND_GROUP_LOGIC = "Logic/Module/GerudoFortress_Common/GerudoFortress_Common_1d80.logic.module.ain"
+GERUDO_WASTELAND_GUARD_LINKS = (17771348752828806997, 5915960154939125016)  # the shared destination anchors
 GERUDO_CAPTURE_FLOW = "SageOfSpirit"
 GERUDO_CAPTURE_STRINGS = [(e, "GameDataName", "SageOfSpirit_IsAfter_Step01_Exp", GERUDO_CARD_EXP) for e in (174, 230)]
 GERUDO_GATE_STEP = ("Npc_Gerudo_006", "#4")
@@ -1847,6 +1874,7 @@ class World:
             flags[f"#{MASK_QUEST[1]}"] = MASK_QUEST[2]
         if self.settings.get("gerudo_fortress") == "fast":
             flags.update(CARPENTER_COUNTERS)
+        flags[f"#{SPIRIT_QUEST_STEP[1]}"] = SPIRIT_QUEST_STEP[2]  # see SPIRIT_QUEST_STEP
         if self.settings.get("skip_trials"):
             flags.update(TRIAL_FLAGS)
         if self.settings.get("starting_age") == "adult":
@@ -2118,11 +2146,24 @@ class World:
         for h in KAKARIKO_ENTRANCES:  # see KAKARIKO_NOCTURNE_ARRIVAL
             out[h] = dict(KAKARIKO_NOCTURNE_ARRIVAL)
         out.update(entrances_mod.actor_changes(self.entrances))  # shuffle_dungeon_entrances
+        if "reverse_wasteland" in str(self.settings.get("tricks", "")).split(","):  # see GERUDO_WASTELAND_GUARD
+            def link(dst):
+                return {"Dst": dst, "Gyaml": "Reference", "Name": "Reference", "Src": GERUDO_WASTELAND_GUARD}
+            yaw = [0.0, GERUDO_WASTELAND_GUARD_YAW, 0.0]
+            out[GERUDO_GATE_ANCHOR] = {"__clone": [{"Hash": GERUDO_WASTELAND_ANCHOR, "Rotate": list(yaw),
+                                                    "Translate": list(GERUDO_WASTELAND_ANCHOR_AT)}]}
+            out[GERUDO_GATE_GUARD] = {"__clone": [{
+                "Hash": GERUDO_WASTELAND_GUARD, "Translate": list(GERUDO_WASTELAND_GUARD_AT), "Rotate": list(yaw),
+                "Links": [link(GERUDO_WASTELAND_ANCHOR), *(link(d) for d in GERUDO_WASTELAND_GUARD_LINKS)],
+                "AiGroups": [{"Hash": GERUDO_WASTELAND_GROUP, "Logic": GERUDO_WASTELAND_GROUP_LOGIC, "References": [
+                    {"Id": "AnchorAction1_8018", "Path": "AnchorAction1_8018", "Reference": GERUDO_WASTELAND_ANCHOR},
+                    {"Id": "Npc_Gerudo_006_2e32", "Path": "Npc_Gerudo_006_2e32", "Reference": GERUDO_WASTELAND_GUARD}]}]}]}
         # a closed fight-room shutter forbids saving and warping, and the lock survives leaving the dungeon (Navi, a
         # warp song) until the room's switch is hit: a chest can be opened without the weapon that hits it
         for hashes in _read_json(DATA_DIR / "shutters.json")["shutters"].values():
             for h in hashes:
                 out.setdefault(h, {})["IsDisableSaveAndWarp"] = False
+        out[VALLEY_CARPENTER_STOP] = {"Presence": dict(NEVER_AFTER_INTRO)}  # see SPIRIT_QUEST_STEP
         if self.settings.get("skip_cutscenes") == "safe":
             for h in KOKIRI_INTERRUPTIONS:
                 out[h] = {"Presence": dict(NEVER_AFTER_INTRO)}

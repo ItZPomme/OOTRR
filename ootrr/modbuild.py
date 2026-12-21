@@ -4814,7 +4814,8 @@ class ModBuilder:
                     # built from the original map: without the links to the actors removed above (a merchant
                     # copy linked to a removed quantity board crashed the game when Link talked to it)
                     gone = {a["Hash"] for a in removed}
-                    new_actor["Links"] = [dict(l) for l in clone["Links"] if l.get("Dst") not in gone]
+                    new_actor["Links"] = [{**l, "Dst": U64(l["Dst"]), "Src": U64(l["Src"])}
+                                          for l in clone["Links"] if l.get("Dst") not in gone]
                 if "Translate" in clone:
                     new_actor["Translate"] = [float(v) for v in clone["Translate"]]
                 else:
@@ -4832,6 +4833,13 @@ class ModBuilder:
                 if any(a.get("Hash") == new_actor["Hash"] for a in root["Actors"]):
                     raise KeyError(f"hash déjà utilisé dans {path.name} : {clone['Hash']}")
                 root["Actors"].append(new_actor)
+                for group in clone.get("AiGroups", []):  # logic groups of the copy (a guard and its anchor), as the original's
+                    hashes = [U64(r["Reference"]) for r in group["References"]]
+                    root.setdefault("AiGroups", []).append({
+                        "Hash": U64(group["Hash"]), "Logic": group["Logic"],
+                        "References": [{**r, "Reference": U64(r["Reference"])} for r in group["References"]]})
+                    for key in ("FarDeleteGroups", "SimultaneousGroups"):
+                        root.setdefault(key, []).append(list(hashes))
                 report.append(f"{path.parent.name}/{path.name}: nouvel acteur {new_actor['Hash']} {new_actor['Gyaml']}")
             new = write_byml(root, byml_version(raw))
             rel = path.relative_to(self.romfs).as_posix()

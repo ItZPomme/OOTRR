@@ -1418,6 +1418,18 @@ Navi's short lines ("You OK?" after a fall: `Near_18`, `Return000`) are balloons
   expression (misread as the member mode) she never talked. BoolExp code 12 + 2 is "Enum strictly after"
   (`Goto_HyruleCastle_IsAfter_Step03_02_Exp` holds at Step04), code 1 + 2 equality.
 
+- **Arriving from the wasteland [files]** (2026-12-20). The fortress start `GerudoFortress_FromHountedWasteland`
+  (-31.3, 104.9, -105.1) is outside the desert gate (`Obj_Gerudo_SwitchShutter_A_01`, x = -28.3), which only opens from
+  the inside (`Npc_Gerudo_006`'s talk), so the `reverse_wasteland` trick left Link stuck. With the trick, a copy of that
+  guard (`world.GERUDO_WASTELAND_GUARD`, `__clone` of her hash, same actor type so same scripts) stands on his side:
+  without the card her capture scene sends him to the cell with the Hookshot (`IsGet.Item_Hookshot`, event 71) or
+  otherwise out to the Gerudo Valley (`GerudoFortress_RunFromFortress`); with the card, talking to her opens the gate.
+  The copy needs her logic group (`GerudoFortress_Common_1d80`: the guard and her `AnchorAction1`), so the mod also
+  copies the anchor and adds a group for the pair (alarm, discovery and patrol come from it): **[game]** (2026-12-20)
+  a copy outside any group stood still and ignored sword hits; with the group, **she catches Link**. Her links are the
+  copied anchor and the two shared destination anchors. Position and facing (yaw 2.85) are guesses from the arrival
+  point; the prison / valley outcomes and the card case are still to test.
+
 ## Age and starting point
 
 - Changing era (`Market_Child_Field_ChildToAdult` / `Market_Adult_Field_AdultToChild`) = sub-flow
