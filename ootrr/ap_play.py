@@ -246,7 +246,7 @@ def _colours(ap: ApSlot) -> dict:
 
 def install(ap: ApSlot, longshot: Path, log: Callable[[str], None] = print) -> None:
     from . import multiworld as mw
-    from . import music
+    from . import music, sounds
     from .__main__ import build_mod
     from .tools.longshot_support import longshot_romfs
 
@@ -254,7 +254,7 @@ def install(ap: ApSlot, longshot: Path, log: Callable[[str], None] = print) -> N
     patch = mw.slot_patch(ap.data, report_own=True)
     with contextlib.redirect_stdout(_LogLines(log)):
         build_mod(patch, longshot_romfs(longshot), MOD_NAME, False, longshot / "mods", colours=_colours(ap),
-                  music_choices=music.app_choices())
+                  music_choices=music.app_choices(), sound_choices=sounds.app_choices())
     _remember(longshot, ap)
 
 

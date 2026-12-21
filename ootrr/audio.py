@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 
 RATE = 48000
+EXTENSIONS = (".wav", ".wave", ".mp3", ".ogg", ".flac", ".m4a", ".opus")  # what `load` reads
 
 
 class AudioError(ValueError):

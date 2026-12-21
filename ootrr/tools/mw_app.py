@@ -455,7 +455,7 @@ class MultiworldWindow:
         self.stop_bridge()
 
         def work():
-            from .. import cosmetics, music
+            from .. import cosmetics, music, sounds
             from ..__main__ import build_mod
             code = self._reach(decode(code_text))
             names = room_players(code)
@@ -473,7 +473,7 @@ class MultiworldWindow:
             with contextlib.redirect_stdout(QueueText(self.q)):
                 colours = cosmetics.player_colours(f"{data.room_hash}:{data.slot}")  # the Colours tab's
                 build_mod(patch, self.romfs, "OoTRR", False, self.longshot / "mods", colours=colours,
-                          music_choices=music.app_choices())  # the Music tab's
+                          music_choices=music.app_choices(), sound_choices=sounds.app_choices())  # the Music tab's
             launch = launch_command(self.longshot)
             if launch is None:
                 raise SessionError("Longshot executable not found")

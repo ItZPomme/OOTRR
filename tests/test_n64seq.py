@@ -69,6 +69,33 @@ class N64SeqTest(unittest.TestCase):
         song = n64seq.parse(head + channel + layer)
         self.assertEqual((len(song.notes), song.skipped, song.length), (1, 0, 0x60))
 
+    def test_fanfares_are_not_songs(self):
+        import tempfile
+        import zipfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+
+            def pack(name, kind):
+                with zipfile.ZipFile(folder / name, "w") as z:
+                    z.writestr("a.meta", f"Name\n-\n{kind}\nHyruleField\n")
+                    z.writestr("a.seq", build())
+                return folder / name
+            self.assertTrue(n64_to_bwav.is_jingle(pack("f.ootrs", "fanfare")))
+            self.assertTrue(n64_to_bwav.is_jingle(pack("o.ootrs", "ocarinasong")))
+            self.assertFalse(n64_to_bwav.is_jingle(pack("b.ootrs", "BGM")))
+            for name, expected in (("x_3_8-9-10.zseq", True), ("x_3_9-10.zseq", True), ("x_3_0-1-3.zseq", False),
+                                   ("x_3_8-3.zseq", False)):
+                (folder / name).write_bytes(build())
+                self.assertEqual(n64_to_bwav.is_jingle(folder / name), expected, name)
+            with zipfile.ZipFile(folder / "m.mmrs", "w") as z:
+                z.writestr("categories.txt", "8,10")
+                z.writestr("28.zseq", build())
+            self.assertTrue(n64_to_bwav.is_jingle(folder / "m.mmrs"))
+            # no label: a sequence that loops is a song
+            (folder / "plain.zseq").write_bytes(build())
+            self.assertFalse(n64_to_bwav.is_jingle(folder / "plain.zseq"))
+
     def test_render_follows_the_song(self):
         song = n64seq.parse(build())
         audio, loop_start, loop_end = n64synth.render(song)

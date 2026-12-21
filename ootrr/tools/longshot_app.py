@@ -36,6 +36,7 @@ import os
 import queue
 import re
 import secrets
+import shutil
 import subprocess
 import sys
 import threading
@@ -45,7 +46,7 @@ from pathlib import Path
 from tkinter import font as tkfont
 from tkinter import ttk
 
-from .. import __version__, chests, cosmetics, music, race, updates
+from .. import __version__, chests, cosmetics, music, race, sounds, updates
 from .. import settings as settings_mod
 from .. import settings_ui
 from . import seed_icons, start_items
@@ -83,8 +84,9 @@ ITEMS_TAB = len(PAGES)  # the "Starting Items" tab, after the setting categories
 COLOURS_TAB = ITEMS_TAB + 1  # then the cosmetic colours (ootrr.cosmetics)
 CHESTS_TAB = COLOURS_TAB + 1  # then the chests: setting chest_appearance and their colours (ootrr.chests)
 MUSIC_TAB = CHESTS_TAB + 1  # then the music of each zone (ootrr.music)
-TRICKS_TAB = MUSIC_TAB + 1  # then the tricks allowed in the logic (setting tricks)
-TABS = [name for name, _ in PAGES] + ["Starting Items", "Colours", "Chests", "Music", "Tricks"]
+SOUNDS_TAB = MUSIC_TAB + 1  # then the sound effects (ootrr.sounds)
+TRICKS_TAB = SOUNDS_TAB + 1  # then the tricks allowed in the logic (setting tricks)
+TABS = [name for name, _ in PAGES] + ["Starting Items", "Colours", "Chests", "Music", "Sounds", "Tricks"]
 ROW_Y, ROW_STEP = 244, 48  # first setting row, distance between rows
 BRIDGE_MAX = settings_ui.BRIDGE_MAX
 
@@ -115,6 +117,9 @@ MUSIC_HINT = ("The song of each zone, for your game only: it changes neither the
               "its song (Random, Original or another zone's); right-click: Random, then Original. Zones left at Random "
               "trade their songs, drawn when the seed is built.")
 MUSIC_ROWS, MUSIC_COLUMNS = 13, 2  # zones shown per page: 26
+SOUNDS_HINT = ("The sound effects of the OoT Randomizer's list (items, voices, misc), for your game only: they change neither "
+               "the seed nor the race hash. Click a sound to pick what plays in its place (Random, Default, another sound or "
+               "one of your own files); right-click: Random, then Default.")
 COLOURS_DIR = APP_DIR / "colours"  # colour sets saved by the player (Save / Load)
 
 
@@ -168,11 +173,15 @@ class App:
             self.root.iconphoto(True, self._icon)
         self.S = max(1.0, self.root.winfo_fpixels("1i") / 96.0)
         self.root.configure(bg=hexc(BG_TOP))
+        self.S0 = self.S  # the scale of the screen; the window can be resized, S follows (see _on_resize)
         self.root.geometry(f"{int(W * self.S)}x{int(H * self.S)}")
-        self.root.resizable(False, False)
+        self.root.minsize(int(W * self.S * 0.6), int(H * self.S * 0.6))
         self.c = tk.Canvas(self.root, width=int(W * self.S), height=int(H * self.S), highlightthickness=0,
                            bg=hexc(BG_TOP))
-        self.c.pack()
+        self.c.place(relx=0.5, rely=0.5, anchor="center")  # keeps the design's proportions, centred
+        self._wins: list[tuple] = []  # (canvas item, x, y, width, height) of the widgets: moved when S changes
+        self._resize_job = None
+        self.root.bind("<Configure>", self._on_resize)
 
         self.cfg = self._load_cfg()
         self.values = settings_ui.defaults()
@@ -187,6 +196,7 @@ class App:
         # zone of ootrr.music -> "random" or the zone whose song it plays (a zone left out keeps its own)
         self.music: dict[str, str] = music.valid_saved(self.cfg.get("music"))
         self.music_page = 0
+        self.sounds: dict[str, str] = sounds.valid_saved(self.cfg.get("sounds"))  # sound -> random / sound / custom:FILE
         self.longshot = saved_longshot(self.cfg.get("longshot"))
         # a RomFS saved inside a Longshot version the launcher has since deleted is dropped (default: the game's own)
         self.romfs_override = Path(self.cfg["romfs"]) if self.cfg.get("romfs") and valid_romfs(Path(self.cfg["romfs"])) else None
@@ -227,14 +237,19 @@ class App:
         self.running = game_running(self.target)
         self._poll_running = 0
 
-        self.f_title = tkfont.Font(family="Georgia", size=17, weight="bold")
-        self.f_row = tkfont.Font(family="Segoe UI", size=12)
-        self.f_small = tkfont.Font(family="Segoe UI", size=10)
-        self.f_big = tkfont.Font(family="Georgia", size=21, weight="bold")
-        self.f_cap = tkfont.Font(family="Georgia", size=15, weight="bold")
-        self.f_mid = tkfont.Font(family="Georgia", size=16, weight="bold")  # the two buttons side by side
-        self.f_midcap = tkfont.Font(family="Georgia", size=12, weight="bold")
-        self.f_tab = tkfont.Font(family="Georgia", size=11, weight="bold")
+        self._font_sizes: list = []  # (font, size in points at scale 1), resized with the window
+        self.f_title = self._font("Georgia", 17, "bold")
+        self.f_row = self._font("Segoe UI", 12)
+        self.f_small = self._font("Segoe UI", 10)
+        self.f_tiny = self._font("Segoe UI", 9)  # long hints
+        self.f_big = self._font("Georgia", 21, "bold")
+        self.f_cap = self._font("Georgia", 15, "bold")
+        self.f_mid = self._font("Georgia", 16, "bold")  # the two buttons side by side
+        self.f_midcap = self._font("Georgia", 12, "bold")
+        self.f_tab = self._font("Georgia", 11, "bold")
+        self.f_entry = self._font("Segoe UI", 13)
+        self.f_list = self._font("Segoe UI", 11)
+        self.f_log = self._font("Consolas", 10)
 
         self._draw_background()
         self._make_widgets()
@@ -268,7 +283,7 @@ class App:
                 "target": self.target, "emu_dir": str(self.emu_dir) if self.emu_dir else None,
                 "eden_romfs": str(self.eden_romfs) if self.eden_romfs else None,
                 "preset": self.preset, "seed": self.seed_var.get(), "hide_seed": self.hide_seed,
-                "colours": self.colours, "music": self.music,
+                "colours": self.colours, "music": self.music, "sounds": self.sounds,
                 "ap_name": self.ap_name, "ap_death_link": self.ap_death_link,
                 "ap_dir": str(self.ap_dir) if self.ap_dir else None,
                 "settings": {k: v for k, v in self.values.items() if k != "spawn_point"}}, indent=2),
@@ -284,6 +299,52 @@ class App:
                 return  # the player kept the server running
         self._save_cfg()
         self.root.destroy()
+
+    # ---- resizing -------------------------------------------------------------------------------------------
+    def _font(self, family: str, size: int, weight: str = "normal"):
+        f = tkfont.Font(family=family, size=size, weight=weight)
+        self._font_sizes.append((f, size))
+        return f
+
+    def _apply_scale(self):
+        """Fonts and canvas follow `self.S` (a font size in negative pixels: 1 point = 96/72 pixels at scale 1)."""
+        ratio = self.S / self.S0
+        for f, size in self._font_sizes:
+            f.configure(size=-max(6, round(size * 96 / 72 * self.S)))
+        self.c.configure(width=int(W * self.S), height=int(H * self.S))
+        self.c.delete("bg")
+        self._draw_background()
+        self.c.tag_lower("bg")
+        for item, x, y, w, h in self._wins:
+            self.c.coords(item, x * self.S, y * self.S)
+            self.c.itemconfigure(item, width=int(w * self.S), height=int(h * self.S))
+        with contextlib.suppress(Exception):
+            ttk.Style(self.root).configure("Rune.Vertical.TScrollbar", width=int(10 * self.S))
+        self._chest_shown = None  # the picture of the chests is drawn again at the new size
+        return ratio
+
+    def _on_resize(self, event):
+        if event.widget is not self.root:
+            return
+        S = max(0.5, min(event.width / W, event.height / H))
+        if abs(S - self.S) < 0.01 or event.width < 50:
+            return
+        if self._resize_job:
+            self.root.after_cancel(self._resize_job)
+        self._resize_job = self.root.after(60, lambda: self._rescale(S))
+
+    def _rescale(self, S: float):
+        self._resize_job = None
+        self.S = S
+        self._apply_scale()
+        self.draw()
+
+    def _window(self, x, y, w, h, window, anchor="nw", **kw):
+        """A widget on the canvas at design units; it follows the scale."""
+        item = self.c.create_window(*self.p(x, y), window=window, anchor=anchor, width=int(w * self.S),
+                                    height=int(h * self.S), **kw)
+        self._wins.append((item, x, y, w, h))
+        return item
 
     # ---- drawing primitives (design units -> pixels) --------------------------------------------------------
     def p(self, *v):
@@ -308,6 +369,21 @@ class App:
 
     def add_region(self, box, rid, left=None, right=None, hint=None):
         self.regions.append({"box": box, "id": rid, "l": left, "r": right, "hint": hint})
+
+    def _lines(self, font, text: str, width: float) -> int:
+        """How many lines `text` takes in `font` within `width` design units."""
+        count = 0
+        for paragraph in text.split("\n"):
+            line = ""
+            count += 1
+            for word in paragraph.split(" "):
+                trial = (line + " " + word).strip()
+                if line and self.width_of(font, trial) > width:
+                    count += 1
+                    line = word
+                else:
+                    line = trial
+        return count
 
     def width_of(self, font, s) -> float:
         return font.measure(s) / self.S
@@ -362,18 +438,16 @@ class App:
         self.seed_var = tk.StringVar(value=str(self.cfg.get("seed", "")))
         self.entry = tk.Entry(self.root, textvariable=self.seed_var, bg=TRACK, fg=CREAM, insertbackground=AMBER,
                               show="\u2022" if self.hide_seed else "",
-                              relief="flat", font=("Segoe UI", 13), highlightthickness=0, bd=0,
+                              relief="flat", font=self.f_entry, highlightthickness=0, bd=0,
                               selectbackground=AMBER_LO, selectforeground="#ffffff")
-        self.c.create_window(*self.p(312, 146), window=self.entry, anchor="w", width=int(206 * self.S),
-                             height=int(28 * self.S))
+        self._window(312, 146 - 14, 206, 28, self.entry)
         self.entry.bind("<FocusIn>", lambda e: self.draw())
         self.entry.bind("<FocusOut>", lambda e: self.draw())
 
         self.log = tk.Text(self.root, bg="#1a130b", fg="#d8c9aa", relief="flat", bd=0, highlightthickness=0,
-                           font=("Consolas", 10), wrap="word", state="disabled", padx=10, pady=8,
+                           font=self.f_log, wrap="word", state="disabled", padx=10, pady=8,
                            selectbackground=AMBER_LO, cursor="arrow")
-        self.c.create_window(*self.p(700, 450), window=self.log, anchor="nw", width=int(430 * self.S),
-                             height=int(130 * self.S))
+        self._window(700, 450, 430, 130, self.log)
         self.log_line("The seed is waiting. Choose your options and press Install Seed.\n")
 
     def log_line(self, s: str):
@@ -425,21 +499,19 @@ class App:
 
         self.search_var = tk.StringVar()
         self.search = tk.Entry(self.root, textvariable=self.search_var, bg=TRACK, fg=CREAM, insertbackground=AMBER,
-                               relief="flat", font=("Segoe UI", 13), highlightthickness=0, bd=0,
+                               relief="flat", font=self.f_entry, highlightthickness=0, bd=0,
                                selectbackground=AMBER_LO, selectforeground="#ffffff")
-        self.c.create_window(*self.p(212, 264), window=self.search, anchor="w", width=int(396 * self.S),
-                             height=int(28 * self.S), tags="items_w", state="hidden")
+        self._window(212, 264 - 14, 396, 28, self.search, tags="items_w", state="hidden")
         lists = []
         for x in (71, 351):
             frame = tk.Frame(self.root, bg=TRACK)
             box = tk.Listbox(frame, selectmode="extended", exportselection=False, bg=TRACK, fg=CREAM,
                              selectbackground=AMBER, selectforeground="#ffffff", relief="flat", bd=0,
-                             highlightthickness=0, activestyle="none", font=("Segoe UI", 11))
+                             highlightthickness=0, activestyle="none", font=self.f_list)
             scroll = ttk.Scrollbar(frame, orient="vertical", command=box.yview, style="Rune.Vertical.TScrollbar")
             box.pack(side="left", fill="both", expand=True, padx=(int(8 * self.S), 0), pady=int(4 * self.S))
             box.configure(yscrollcommand=lambda a, b, s=scroll, li=box: self._scrolled(s, li, a, b))
-            self.c.create_window(*self.p(x, 325), window=frame, anchor="nw", width=int(268 * self.S),
-                                 height=int(310 * self.S), tags="items_w", state="hidden")
+            self._window(x, 325, 268, 310, frame, tags="items_w", state="hidden")
             lists.append(box)
         self.available, self.selected = lists
 
@@ -536,7 +608,7 @@ class App:
 
     def _default_hint(self) -> str:
         return {ITEMS_TAB: ITEMS_HINT, COLOURS_TAB: COLOURS_HINT, CHESTS_TAB: CHESTS_HINT, MUSIC_TAB: MUSIC_HINT,
-                TRICKS_TAB: TRICKS_HINT}.get(self.page, DEFAULT_HINT)
+                SOUNDS_TAB: SOUNDS_HINT, TRICKS_TAB: TRICKS_HINT}.get(self.page, DEFAULT_HINT)
 
     # ---- tricks tab (the lists of the starting items tab, with the tricks of data/tricks.json) -----------------
     def _chosen_tricks(self) -> list[str]:
@@ -723,7 +795,7 @@ class App:
     def _import_music(self, source: Path, files: list[Path], roms: list[Path]):
         from ..formats import bwav
         from . import bwav_encode, n64_to_bwav
-        target, done, bad = music.custom_dir(), 0, 0
+        target, done, bad, jingles = music.custom_dir(), 0, 0, 0
         for index, path in enumerate(files, 1):
             name = (path.relative_to(source) if path.is_relative_to(source) else Path(path.name)).with_suffix(".bwav")
             try:
@@ -733,6 +805,9 @@ class App:
                     (target / name).parent.mkdir(parents=True, exist_ok=True)
                     (target / name).write_bytes(path.read_bytes())
                 elif path.suffix.lower() in n64_to_bwav.EXTENSIONS:
+                    if n64_to_bwav.is_jingle(path):  # fanfares, ocarina-song jingles, sound effects: not songs
+                        jingles += 1
+                        continue
                     _, error = n64_to_bwav._convert((path, target / name, 300.0, False, roms, n64_to_bwav.n64synth.RELEASE_SCALE))
                     if error:
                         raise ValueError(error)
@@ -745,8 +820,143 @@ class App:
             if index % 5 == 0 or index == len(files):
                 self.q.put(("log", f"Songs: {index} / {len(files)}\n"))
                 self.q.put(("status", f"Importing songs\u2026 {index} / {len(files)}"))
-        self.q.put(("log", f"Imported {done} song(s) from {source}" + (f", {bad} skipped" if bad else "") + ".\n"))
+        self.q.put(("log", f"Imported {done} song(s) from {source}" + (f", {bad} skipped" if bad else "") +
+                    (f", {jingles} fanfare(s) / sound effect(s) left out (not songs)" if jingles else "") + ".\n"))
         self.q.put(("imported", done))
+
+    # ---- sounds tab -----------------------------------------------------------------------------------------
+    def _sound_name(self, choice: str) -> str:
+        if sounds.is_custom(choice):
+            return "\u266a " + choice[len(sounds.CUSTOM):].rsplit(".", 1)[0]
+        return sounds.label(choice) if choice in sounds.sounds() else choice.capitalize()
+
+    def _sounds_page(self):
+        """The sounds of ootrr.sounds, two columns: the sound's name, then what plays in its place."""
+        keys = list(sounds.sounds())
+        rows = (len(keys) + 1) // 2
+        for i, key in enumerate(keys):
+            column, row = divmod(i, rows)
+            x, y = 60 + column * 290, ROW_Y - 4 + row * 31
+            rid = f"sound:{key}"
+            choice = self.sounds.get(key)
+            self.rect(x, y, x + 150, y + 27, fill=CELL, outline=CELL_EDGE)
+            self.text(x + 8, y + 14, self._fit(self.f_small, sounds.label(key), 136), self.f_small, CREAM)
+            self.rect(x + 150, y, x + 280, y + 27, fill=TRACK, outline=TRACK_EDGE)
+            if choice == sounds.RANDOM:
+                self.text(x + 215, y + 14, "Random", self.f_small, AMBER_HI, anchor="center")
+            elif choice:
+                self.text(x + 215, y + 14, self._fit(self.f_small, self._sound_name(choice), 118), self.f_small,
+                          CREAM, anchor="center")
+            else:
+                self.text(x + 215, y + 14, "Default", self.f_small, DIM, anchor="center")
+            if self.hover == rid:
+                self.focus_ring(x, y, x + 280, y + 27)
+            shown = self._sound_name(choice) if choice else "its own sound"
+            self.add_region((x, y, x + 280, y + 27), rid, lambda k=key: self.pick_sound(k),
+                            lambda k=key: self.clear_sound(k),
+                            f"{sounds.label(key)} ({sounds.categories()[sounds.sounds()[key]['category']]}): {shown}. "
+                            f"{SOUNDS_HINT}")
+        for box, label, rid, fn, enabled, hint in (
+                ((70, 650, 150, 684), "All Random", "random_sounds", self.random_sounds, not self.busy,
+                 "Every sound Random: it plays another sound of its own category, drawn when the seed is built."),
+                ((156, 650, 230, 684), "Default", "no_sounds", self.reset_sounds, not self.busy,
+                 "Every sound is the game's own."),
+                ((430, 650, 520, 684), "Files\u2026", "import_sounds", self.import_sounds, not self.busy,
+                 "Add your own sounds (WAV, MP3, OGG, FLAC, M4A or BWAV files). They join the list you pick from."),
+                ((526, 650, 640, 684), "Sounds folder", "sounds_folder", self.open_sounds_folder, True,
+                 "Open the folder your own sounds are kept in.")):
+            self._small_button(box, label, rid, fn, enabled, hint)
+
+    def open_sounds_folder(self):
+        folder = sounds.custom_dir()
+        folder.mkdir(parents=True, exist_ok=True)
+        open_path(folder)
+
+    def import_sounds(self):
+        """Copies the picked sound files into the sounds folder (they are encoded when a seed is built)."""
+        from tkinter import filedialog
+        if self.busy:
+            return
+        kinds = " ".join("*" + e for e in (".bwav", *sounds.audio.EXTENSIONS))
+        picked = filedialog.askopenfilenames(parent=self.root, title="Add sounds",
+                                             filetypes=[("Sounds", kinds), ("All files", "*.*")])
+        if not picked:
+            return
+        folder = sounds.custom_dir()
+        folder.mkdir(parents=True, exist_ok=True)
+        done = 0
+        for path in map(Path, picked):
+            try:
+                shutil.copyfile(path, folder / path.name)
+                done += 1
+            except OSError as exc:
+                self.log_line(f"{path.name}: not added ({exc})\n")
+        self.log_line(f"Added {done} sound(s) to {folder}.\n")
+        self.draw()
+
+    def pick_sound(self, key: str):
+        """Left click: a window lists Default, Random, every sound and the player's own files."""
+        if self.busy:
+            return
+        files = sounds.custom_files()
+        keys = [k for k in sounds.sounds() if k != key]
+        names = ["Default", "Random"] + [sounds.label(k) for k in keys] + [f"\u266a  {self._sound_name(f)}" for f in files]
+        values = [None, sounds.RANDOM] + keys + files
+        current = self.sounds.get(key)
+        win = tk.Toplevel(self.root)
+        win.title(f"Sound: {sounds.label(key)}")
+        win.configure(bg=hexc(BG_TOP))
+        win.transient(self.root)
+        win.resizable(False, False)
+        box = tk.Listbox(win, bg=TRACK, fg=CREAM, selectbackground=AMBER, selectforeground="#ffffff", relief="flat",
+                         bd=0, highlightthickness=0, activestyle="none", font=("Segoe UI", 11), height=18, width=34,
+                         exportselection=False)
+        scroll = ttk.Scrollbar(win, orient="vertical", command=box.yview, style="Rune.Vertical.TScrollbar")
+        box.configure(yscrollcommand=scroll.set)
+        box.pack(side="left", fill="both", expand=True, padx=(8, 0), pady=8)
+        scroll.pack(side="right", fill="y", pady=8, padx=(0, 4))
+        for name in names:
+            box.insert("end", name)
+        at = values.index(current) if current in values else 0
+        box.selection_set(at)
+        box.see(at)
+        box.focus_set()
+
+        def choose(_event=None):
+            picked = box.curselection()
+            if picked:
+                value = values[picked[0]]
+                if value is None:
+                    self.sounds.pop(key, None)
+                else:
+                    self.sounds[key] = value
+                self._save_cfg()
+            win.destroy()
+            self.draw()
+        box.bind("<Double-Button-1>", choose)
+        box.bind("<Return>", choose)
+        win.bind("<Escape>", lambda e: win.destroy())
+        self.root.update_idletasks()
+        win.geometry(f"+{self.root.winfo_rootx() + int(120 * self.S)}+{self.root.winfo_rooty() + int(130 * self.S)}")
+        win.grab_set()
+
+    def clear_sound(self, key: str):
+        """Right click: Default becomes Random, anything else becomes Default."""
+        if self.busy:
+            return
+        if key in self.sounds:
+            del self.sounds[key]
+        else:
+            self.sounds[key] = sounds.RANDOM
+        self._save_cfg()
+
+    def random_sounds(self):
+        self.sounds = {key: sounds.RANDOM for key in sounds.sounds()}
+        self._save_cfg()
+
+    def reset_sounds(self):
+        self.sounds = {}
+        self._save_cfg()
 
     def turn_music(self, d: int):
         self.music_page = max(0, self.music_page + d)
@@ -1026,7 +1236,7 @@ class App:
             if hot:
                 self.focus_ring(x0, 70, x1, 104)
             hint = {ITEMS_TAB: ITEMS_HINT, COLOURS_TAB: COLOURS_HINT, CHESTS_TAB: CHESTS_HINT, MUSIC_TAB: MUSIC_HINT,
-                    TRICKS_TAB: TRICKS_HINT}.get(i, f"Show the {name} options.")
+                    SOUNDS_TAB: SOUNDS_HINT, TRICKS_TAB: TRICKS_HINT}.get(i, f"Show the {name} options.")
             self.add_region((x0, 70, x1, 104), rid, lambda k=i: self.show_tab(k), None, hint)
 
     def _cell_row(self, y, label, rid, h=40, x0=70, x1=620, split=300):
@@ -1091,6 +1301,9 @@ class App:
             return
         if self.page == MUSIC_TAB:
             self._music_page()
+            return
+        if self.page == SOUNDS_TAB:
+            self._sounds_page()
             return
         defaults = settings_ui.defaults()
         for i, name in enumerate(PAGES[self.page][1]):
@@ -1242,7 +1455,11 @@ class App:
 
         # Hint box
         self._box(690, 242, 1140, 356)
-        self.text(710, 256, self.hint, self.f_row, CREAM, anchor="nw", width=410)
+        font = self.f_row  # a long hint takes a smaller font so that it fits the box
+        for font in (self.f_row, self.f_small, self.f_tiny):
+            if self._lines(font, self.hint, 410) * font.metrics("linespace") / self.S <= 92:
+                break
+        self.text(710, 256, self.hint, font, CREAM, anchor="nw", width=410)
 
         # Forge box
         self._box(690, 368, 1140, 590)
@@ -1651,6 +1868,8 @@ class App:
             argv += ["--color", f"{part}={value}"]
         for theme, choice in self.music.items():
             argv += ["--music-theme", f"{theme}={choice}"]
+        for sound, choice in self.sounds.items():
+            argv += ["--sound", f"{sound}={choice}"]
         try:  # what the seed is built from, to add its hash to "Copy with Seed"
             code = race.encode(self.values, seed)
         except (race.SettingsStringError, settings_mod.SettingsError):

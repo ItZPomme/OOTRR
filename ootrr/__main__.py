@@ -17,7 +17,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import __version__, cosmetics, music as music_mod, settings as settings_mod, spoiler as spoiler_mod
+from . import __version__, cosmetics, music as music_mod, settings as settings_mod, sounds as sounds_mod, spoiler as spoiler_mod
 from .fill import FillError, generate
 from .patch import build_patch, chest_changes, pickup_changes, progressive_chest, progressive_scrubs
 from .world import DataError, World
@@ -147,7 +147,8 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
               test_drops: list[str] | None = None, test_start: str | None = None,
               test_give: list[str] | None = None, test_scrubs: list[str] | None = None,
               colours: dict | None = None, music: str = "vanilla",
-              music_choices: dict | None = None, music_folder: Path | None = None) -> None:
+              music_choices: dict | None = None, music_folder: Path | None = None,
+              sound_choices: dict | None = None, sound_folder: Path | None = None) -> None:
     from .longshot_profile import enable_control, enable_mod, is_profile, resolve_romfs
     from .modbuild import ModBuilder, TITLE_ID, emulator_root
 
@@ -266,6 +267,9 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
         builder.music_seed = patch.get("seed", "")
         builder.music_choices = music_choices or {}  # {theme: random / vanilla / theme / custom:FILE} (music.check_choices)
         builder.music_folder = music_folder  # where the custom: files are (default music.custom_dir)
+        builder.sound_seed = patch.get("seed", "")
+        builder.sound_choices = sound_choices or {}  # {sound: random / vanilla / sound / custom:FILE} (sounds.py)
+        builder.sound_folder = sound_folder  # where the custom: sounds are (default sounds.custom_dir)
         builder.scrub_secret = secret
         builder.skip_collapse = bool(patch.get("skip_tower_collapse"))
         builder.free_scarecrow = bool(patch.get("free_scarecrow"))
@@ -404,6 +408,13 @@ def main(argv: list[str] | None = None) -> int:
                    help="folder of the BWAV songs a --music-theme THEME=custom:FILE.bwav plays (default: the app's "
                         "custom music folder)")
     p.add_argument("--list-music", action="store_true", help="show the themes of the music shuffle and exit")
+    p.add_argument("--sound", action="append", default=[], metavar="SOUND=CHOICE",
+                   help="cosmetic, repeatable: SOUND=random (another sound of its category), SOUND=vanilla, SOUND=OTHER "
+                        "(plays OTHER's audio) or SOUND=custom:FILE (a file of the sounds folder). --list-sounds shows "
+                        "the sounds")
+    p.add_argument("--sound-folder", type=Path, metavar="DIR",
+                   help="folder of the files a --sound SOUND=custom:FILE plays (default: the app's custom sounds folder)")
+    p.add_argument("--list-sounds", action="store_true", help="show the sounds that can change and exit")
     p.add_argument("--test-pickup", action="append", default=[], metavar="HASH=OBJET",
                    help="test : remplace l'acteur HASH par un objet ramassable qui donne OBJET (hors logique)")
     p.add_argument("--test-chest", action="append", default=[], metavar="HASH=OBJET[@ÉVÉNEMENT]",
@@ -438,6 +449,17 @@ def main(argv: list[str] | None = None) -> int:
         music_choices = music_mod.parse_choices(args.music_theme)
     except ValueError as exc:
         p.error(str(exc))
+    try:
+        sound_choices = sounds_mod.parse_choices(args.sound)
+    except ValueError as exc:
+        p.error(str(exc))
+    if args.list_sounds:
+        for category, title in sounds_mod.categories().items():
+            print(title)
+            for key, sound in sounds_mod.sounds().items():
+                if sound["category"] == category:
+                    print(f"  {key:18} {sound['label']} ({len(sound['entries'])} entries)")
+        return 0
     if args.list_music:
         for theme in music_mod.THEMES:
             print(f"{theme:30} {music_mod.label(theme)} ({len(music_mod.THEMES[theme].streams)} files)")
@@ -534,7 +556,8 @@ def main(argv: list[str] | None = None) -> int:
         build_mod(patch, Path(args.romfs), args.mod_name, args.install,
                   Path(args.mod_out) if args.mod_out else None, args.test_pickup, args.test_chest, args.test_set, args.test_flag, args.test_drop, args.test_start, args.test_give, args.test_scrub,
                   cosmetics.resolve(colours, seed),  # colours set to random: drawn by the seed
-                  args.music, music_choices, music_folder=args.music_folder)
+                  args.music, music_choices, music_folder=args.music_folder,
+                  sound_choices=sound_choices, sound_folder=args.sound_folder)
     return 0
 
 

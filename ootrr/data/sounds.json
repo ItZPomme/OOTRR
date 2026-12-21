@@ -1,0 +1,801 @@
+{
+ "categories": {
+  "items": "Items",
+  "voices": "Voices",
+  "misc": "Misc Sound Effects"
+ },
+ "sounds": {
+  "hover_boots": {
+   "label": "Hover Boots",
+   "category": "items",
+   "entries": [
+    [
+     "Player_Adult",
+     "SE_Player_Adult_HoverBoots_WalkOnAir_Loop"
+    ]
+   ]
+  },
+  "iron_boots": {
+   "label": "Iron Boots",
+   "category": "items",
+   "entries": [
+    [
+     "Player",
+     "SE_Player_Adult_FootStep_HeavyBoots_Jump_GanonCastleBridge00"
+    ],
+    [
+     "Player",
+     "SE_Player_Adult_FootStep_HeavyBoots_Jump_GanonCastleBridge01"
+    ],
+    [
+     "Player",
+     "SE_Player_Adult_FootStep_HeavyBoots_Jump_GanonCastleBridge02"
+    ],
+    [
+     "Player",
+     "SE_Player_Adult_FootStep_HeavyBoots_Jump_Grass00"
+    ],
+    [
+     "Player",
+     "SE_Player_Adult_FootStep_HeavyBoots_Jump_Grass01"
+    ],
+    [
+     "Player",
+     "SE_Player_Adult_FootStep_HeavyBoots_Jump_Grass02"
+    ],
+    [
+     "Player",
+     "SE_Player_Adult_FootStep_HeavyBoots_Jump_Sand00"
+    ],
+    [
+     "Player",
+     "SE_Player_Adult_FootStep_HeavyBoots_Jump_Sand01"
+    ],
+    [
+     "Player",
+     "SE_Player_Adult_FootStep_HeavyBoots_Jump_Sand02"
+    ],
+    [
+     "Player",
+     "SE_Player_Adult_FootStep_HeavyBoots_Jump_Snow00"
+    ],
+    [
+     "Player",
+     "SE_Player_Adult_FootStep_HeavyBoots_Jump_Snow01"
+    ],
+    [
+     "Player",
+     "SE_Player_Adult_FootStep_HeavyBoots_Jump_Snow02"
+    ],
+    [
+     "Player",
+     "SE_Player_Adult_FootStep_HeavyBoots_Jump_Soil00"
+    ],
+    [
+     "Player",
+     "SE_Player_Adult_FootStep_HeavyBoots_Jump_Soil01"
+    ],
+    [
+     "Player",
+     "SE_Player_Adult_FootStep_HeavyBoots_Jump_Soil02"
+    ],
+    [
+     "Player",
+     "SE_Player_Adult_FootStep_HeavyBoots_Jump_Stone00"
+    ],
+    [
+     "Player",
+     "SE_Player_Adult_FootStep_HeavyBoots_Jump_Stone01"
+    ],
+    [
+     "Player",
+     "SE_Player_Adult_FootStep_HeavyBoots_Jump_Stone02"
+    ],
+    [
+     "Player",
+     "SE_Player_Adult_FootStep_HeavyBoots_Jump_StoneLight00"
+    ],
+    [
+     "Player",
+     "SE_Player_Adult_FootStep_HeavyBoots_Jump_StoneLight01"
+    ],
+    [
+     "Player",
+     "SE_Player_Adult_FootStep_HeavyBoots_Jump_StoneLight02"
+    ],
+    [
+     "Player",
+     "SE_Player_Adult_FootStep_HeavyBoots_Jump_WireNet00"
+    ],
+    [
+     "Player",
+     "SE_Player_Adult_FootStep_HeavyBoots_Jump_WireNet01"
+    ],
+    [
+     "Player",
+     "SE_Player_Adult_FootStep_HeavyBoots_Jump_WireNet02"
+    ],
+    [
+     "Player_Adult",
+     "SE_Player_Adult_FootStep_HeavyBoots_Land_GanonCastleBridge00"
+    ],
+    [
+     "Player_Adult",
+     "SE_Player_Adult_FootStep_HeavyBoots_Land_GanonCastleBridge01"
+    ],
+    [
+     "Player_Adult",
+     "SE_Player_Adult_FootStep_HeavyBoots_Land_GanonCastleBridge02"
+    ],
+    [
+     "Player_Adult",
+     "SE_Player_Adult_FootStep_HeavyBoots_Land_Grass00"
+    ],
+    [
+     "Player_Adult",
+     "SE_Player_Adult_FootStep_HeavyBoots_Land_Grass01"
+    ],
+    [
+     "Player_Adult",
+     "SE_Player_Adult_FootStep_HeavyBoots_Land_Grass02"
+    ],
+    [
+     "Player_Adult",
+     "SE_Player_Adult_FootStep_HeavyBoots_Land_Sand00"
+    ],
+    [
+     "Player_Adult",
+     "SE_Player_Adult_FootStep_HeavyBoots_Land_Sand01"
+    ],
+    [
+     "Player_Adult",
+     "SE_Player_Adult_FootStep_HeavyBoots_Land_Sand02"
+    ],
+    [
+     "Player_Adult",
+     "SE_Player_Adult_FootStep_HeavyBoots_Land_Snow00"
+    ],
+    [
+     "Player_Adult",
+     "SE_Player_Adult_FootStep_HeavyBoots_Land_Snow01"
+    ],
+    [
+     "Player_Adult",
+     "SE_Player_Adult_FootStep_HeavyBoots_Land_Snow02"
+    ],
+    [
+     "Player_Adult",
+     "SE_Player_Adult_FootStep_HeavyBoots_Land_Soil00"
+    ],
+    [
+     "Player_Adult",
+     "SE_Player_Adult_FootStep_HeavyBoots_Land_Soil01"
+    ],
+    [
+     "Player_Adult",
+     "SE_Player_Adult_FootStep_HeavyBoots_Land_Soil02"
+    ],
+    [
+     "Player_Adult",
+     "SE_Player_Adult_FootStep_HeavyBoots_Land_Stone00"
+    ],
+    [
+     "Player_Adult",
+     "SE_Player_Adult_FootStep_HeavyBoots_Land_Stone01"
+    ],
+    [
+     "Player_Adult",
+     "SE_Player_Adult_FootStep_HeavyBoots_Land_Stone02"
+    ],
+    [
+     "Player_Adult",
+     "SE_Player_Adult_FootStep_HeavyBoots_Land_StoneLight00"
+    ],
+    [
+     "Player_Adult",
+     "SE_Player_Adult_FootStep_HeavyBoots_Land_StoneLight01"
+    ],
+    [
+     "Player_Adult",
+     "SE_Player_Adult_FootStep_HeavyBoots_Land_StoneLight02"
+    ],
+    [
+     "Player_Adult",
+     "SE_Player_Adult_FootStep_HeavyBoots_Land_WireNet00"
+    ],
+    [
+     "Player_Adult",
+     "SE_Player_Adult_FootStep_HeavyBoots_Land_WireNet01"
+    ],
+    [
+     "Player_Adult",
+     "SE_Player_Adult_FootStep_HeavyBoots_Land_WireNet02"
+    ],
+    [
+     "Player",
+     "SE_Player_Adult_FootStep_HeavyBoots_Run00"
+    ],
+    [
+     "Player",
+     "SE_Player_Adult_FootStep_HeavyBoots_Run01"
+    ],
+    [
+     "Player",
+     "SE_Player_Adult_FootStep_HeavyBoots_Run02"
+    ],
+    [
+     "Player",
+     "SE_Player_Adult_FootStep_HeavyBoots_Run03"
+    ]
+   ]
+  },
+  "boomerang": {
+   "label": "Boomerang Throw",
+   "category": "items",
+   "entries": [
+    [
+     "Item_Boomerang",
+     "SE_Item_Boomerang_Flying00"
+    ],
+    [
+     "Item_Boomerang",
+     "SE_Item_Boomerang_Flying_Water_00"
+    ]
+   ]
+  },
+  "hookshot_chain": {
+   "label": "Hookshot Chain",
+   "category": "items",
+   "entries": [
+    [
+     "Weapon_Range_Hookshot",
+     "SE_Weapon_Range_HookShot_LaunchChainLoop"
+    ]
+   ]
+  },
+  "arrow": {
+   "label": "Arrow Shot",
+   "category": "items",
+   "entries": [
+    [
+     "NormalArrow",
+     "SE_NormalArrow_Shoot"
+    ]
+   ]
+  },
+  "magic_arrow": {
+   "label": "Magic Arrow Shot",
+   "category": "items",
+   "entries": [
+    [
+     "Weapon_Range_Bow",
+     "SE_Weapon_FireArrow_Shoot00"
+    ],
+    [
+     "Weapon_Range_Bow",
+     "SE_Weapon_IceArrow_Shoot00"
+    ],
+    [
+     "Weapon_Range_Bow",
+     "SE_Weapon_LightArrow_Shoot00"
+    ]
+   ]
+  },
+  "slingshot": {
+   "label": "Slingshot Shot",
+   "category": "items",
+   "entries": [
+    [
+     "Weapon_Range_SlingShot",
+     "SE_Weapon_Range_SlingShot_Release_00"
+    ]
+   ]
+  },
+  "bombchu": {
+   "label": "Bombchu",
+   "category": "items",
+   "entries": [
+    [
+     "Item_Bombchu",
+     "SE_Item_BombChu_Move00"
+    ]
+   ]
+  },
+  "bomb_explosion": {
+   "label": "Bomb Explosion",
+   "category": "items",
+   "entries": [
+    [
+     "Item_Bomb",
+     "SE_Item_Bomb_Explosion00"
+    ],
+    [
+     "Item_Bombchu",
+     "SE_Item_Bomb_Explosion00"
+    ],
+    [
+     "Item_Bomb",
+     "SE_Item_Bomb_Explosion01"
+    ],
+    [
+     "Item_Bombchu",
+     "SE_Item_Bomb_Explosion01"
+    ],
+    [
+     "Item_Bomb",
+     "SE_Item_Bomb_Explosion_PoisonBog00"
+    ],
+    [
+     "Item_Bombchu",
+     "SE_Item_Bomb_Explosion_PoisonBog00"
+    ],
+    [
+     "Item_Bomb",
+     "SE_Item_Bomb_Explosion_PoisonBog01"
+    ],
+    [
+     "Item_Bombchu",
+     "SE_Item_Bomb_Explosion_PoisonBog01"
+    ],
+    [
+     "Item_Bomb",
+     "SE_Item_Bomb_Explosion_Water00"
+    ],
+    [
+     "Item_Bombchu",
+     "SE_Item_Bomb_Explosion_Water00"
+    ],
+    [
+     "Item_Bomb",
+     "SE_Item_Bomb_Explosion_Water01"
+    ],
+    [
+     "Item_Bombchu",
+     "SE_Item_Bomb_Explosion_Water01"
+    ]
+   ]
+  },
+  "navi_overworld": {
+   "label": "Navi Overworld",
+   "category": "voices",
+   "entries": [
+    [
+     "NV_EUde_Custom_Navi",
+     "NV_EUde_Custom_Navi_Attention00"
+    ],
+    [
+     "NV_EUde_Custom_Navi",
+     "NV_EUde_Custom_Navi_Attention01"
+    ],
+    [
+     "NV_EUde_Custom_Navi",
+     "NV_EUde_Custom_Navi_Attention02"
+    ],
+    [
+     "NV_EUde_Custom_Navi",
+     "NV_EUde_Custom_Navi_Attention03"
+    ],
+    [
+     "NV_EUde_Custom_Navi",
+     "NV_EUde_Custom_Navi_Attention04"
+    ],
+    [
+     "NV_EUes_Custom_Navi",
+     "NV_EUes_Custom_Navi_Attention00"
+    ],
+    [
+     "NV_EUes_Custom_Navi",
+     "NV_EUes_Custom_Navi_Attention01"
+    ],
+    [
+     "NV_EUes_Custom_Navi",
+     "NV_EUes_Custom_Navi_Attention02"
+    ],
+    [
+     "NV_EUes_Custom_Navi",
+     "NV_EUes_Custom_Navi_Attention03"
+    ],
+    [
+     "NV_EUes_Custom_Navi",
+     "NV_EUes_Custom_Navi_Attention04"
+    ],
+    [
+     "NV_EUfr_Custom_Navi",
+     "NV_EUfr_Custom_Navi_Attention00"
+    ],
+    [
+     "NV_EUfr_Custom_Navi",
+     "NV_EUfr_Custom_Navi_Attention01"
+    ],
+    [
+     "NV_EUfr_Custom_Navi",
+     "NV_EUfr_Custom_Navi_Attention02"
+    ],
+    [
+     "NV_EUfr_Custom_Navi",
+     "NV_EUfr_Custom_Navi_Attention03"
+    ],
+    [
+     "NV_EUfr_Custom_Navi",
+     "NV_EUfr_Custom_Navi_Attention04"
+    ],
+    [
+     "NV_EUit_Custom_Navi",
+     "NV_EUit_Custom_Navi_Attention00"
+    ],
+    [
+     "NV_EUit_Custom_Navi",
+     "NV_EUit_Custom_Navi_Attention01"
+    ],
+    [
+     "NV_EUit_Custom_Navi",
+     "NV_EUit_Custom_Navi_Attention02"
+    ],
+    [
+     "NV_EUit_Custom_Navi",
+     "NV_EUit_Custom_Navi_Attention03"
+    ],
+    [
+     "NV_EUit_Custom_Navi",
+     "NV_EUit_Custom_Navi_Attention04"
+    ],
+    [
+     "NV_JPja_Custom_Navi",
+     "NV_JPja_Custom_Navi_Attention00"
+    ],
+    [
+     "NV_JPja_Custom_Navi",
+     "NV_JPja_Custom_Navi_Attention01"
+    ],
+    [
+     "NV_JPja_Custom_Navi",
+     "NV_JPja_Custom_Navi_Attention02"
+    ],
+    [
+     "NV_JPja_Custom_Navi",
+     "NV_JPja_Custom_Navi_Attention03"
+    ],
+    [
+     "NV_JPja_Custom_Navi",
+     "NV_JPja_Custom_Navi_Attention04"
+    ],
+    [
+     "NV_USen_Custom_Navi",
+     "NV_USen_Custom_Navi_Attention00"
+    ],
+    [
+     "NV_USen_Custom_Navi",
+     "NV_USen_Custom_Navi_Attention01"
+    ],
+    [
+     "NV_USen_Custom_Navi",
+     "NV_USen_Custom_Navi_Attention02"
+    ],
+    [
+     "NV_USen_Custom_Navi",
+     "NV_USen_Custom_Navi_Attention03"
+    ],
+    [
+     "NV_USen_Custom_Navi",
+     "NV_USen_Custom_Navi_Attention04"
+    ],
+    [
+     "NV_USes_Custom_Navi",
+     "NV_USes_Custom_Navi_Attention00"
+    ],
+    [
+     "NV_USes_Custom_Navi",
+     "NV_USes_Custom_Navi_Attention01"
+    ],
+    [
+     "NV_USes_Custom_Navi",
+     "NV_USes_Custom_Navi_Attention02"
+    ],
+    [
+     "NV_USes_Custom_Navi",
+     "NV_USes_Custom_Navi_Attention03"
+    ],
+    [
+     "NV_USes_Custom_Navi",
+     "NV_USes_Custom_Navi_Attention04"
+    ],
+    [
+     "NV_USpt_Custom_Navi",
+     "NV_USpt_Custom_Navi_Attention00"
+    ],
+    [
+     "NV_USpt_Custom_Navi",
+     "NV_USpt_Custom_Navi_Attention01"
+    ],
+    [
+     "NV_USpt_Custom_Navi",
+     "NV_USpt_Custom_Navi_Attention02"
+    ],
+    [
+     "NV_USpt_Custom_Navi",
+     "NV_USpt_Custom_Navi_Attention03"
+    ],
+    [
+     "NV_USpt_Custom_Navi",
+     "NV_USpt_Custom_Navi_Attention04"
+    ]
+   ]
+  },
+  "navi_enemy": {
+   "label": "Navi Enemy",
+   "category": "voices",
+   "entries": [
+    [
+     "NV_EUde_Custom_Navi",
+     "NV_EUde_Custom_Navi_LockOnEnemy00"
+    ],
+    [
+     "NV_EUde_Custom_Navi",
+     "NV_EUde_Custom_Navi_LockOnEnemy01"
+    ],
+    [
+     "NV_EUde_Custom_Navi",
+     "NV_EUde_Custom_Navi_LockOnEnemy02"
+    ],
+    [
+     "NV_EUes_Custom_Navi",
+     "NV_EUes_Custom_Navi_LockOnEnemy00"
+    ],
+    [
+     "NV_EUes_Custom_Navi",
+     "NV_EUes_Custom_Navi_LockOnEnemy01"
+    ],
+    [
+     "NV_EUes_Custom_Navi",
+     "NV_EUes_Custom_Navi_LockOnEnemy02"
+    ],
+    [
+     "NV_EUfr_Custom_Navi",
+     "NV_EUfr_Custom_Navi_LockOnEnemy00"
+    ],
+    [
+     "NV_EUfr_Custom_Navi",
+     "NV_EUfr_Custom_Navi_LockOnEnemy01"
+    ],
+    [
+     "NV_EUfr_Custom_Navi",
+     "NV_EUfr_Custom_Navi_LockOnEnemy02"
+    ],
+    [
+     "NV_EUit_Custom_Navi",
+     "NV_EUit_Custom_Navi_LockOnEnemy00"
+    ],
+    [
+     "NV_EUit_Custom_Navi",
+     "NV_EUit_Custom_Navi_LockOnEnemy01"
+    ],
+    [
+     "NV_EUit_Custom_Navi",
+     "NV_EUit_Custom_Navi_LockOnEnemy02"
+    ],
+    [
+     "NV_JPja_Custom_Navi",
+     "NV_JPja_Custom_Navi_LockOnEnemy00"
+    ],
+    [
+     "NV_JPja_Custom_Navi",
+     "NV_JPja_Custom_Navi_LockOnEnemy01"
+    ],
+    [
+     "NV_JPja_Custom_Navi",
+     "NV_JPja_Custom_Navi_LockOnEnemy02"
+    ],
+    [
+     "NV_USen_Custom_Navi",
+     "NV_USen_Custom_Navi_LockOnEnemy00"
+    ],
+    [
+     "NV_USen_Custom_Navi",
+     "NV_USen_Custom_Navi_LockOnEnemy01"
+    ],
+    [
+     "NV_USen_Custom_Navi",
+     "NV_USen_Custom_Navi_LockOnEnemy02"
+    ],
+    [
+     "NV_USes_Custom_Navi",
+     "NV_USes_Custom_Navi_LockOnEnemy00"
+    ],
+    [
+     "NV_USes_Custom_Navi",
+     "NV_USes_Custom_Navi_LockOnEnemy01"
+    ],
+    [
+     "NV_USes_Custom_Navi",
+     "NV_USes_Custom_Navi_LockOnEnemy02"
+    ],
+    [
+     "NV_USpt_Custom_Navi",
+     "NV_USpt_Custom_Navi_LockOnEnemy00"
+    ],
+    [
+     "NV_USpt_Custom_Navi",
+     "NV_USpt_Custom_Navi_LockOnEnemy01"
+    ],
+    [
+     "NV_USpt_Custom_Navi",
+     "NV_USpt_Custom_Navi_LockOnEnemy02"
+    ],
+    [
+     "Npc_Navi",
+     "SE_Navi_LockOnEnemy"
+    ]
+   ]
+  },
+  "horse": {
+   "label": "Horse",
+   "category": "voices",
+   "entries": [
+    [
+     "Animal_Epona_Adult",
+     "SE_Horse_Neigh_00"
+    ],
+    [
+     "Animal_Epona_Adult",
+     "SE_Horse_Neigh_Far_00"
+    ],
+    [
+     "Animal_Epona_Child",
+     "SE_HorseChd_Vo_Far_Neigh_00"
+    ],
+    [
+     "Animal_Epona_Child",
+     "SE_HorseChd_Vo_Neigh_00"
+    ],
+    [
+     "Animal_Horse",
+     "SE_HorseCmn_Vo_Neigh_00"
+    ]
+   ]
+  },
+  "cucco": {
+   "label": "Cucco",
+   "category": "voices",
+   "entries": [
+    [
+     "Animal_Cucco",
+     "SE_Animal_Cucco_Cry01"
+    ],
+    [
+     "Animal_Cucco",
+     "SE_Animal_Cucco_Cry02"
+    ],
+    [
+     "Animal_Cucco",
+     "SE_Animal_Cucco_Cry03"
+    ],
+    [
+     "Item_AlarmCucco",
+     "SE_Animal_Cucco_Cry03"
+    ],
+    [
+     "Item_PocketCucco",
+     "SE_Animal_Cucco_Cry03"
+    ],
+    [
+     "Animal_Cucco",
+     "SE_Animal_Cucco_Cry04"
+    ],
+    [
+     "Item_AlarmCucco",
+     "SE_Animal_Cucco_Cry04"
+    ],
+    [
+     "Item_PocketCucco",
+     "SE_Animal_Cucco_Cry04"
+    ],
+    [
+     "Animal_Cucco",
+     "SE_Animal_Cucco_Cry05"
+    ],
+    [
+     "Animal_FlockCucco",
+     "SE_Animal_Cucco_Cry06"
+    ]
+   ]
+  },
+  "daybreak": {
+   "label": "Daybreak",
+   "category": "misc",
+   "entries": [
+    [
+     "ExpressionSound",
+     "SE_Sys_MorningBreaks00_Srnd"
+    ]
+   ]
+  },
+  "nightfall": {
+   "label": "Nightfall",
+   "category": "misc",
+   "entries": [
+    [
+     "ExpressionSound",
+     "SE_Sys_NightFalls00_Srnd"
+    ]
+   ]
+  },
+  "menu_cursor": {
+   "label": "Menu Cursor",
+   "category": "misc",
+   "entries": [
+    [
+     "UI_Static.Product.111",
+     "SE_Sys_Cursor00"
+    ],
+    [
+     "UI_Static.Product.111",
+     "SE_Sys_SysMenu_Cursor00"
+    ]
+   ]
+  },
+  "menu_select": {
+   "label": "Menu Select",
+   "category": "misc",
+   "entries": [
+    [
+     "UI_Static.Product.111",
+     "SE_Sys_SysMenu_DecideL00"
+    ],
+    [
+     "UI_Static.Product.111",
+     "SE_Sys_SysMenu_DecideS00"
+    ]
+   ]
+  },
+  "low_hp": {
+   "label": "Low HP",
+   "category": "misc",
+   "entries": [
+    [
+     "Player",
+     "SE_Sys_HeartAlert"
+    ]
+   ]
+  },
+  "silver_rupee": {
+   "label": "Silver Rupee Jingle",
+   "category": "misc",
+   "entries": [
+    [
+     "Obj_RupeeToken_Silver",
+     "SE_Obj_TokenSilver_Get00"
+    ],
+    [
+     "Obj_RupeeToken_Silver",
+     "SE_Obj_TokenSilver_Get01"
+    ],
+    [
+     "Obj_RupeeToken_Silver",
+     "SE_Obj_TokenSilver_Get02"
+    ],
+    [
+     "Obj_RupeeToken_Silver",
+     "SE_Obj_TokenSilver_Get03"
+    ],
+    [
+     "Obj_RupeeToken_Silver",
+     "SE_Obj_TokenSilver_Get04"
+    ]
+   ]
+  },
+  "refill": {
+   "label": "Get Refill",
+   "category": "misc",
+   "entries": [
+    [
+     "UI_Static.Product.111",
+     "SE_Sys_HeartRecover00"
+    ],
+    [
+     "UI_Static.Product.111",
+     "SE_Sys_MagicRecover00"
+    ]
+   ]
+  }
+ }
+}

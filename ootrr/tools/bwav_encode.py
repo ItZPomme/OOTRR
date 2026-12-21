@@ -17,7 +17,7 @@ from pathlib import Path
 from .. import audio
 from ..formats import bwav
 
-AUDIO = (".wav", ".wave", ".mp3", ".ogg", ".flac", ".m4a", ".opus")
+AUDIO = audio.EXTENSIONS
 
 
 def convert(src: Path, dst: Path, loop_start: float | None = None, loop_end: float | None = None) -> str:

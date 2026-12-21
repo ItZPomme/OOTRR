@@ -128,11 +128,18 @@ choices are saved with the app and also used by multiworld and Archipelago build
 **Custom songs**: the tab's *Files…* and *Folder…* buttons take `.bwav` files (the game's stream format: stereo
 DSP-ADPCM), audio files (WAV, **MP3**, OGG, FLAC, M4A, Opus: converted on the way, through PyAV, installed with the
 app) and N64 music packs (`.ootrs`, `.mmrs`, `.zseq`: the app asks once for your Ocarina of Time / Majora's Mask ROM,
-keeps its path and plays the notes with the game's instruments) and add them to the list; `python -m ootrr.tools.bwav_encode SONG.wav`
+keeps its path and plays the notes with the game's instruments; fanfares, ocarina-song jingles and sound effects of
+a pack are left out, they are not songs) and add them to the list; `python -m ootrr.tools.bwav_encode SONG.wav`
 converts a song yourself (loop points with `--loop-start` / `--loop-end`, MP3 / OGG / FLAC need PyAV or `ffmpeg`). A custom
 song plays on the zone's main layer (the zone's other layers are silent), so zones made of several layers (Deku Tree,
 dungeons) may be silent in some rooms. On the command line: `--music-theme kokiri_day=custom:Song.bwav`
 (`--music-folder` names the folder). No song is bundled: everyone imports their own.
+**Sound effects**: the app's **Sounds** tab lists the sounds of the OoT Randomizer's options (items, voices, misc: Hover /
+Iron Boots, Boomerang, Hookshot chain, arrows, Slingshot, Bombchu, bomb explosion, Navi, horse, Cucco, Daybreak, Nightfall,
+menu cursor / select, Low HP, Silver Rupee jingle, refills). Each one can play another sound of the game, a random one of
+its category or a file of yours (*Files…*: WAV, MP3, OGG, FLAC, M4A, BWAV); like the music it changes neither the seed nor
+the race hash. Command line: `--sound SOUND=random|vanilla|OTHER|custom:FILE` (`--list-sounds`). Validated in game with test swaps
+(menu and gameplay sounds).
 **N64 music packs** (`.ootrs`, `.mmrs`, `.zseq` from the OoT / MM randomizers): `python -m ootrr.tools.n64_to_bwav
 PACK_FOLDER -o OUT_FOLDER` converts a whole pack to BWAV (add `--wav` to also get a WAV of each song to listen to), then
 import `OUT_FOLDER` in the Music tab. A sequence holds notes, not audio: add `--rom oot.z64` (your own Ocarina of Time NTSC-U 1.0 ROM,

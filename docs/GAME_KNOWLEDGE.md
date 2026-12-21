@@ -1752,6 +1752,23 @@ checked against Ship (by ear, and by comparing spectrograms of a recording); use
   missing ones, which the synthesiser plays instead.
 - The OoT ROM's audio tables sit in the decompressed `code` file at +0x1026A0 (soundfonts), +0x1031C0 (sample banks).
 
+### Sound effects (2026-12-21) **[files]**
+
+- Sound effects are **not** in `BGM_Static.bars`: each actor or menu has its own `Sound/Resource/<name>.bars.zs` (1152 files;
+  `Animal_Cucco`, `UI_Static.Product.111`, `Player_Adult`, `NV_USen_Custom_Navi`...), compressed **without** a dictionary.
+  An entry is an AMTA block (holds the name, e.g. `SE_Animal_Cucco_Cry02`) and a BWAV block. 8474 `SE_*` and 8922 `NV_*`
+  (voices, one archive per language) sounds.
+- A **short** sound is whole in its block (BWAV header flag `0xC` = 0). A **long** one keeps its first 14336 samples
+  there (flag = 1, second sample count of every channel = 14336, then the first 8192 bytes of each channel one after the
+  other; the data offsets in the header stay those of the whole file) and the rest is streamed from
+  `Sound/Resource/Stream/<name>.bwav` (the full BWAV, its first 8192 bytes equal the block's).
+- The `.bars` can be kept at its size: a sound plays another one by writing the other's block (cut to fit when it is
+  too long for a short slot) and, for a long one, its stream file under the first name. `ootrr/sounds.py`.
+- The entries of the OoT Randomizer's options (`data/sounds.json`): Items (Hover / Iron Boots, Boomerang, Hookshot chain,
+  arrows, Slingshot, Bombchu, bomb explosion), Voices (Navi, horse, Cucco), Misc (Daybreak `SE_Sys_MorningBreaks00_Srnd`,
+  Nightfall, menu cursor / select, Low HP `SE_Sys_HeartAlert`, Silver Rupee `SE_Obj_TokenSilver_Get`, refills). The
+  ocarina notes are the `Ocarina_A`..`HighF` streams (not moved yet). **Which sound plays when is not validated in game.**
+
 ### BWAV layout and custom songs (2026-12-21)
 
 Verified on the 150 shuffled streams (all stereo, 48 kHz, DSP-ADPCM): file header `BWAV`, `0xFEFF`, version 1, a CRC32

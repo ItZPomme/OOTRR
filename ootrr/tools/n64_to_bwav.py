@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import multiprocessing
+import re
 import sys
 import wave
 import zipfile
@@ -38,6 +39,45 @@ def read_sequence(path: Path) -> bytes:
         if not names:
             raise ValueError("no sequence in the archive")
         return pack.read(names[0])
+
+
+# MMR categories of the jingles: fanfares, game over, item and ocarina songs, sound effects (all short, never looping)
+JINGLE_CATEGORIES = {8, 9, 10, 108, 109, 120, 121, 177}
+SHORT_JINGLE_SECONDS = 45
+
+
+def is_jingle(path: Path, sequence: bytes | None = None) -> bool:
+    """True for a file that is not a song: a fanfare, the jingle of an ocarina song, a sound effect. They are told by the
+    pack's own label (the type line of an .ootrs `.meta`, the categories of an .mmrs or a .zseq name), else by their
+    shape: a sequence that never loops and lasts under 45 seconds."""
+    suffix = path.suffix.lower()
+    try:
+        if suffix == ".ootrs":
+            with zipfile.ZipFile(path) as pack:
+                meta = next((n for n in pack.namelist() if n.lower().endswith(".meta")), None)
+                lines = pack.read(meta).decode("utf-8", "replace").splitlines() if meta else []
+            kind = lines[2].strip().lower() if len(lines) > 2 else ""
+            if kind in ("fanfare", "ocarinasong"):
+                return True
+            if kind == "bgm":
+                return False
+        elif suffix in (".mmrs", ".zseq"):
+            if suffix == ".mmrs":
+                with zipfile.ZipFile(path) as pack:
+                    text = pack.read("categories.txt").decode("utf-8", "replace")
+                cats = [int(x) for x in re.split("[,-]", text) if x.strip().isdigit()]
+            else:
+                found = re.match(r".*_[0-9A-Fa-f]+_([0-9\-]+)$", path.stem)
+                cats = [int(x) for x in found.group(1).split("-")] if found else []
+            if cats:
+                return set(cats) <= JINGLE_CATEGORIES
+    except (OSError, KeyError, zipfile.BadZipFile):
+        pass
+    try:  # no label: by its shape
+        song = n64seq.parse(sequence if sequence is not None else read_sequence(path))
+        return not song.loops and float(n64synth.seconds(song)(song.length)) < SHORT_JINGLE_SECONDS
+    except Exception:
+        return False
 
 
 _ROMS: dict[Path, n64rom.Rom] = {}
@@ -199,6 +239,8 @@ def main(argv=None) -> int:
                     help="multiplies how long notes take to fade out after they end (default %(default)s: the game's "
                          "own durations)")
     ap.add_argument("--wav", action="store_true", help="also write a WAV of each song, to listen to it anywhere")
+    ap.add_argument("--with-jingles", action="store_true",
+                    help="also convert fanfares, ocarina-song jingles and sound effects (skipped by default: not songs)")
     ap.add_argument("--own-banks-only", action="store_true",
                     help="only the songs that bring their own soundfont (.zbank)")
     ap.add_argument("--force", action="store_true", help="convert again what is already in the output folder")
@@ -207,6 +249,11 @@ def main(argv=None) -> int:
         files = sorted(p for p in args.source.rglob("*") if p.suffix.lower() in EXTENSIONS)
         if args.own_banks_only:
             files = [p for p in files if font_number(p) is None and _own_bank(p) is not None]
+        if not args.with_jingles:
+            songs = [p for p in files if not is_jingle(p)]
+            if len(songs) != len(files):
+                print(f"{len(files) - len(songs)} fanfare(s) / sound effect(s) left out (not songs; --with-jingles keeps them)")
+            files = songs
         jobs = [(p, args.out / p.relative_to(args.source).with_suffix(".bwav"), args.max_seconds, args.wav, args.rom, args.release_scale) for p in files]
     else:
         jobs = [(args.source, args.out / args.source.with_suffix(".bwav").name, args.max_seconds, args.wav, args.rom, args.release_scale)]
