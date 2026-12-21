@@ -223,5 +223,17 @@ class MusicTest(unittest.TestCase):
             music.check_mode("random")
 
 
+class RandomCustomTest(unittest.TestCase):
+    def test_random_themes_can_play_the_players_songs(self):
+        themes = ["a", "b", "c", "d"]
+        songs = [f"custom:s{i}.bwav" for i in range(40)]
+        drawn = music.draw_custom("seed", themes, songs)
+        self.assertEqual(drawn, music.draw_custom("seed", themes, songs))
+        self.assertGreaterEqual(len(drawn), 3)  # 40 songs against 4 of the game's: nearly every theme
+        self.assertEqual(len(set(drawn.values())), len(drawn))  # a song plays once
+        self.assertEqual(music.draw_custom("seed", themes, []), {})
+        self.assertEqual(music.draw_custom("seed", [], songs), {})
+
+
 if __name__ == "__main__":
     unittest.main()

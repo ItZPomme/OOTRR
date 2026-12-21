@@ -258,6 +258,21 @@ def draw(seed: int | str, available: set[str] | None = None, choices: dict[str, 
     return mapping
 
 
+def draw_custom(seed: int | str, themes: list[str], songs: list[str]) -> dict[str, str]:
+    """{theme: "custom:" song} for the themes left at RANDOM: the player's songs count like the game's own. Each song of
+    the game or of the folder is as likely as another, so a big folder takes most of the themes; a song plays once."""
+    songs = list(songs)
+    if not songs or not themes:
+        return {}
+    rng = random.Random(f"music:custom:{seed}")
+    chance = len(songs) / (len(songs) + len(themes))  # this theme's song is one of len(themes) game songs
+    result: dict[str, str] = {}
+    for theme in rng.sample(themes, len(themes)):
+        if songs and rng.random() < chance:
+            result[theme] = songs.pop(rng.randrange(len(songs)))
+    return result
+
+
 def streams_of(mapping: dict[str, str], custom: dict[str, str] | None = None) -> dict[str, str | None]:
     """{stream: stream whose song it plays, or None for silence} for a draw: intros go to intros, layers to layers
     in order (a layer with no counterpart is silent, a theme's extra layers are not used). `custom` {theme: "custom:"
@@ -383,7 +398,13 @@ def write(romfs: Path, out_romfs: Path, codec, mode: str, seed: int | str,
     present = {n for n in [*all_streams(), SILENCE_TEMPLATE] if (romfs / stream_file(n)).is_file() and n in headers}
     mapping = draw(seed, present, choices, RANDOM if mode == "shuffle" else ORIGINAL)
     wanted = {t: c for t, c in choices.items() if is_custom(c) and set(THEMES[t].streams) <= present}
-    custom, report = load_custom(custom_folder or custom_dir(), set(wanted.values()))
+    default = RANDOM if mode == "shuffle" else ORIGINAL
+    drawn = draw_custom(seed, [t for t in THEMES if set(THEMES[t].streams) <= present and t not in wanted
+                               and choices.get(t, default) == RANDOM], custom_songs(custom_folder))
+    custom, report = load_custom(custom_folder or custom_dir(), set(wanted.values()) | set(drawn.values()))
+    wanted.update({t: c for t, c in drawn.items() if c in custom})  # a drawn song that cannot be used leaves the theme as is
+    for theme in wanted:
+        mapping.pop(theme, None)
     streams = streams_of(mapping, {t: c for t, c in wanted.items() if c in custom})
     if not streams:
         return report + ["music: nothing to move"]
