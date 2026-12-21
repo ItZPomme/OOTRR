@@ -122,6 +122,11 @@ PARTS = {
     "bomb": Part("Bombs", "Bombs", ("Mt_Obj_Bomb_Alb",), (200.0, 275.0)),
     "bombchu": Part("Bombchu (blue)", "Bombchu (blue)", ("Mt_Item_Bombchu_Alb",), (200.0, 275.0)),
     "bombchu_body": Part("Bombchu (yellow)", "Bombchu (yellow)", ("Mt_Item_Bombchu_Alb",), (30.0, 65.0), 0.4),
+    # the Bunny Hood's albedo (its own texture, used by the worn, shop and NPC models): the yellow-green fur and
+    # the pale tan edges, then the orange parts (the dark eyes and inner ear keep theirs)
+    "bunny_hood": Part("Bunny Hood (fur)", "Bunny Hood: fur", ("Mt_Body_Armor_Child_Mask_Bunny_Alb",), (30.0, 80.0)),
+    "bunny_hood_trim": Part("Bunny Hood (orange)", "Bunny Hood: orange parts", ("Mt_Body_Armor_Child_Mask_Bunny_Alb",),
+                            (340.0, 29.0), 0.4),
     "spin_attack": _effect("Spin Attack", "Spin Attack (release)", "Ply_Attack_Rotation_*"),
     "spin_charge": _effect("Spin charge", "Spin Attack charge (first level)", "Ply_ChargeLv2_*"),
     "spin_charge_full": _effect("Great Spin charge", "Spin Attack charge (second level)", "Ply_ChargeLv3_*"),
