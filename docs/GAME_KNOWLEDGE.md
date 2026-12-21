@@ -2133,3 +2133,13 @@ bosses are not tried.
   `Get_StoneOfWater_IsAfter_Step06_Exp` (the letter) is false (`ModBuilder._write_king_zora_schedule`): the base
   schedule's own entries suggest that a later one wins. He stays in place with the letter not shown **[game]**
   (2026-12-20); his moving once it is shown is not tried.
+
+## Title logo
+
+- The logo is a texture, not text: `Logo_USEU_00` (ASTC 4x4, 1664x1280, gold foil) in
+  `UI/Layout2Archive/Title.Product.100.Nin_Ounce_NVN2.bntx.zs`, with halo / shine textures next to it (`Logo_GlowL/S_*`,
+  `Logo_Text_*`, `Logo_Effect_*`); one set per language group (`USEU`, `JPja`, `CNzh`, `TWzh`, `KRko`). No font exists.
+- `ootrr/title_logo.py` writes "RANDOMIZER" under "OCARINA OF TIME" (letters cut from the texture, a drawn Z, soft
+  shadow). **[files]** decoded and checked on the written texture; not yet seen in game. The halo / shine textures
+  do not know the new word. Other languages keep their logo.
+

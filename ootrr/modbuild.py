@@ -12,7 +12,7 @@ import re
 import shutil
 import struct
 from pathlib import Path
-from . import chests as chest_looks, child_ice, cosmetics, pot_tint
+from . import chests as chest_looks, child_ice, cosmetics, pot_tint, title_logo
 
 from .formats.zs import ZsCodec, zstandard  # vérifie la présence de zstandard avec un message clair
 from .formats.byml import byml_version, read_byml, write_byml
@@ -5015,6 +5015,7 @@ class ModBuilder:
         report += self._write_ap_model(out_romfs)
         report += self._write_child_ice_walk(out_romfs)
         report += cosmetics.write(self.romfs, out_romfs, self.codec, self.restbl, self.colours)
+        report += title_logo.write(self.romfs, out_romfs, self.codec)
         for table, rows in boss_rooms.table_rows(self.boss_rooms).items():
             rsdb_all.setdefault(table, {}).update(rows)
         for table, rows in boss_rooms.arrival_rows(self._reward_arrivals()).items():
