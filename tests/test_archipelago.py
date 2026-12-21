@@ -110,6 +110,16 @@ class OptionsTest(unittest.TestCase):
         self.assertEqual(ap_logic.yaml_value(specs["skulltula_max_reward"], "50"), "'50'")
         self.assertEqual(ap_logic.yaml_value(songs, "shuffle"), "shuffle")
 
+    def test_tricks_option(self):
+        """The tricks are a list in the YAML and come back as the setting's sorted string."""
+        spec = next(s for s in ap_logic.option_specs() if s["name"] == "tricks")
+        self.assertEqual(spec["kind"], "set")
+        self.assertEqual(spec["choices"], list(settings.tricks()))
+        self.assertEqual(ap_logic.yaml_value(spec, "lensless_wasteland,botw_lensless"),
+                         "[lensless_wasteland, botw_lensless]")
+        text = ap_logic.player_yaml("P", dict(settings.defaults(), tricks="botw_lensless,lensless_wasteland"))
+        self.assertIn("  tricks: [botw_lensless, lensless_wasteland]", text.splitlines())
+
     def test_specs(self):
         specs = ap_logic.option_specs()
         names = {s["name"] for s in specs}

@@ -48,7 +48,6 @@ NOT_OPTIONS = {
     "open_kakariko": False,  # settings.GAME_LOCKED
     "spawn_point": 0,  # internal, drawn by starting.resolve
     "start_with": "",  # Archipelago's own start_inventory option
-    "tricks": "",  # not offered as an option yet
     "precompleted_mask": 0,  # internal, drawn by starting.resolve from precompleted_dungeons
     "free_time_travel": True,  # see "Time travel" above
     "key_locations": "ground",  # not a choice any more (settings_ui.FORCED)
@@ -164,7 +163,13 @@ def option_specs() -> list[dict[str, Any]]:
         except KeyError:
             title = name.replace("_", " ").title()
         spec: dict[str, Any] = {"name": name, "default": default, "title": title, "doc": doc}
-        if allowed is bool:
+        if name == "tricks":  # a set of the names of data/tricks.json
+            spec["kind"] = "set"
+            spec["doc"] = "Tricks the logic may require. List the ones you accept, e.g. tricks: [lensless_wasteland]. See docs/TRICKS.md"
+            spec["default"] = []
+            spec["choices"] = list(settings_mod.tricks())
+            spec["labels"] = {k: t["title"] + ": " + t["description"] for k, t in settings_mod.tricks().items()}
+        elif allowed is bool:
             spec["kind"] = "toggle"
         elif allowed is int:
             spec["kind"] = "range"
@@ -192,6 +197,9 @@ def yaml_value(spec: Mapping[str, Any], value: Any) -> str:
     those that are numbers quoted (a bare number is a choice's index: `skulltula_max_reward: '50'`)."""
     if value is True or value is False:
         return "true" if value else "false"
+    if spec["kind"] == "set":  # the setting is one comma-separated string
+        names = value.split(",") if isinstance(value, str) else list(value)
+        return "[" + ", ".join(n.strip() for n in names if n.strip()) + "]"
     if spec["kind"] == "choice":
         value = ap_choice(value)
         if value.isdigit():
@@ -221,7 +229,11 @@ def _player_file(player: str, header: list[str], values: Mapping[str, Any], acce
     for spec in option_specs():
         lines.append("")
         lines.append(f"  # {spec['title']}: {spec['doc']}")
-        if spec["kind"] == "choice":
+        if spec["kind"] == "set":
+            lines.append("  #   a list of: " + ", ".join(spec["choices"]))
+            for value in spec["choices"]:
+                lines.append(f"  #   {value}: {spec['labels'][value]}")
+        elif spec["kind"] == "choice":
             for value in spec["choices"]:
                 lines.append(f"  #   {yaml_value(spec, value)}: {spec['labels'][str(value)]}")
         elif spec["kind"] == "range":

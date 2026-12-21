@@ -34,7 +34,7 @@ import zipfile
 from typing import Any, ClassVar
 
 from BaseClasses import CollectionState, Item, ItemClassification, Location, LocationProgressType, Region
-from Options import Choice, DeathLink, DefaultOnToggle, OptionError, PerGameCommonOptions, Range, Toggle
+from Options import Choice, DeathLink, DefaultOnToggle, OptionError, OptionSet, PerGameCommonOptions, Range, Toggle
 from worlds.AutoWorld import WebWorld, World
 
 CORE = "ootrr_core"
@@ -113,6 +113,9 @@ def _option_class(spec: dict[str, Any]) -> type:
     attrs: dict[str, Any] = {"__doc__": spec["doc"], "display_name": spec.get("title") or spec["name"]}
     if spec["kind"] == "toggle":
         return type(name, (DefaultOnToggle if spec["default"] else Toggle,), attrs)
+    if spec["kind"] == "set":
+        attrs.update(valid_keys=frozenset(spec["choices"]), default=frozenset())
+        return type(name, (OptionSet,), attrs)
     if spec["kind"] == "range":
         lo, hi = spec["range"]
         attrs.update(range_start=lo, range_end=hi, default=spec["default"])
@@ -175,8 +178,11 @@ class OoTRRWorld(World):
         values = {}
         for spec in OPTION_SPECS:
             option = getattr(self.options, spec["name"])
-            values[spec["name"]] = ap_logic.setting_choice(option.current_key) if spec["kind"] == "choice" else (
-                bool(option.value) if spec["kind"] == "toggle" else int(option.value))
+            if spec["kind"] == "set":
+                values[spec["name"]] = ",".join(sorted(option.value))
+            else:
+                values[spec["name"]] = ap_logic.setting_choice(option.current_key) if spec["kind"] == "choice" else (
+                    bool(option.value) if spec["kind"] == "toggle" else int(option.value))
         self.core_seed = self.random.getrandbits(32)
         full = self.options.accessibility.current_key == "full"
         try:
