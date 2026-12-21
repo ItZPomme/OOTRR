@@ -27,7 +27,7 @@ dungeon key settings) had the same fields without `small_keys` and `boss_keys`, 
 (OoTRR 0.8.0 to 0.12.0) without `fast_songs`,
 format 6 (first build of OoTRR 0.12.1) without `shuffle_shops` and `shop_prices`, format 7 (OoTRR 0.12.1) without
 `hints`, format 8 (OoTRR 0.13.0) without `free_scarecrow`, format 9 without `skulltula_reward_100`, format 10 without
-`shuffle_dungeon_entrances`, format 11 without the `shuffle_skulltulas` value `dungeons`, format 12 without `short_memory_game`, format 13 without `shuffle_pots`, format 14 without `unchecked_tint`, format 15 without `shuffle_crates`, `shuffle_grass` and `shuffle_rocks`, format 16 without the `hints` value `items_foolish`, format 17 without `precompleted_dungeons`, format 18 without `skulltula_max_reward`, format 19 without `cheap_great_fairies`, format 20 without `easy_fishing` (formats 2 to 19 also
+`shuffle_dungeon_entrances`, format 11 without the `shuffle_skulltulas` value `dungeons`, format 12 without `short_memory_game`, format 13 without `shuffle_pots`, format 14 without `unchecked_tint`, format 15 without `shuffle_crates`, `shuffle_grass` and `shuffle_rocks`, format 16 without the `hints` value `items_foolish`, format 17 without `precompleted_dungeons`, format 18 without `skulltula_max_reward`, format 19 without `cheap_great_fairies`, format 20 without `easy_fishing`, format 24 without `shuffle_bosses` (formats 2 to 19 also
 have the `open_forest` value `ask`, now read as `closed`).
 
 Hash symbols: the first 25 bits of the seed hash (`spoiler.seed_hash`, 10 hex digits, which covers the settings,
@@ -42,7 +42,7 @@ from typing import Any, NamedTuple
 
 from . import settings as settings_mod
 
-FORMAT = 24
+FORMAT = 25
 PREFIX = "R"
 ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"  # Crockford base 32 (no I, L, O, U)
 _READ_AS = {"I": "1", "L": "1", "O": "0"}
@@ -57,7 +57,8 @@ _READ_AS = {"I": "1", "L": "1", "O": "0"}
 # format 15 added unchecked_tint; format 16 added shuffle_crates, shuffle_grass and shuffle_rocks; format 17 added no
 # field, only the value "items_foolish" of hints; format 18 added precompleted_dungeons and removed the value "ask"
 # of open_forest (older strings read it as "closed", SHRUNK_VALUES); format 19 added skulltula_max_reward; format 20 added cheap_great_fairies; format 21 added easy_fishing; format 22 added ice_traps; format 23
-# added ignore_b_on_choices; format 24 added planted_beans, dampe_single_race and chest_appearance
+# added ignore_b_on_choices; format 24 added planted_beans, dampe_single_race and chest_appearance;
+# format 25 added shuffle_bosses
 FIELDS: tuple[str, ...] = (
     "accessibility", "adult_trade_sequence", "big_poe_count", "blue_fire_arrows", "bridge", "bridge_count",
     "complete_mask_quest", "cucco_count", "fast_bunny_hood", "free_time_travel", "logic", "logic_lens_required",
@@ -89,6 +90,7 @@ FIELDS: tuple[str, ...] = (
     "planted_beans",
     "dampe_single_race",
     "chest_appearance",
+    "shuffle_bosses",
 )
 # older formats still read (their missing settings keep the generator's defaults): format -> its fields
 OLD_FIELDS: dict[int, tuple[str, ...]] = {2: FIELDS[:FIELDS.index("gerudo_card")],
@@ -112,7 +114,8 @@ OLD_FIELDS: dict[int, tuple[str, ...]] = {2: FIELDS[:FIELDS.index("gerudo_card")
                                           20: FIELDS[:FIELDS.index("easy_fishing")],
                                           21: FIELDS[:FIELDS.index("ice_traps")],
                                           22: FIELDS[:FIELDS.index("ignore_b_on_choices")],
-                                          23: FIELDS[:FIELDS.index("planted_beans")]}
+                                          23: FIELDS[:FIELDS.index("planted_beans")],
+                                          24: FIELDS[:FIELDS.index("shuffle_bosses")]}
 # a setting that gained values: field -> (first format with them, number of values in the older formats)
 GROWN_VALUES: dict[str, tuple[int, int]] = {"shuffle_skulltulas": (12, 3), "hints": (17, 2)}
 # a setting that lost values: field -> (first format without them, the older formats' values, {old value: read as})

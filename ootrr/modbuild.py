@@ -4638,6 +4638,7 @@ class ModBuilder:
         start_flags : {nom de drapeau: valeur au début d'une nouvelle partie}
         event_changes : {flux d'événements: {ancien objet: nouvel objet}}"""
         out_romfs = Path(out_romfs)
+        self.short_scenes = bool(timeline_skips)  # skip_cutscenes=safe (boss_rooms: a fight starts without its scene)
         self.boss_skips = event_skips  # steps of the exit script a replaced boss scene must not bring back
         from .patch import pot_own_pickups
         self.pot_own = pot_own_pickups(pickups or {})
@@ -4889,6 +4890,9 @@ class ModBuilder:
             saved_bools = saved_bools + [LETTER_SHOWN_FLAG]
         if self.extra_bool_exps:
             bool_exps = {**(bool_exps or {}), **self.extra_bool_exps}
+        if self.boss_rooms:
+            bool_exps = {**(bool_exps or {}), **boss_rooms.bool_exps(self.boss_rooms)}
+            logic_patches = {**(logic_patches or {}), **boss_rooms.logic_patches(self.boss_rooms)}
         if start_flags or bool_exps or saved_ints or saved_bools:
             report += self._write_gamedata(start_flags or {}, out_romfs, bool_exps, saved_ints, saved_bools)
         if True:  # ERA_FLOW (épée Kokiri au changement d'époque) est toujours modifié

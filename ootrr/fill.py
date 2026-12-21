@@ -128,7 +128,7 @@ def _draw_bosses(world: World, rng: random.Random, starting_items: list[str]) ->
         state = State(world, everything).sweep(fixed)
         if state.beaten() and all(state.can_reach(world.locations[n])
                                   for door, guest in world.bosses.items() if door != guest
-                                  for n in bosses_mod.bosses()[guest]["locations"]):
+                                  for n in bosses_mod.bosses()[door]["locations"]):
             return
     raise FillError("no boss shuffle fits these settings")
 
@@ -228,19 +228,34 @@ def _attempt(world: World, rng: random.Random, starting_items: list[str] = ()) -
     return placements
 
 
+def prefill_fits(world: World, placements: dict[str, str], free_pool: list[str]) -> bool:
+    """Whether every shuffled location, boss reward and song can still be reached once the free pool is owned. Shuffled rewards may leave a
+    medallion behind what asks for it (the Shadow Temple's door and the Nocturne): the seed can be finished, but not
+    with everything reachable. The solo and multiworld fills see it at the end; Archipelago's fill does not."""
+    state = State(world, free_pool).sweep(placements)
+    skipped = {l.name for l in world.precompleted_locations()}
+    return all(state.can_reach(l) for l in world.locations.values()
+               if (l.shuffle or l.kind in ("reward", "song")) and l.name not in skipped)
+
+
 def prefill(world: World, rng: random.Random, starting_items: list[str] = (),
-            entrances: dict[str, str] | None = None) -> tuple[dict[str, str], list[Location], list[str]]:
+            entrances: dict[str, str] | None = None,
+            bosses: dict[str, str] | None = None) -> tuple[dict[str, str], list[Location], list[str]]:
     """Everything placed before the free pool: fixed locations, shuffled rewards and songs, plando, dungeon keys,
     maps and compasses. Returns (placements, shuffled locations, items of the pool left to place). Also used per
     world by the multiworld fill (`ootrr.multiworld`): these items always stay in their own world. `entrances`: a
-    dungeon entrance mapping already drawn (Archipelago's Universal Tracker replays the real seed's), not drawn again."""
+    dungeon entrance mapping already drawn (Archipelago's Universal Tracker replays the real seed's), not drawn again;
+    `bosses`: the same for the bosses."""
     no_logic = world.settings.get("logic") == "none"
     starting_items = list(starting_items)
     if entrances is None:
         _draw_entrances(world, rng, starting_items)
     else:
         world.set_entrances(entrances)
-    _draw_bosses(world, rng, starting_items)
+    if bosses is None:
+        _draw_bosses(world, rng, starting_items)
+    else:
+        world.set_bosses(bosses)
     plando = getattr(world, "plando", None) or {}  # location -> item chosen by the player (ootrr/plando.py)
     placements = {l.name: l.vanilla for l in world.fixed_locations()}
     pool = _pool_with_start_items(world, [*world.starting_with, *starting_items])
@@ -257,7 +272,7 @@ def prefill(world: World, rng: random.Random, starting_items: list[str] = (),
                 break
         else:
             if world.entrances or world.bosses:  # no reward order for these entrances: give up on them at once
-                raise FillError("no boss reward order fits these dungeon entrances")
+                raise FillError("no boss reward order fits these dungeon entrances and bosses")
         for loc, item in zip(rewards, items):
             placements[loc.name] = item
     if world.settings.get("shuffle_songs") == "shuffle":

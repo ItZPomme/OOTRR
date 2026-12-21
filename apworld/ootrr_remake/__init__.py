@@ -94,7 +94,7 @@ def _import_core():
 
 
 _core = _import_core()
-from ootrr_core import ap_logic, fill as core_fill, multiworld as core_mw, mw_navi as core_navi  # noqa: E402
+from ootrr_core import ap_logic, bosses as core_bosses, fill as core_fill, multiworld as core_mw, mw_navi as core_navi  # noqa: E402
 from ootrr_core.patch import progressive_location  # noqa: E402
 from ootrr_core import settings as core_settings  # noqa: E402
 from ootrr_core.rules import AGES  # noqa: E402
@@ -192,6 +192,9 @@ class OoTRRWorld(World):
             except core_fill.FillError as exc:
                 last = exc
                 continue
+            if full and not core_fill.prefill_fits(self.core, placements, self.free_pool):
+                last = core_fill.FillError("some locations are out of reach")
+                continue
             self.locked = dict(placements)
             self.levels = ap_logic.Levels(self.core)
             return
@@ -204,8 +207,8 @@ class OoTRRWorld(World):
         return slot_data
 
     def _replay(self, slot_data: dict[str, Any]) -> None:
-        """Universal Tracker's world: the real seed's settings (random ones already drawn), dungeon entrances and
-        fixed locations (songs, rewards, ocarinas...: some are events the tracker counts as found once reached).
+        """Universal Tracker's world: the real seed's settings (random ones already drawn), dungeon entrances,
+        bosses and fixed locations (songs, rewards, ocarinas...: some are events the tracker counts as found once reached).
         The prefill's other placements (keys, maps...) are real checks: the tracker only counts their items when
         the server sends them, so redrawing them does not matter."""
         self.core_settings = dict(slot_data["settings"])
@@ -216,7 +219,8 @@ class OoTRRWorld(World):
             self.core = CoreWorld(self.core_settings, DATA_DIR)
             try:
                 placements, _shuffled, self.free_pool = core_fill.prefill(
-                    self.core, rng, entrances=dict(slot_data.get("entrances") or {}))
+                    self.core, rng, entrances=dict(slot_data.get("entrances") or {}),
+                    bosses=dict(slot_data.get("bosses") or {}))
                 break
             except core_fill.FillError as exc:
                 last = exc
@@ -382,7 +386,7 @@ class OoTRRWorld(World):
     def fill_slot_data(self) -> dict[str, Any]:
         """`apootrr`: the seed data the client builds the player's mod from (an `.apootrr` file's content)."""
         return {"ootrr_version": _core.__version__, "settings": self.core_settings, "seed": self.core_seed,
-                "entrances": dict(self.core.entrances), "apootrr": self.output_data()}
+                "entrances": dict(self.core.entrances), "bosses": dict(self.core.bosses), "apootrr": self.output_data()}
 
     def generate_output(self, output_directory: str) -> None:
         """`<name>.apootrr` (read by `ootrr_core/ap_slot.py`): the same data as the client gets in its slot data,
@@ -390,6 +394,13 @@ class OoTRRWorld(World):
         path = os.path.join(output_directory, f"{self.multiworld.get_out_file_name_base(self.player)}.apootrr")
         with open(path, "w", encoding="utf-8") as fh:
             json.dump(self.output_data(), fh, indent=1, ensure_ascii=False)
+
+    def write_spoiler(self, spoiler_handle) -> None:
+        """The bosses behind this player's boss doors (option `shuffle_bosses`)."""
+        if self.core.bosses:
+            spoiler_handle.write(f"\n\nBosses ({self.player_name}):\n\n")
+            for door, guest in self.core.bosses.items():
+                spoiler_handle.write(f"{door}: {core_bosses.bosses()[guest]['boss']}\n")
 
     _output: dict[str, Any] | None = None
     # generate_output and fill_slot_data may run in different threads: the data (hints are slow) is made once
@@ -437,6 +448,7 @@ class OoTRRWorld(World):
             "settings": self.core_settings,
             "seed": self.core_seed,
             "entrances": dict(self.core.entrances),
+            "bosses": dict(self.core.bosses),
             "placements": placements,
             "fixed": {name: actor for name, actor in self.locked.items()
                       if not self.core.locations[name].shuffle},

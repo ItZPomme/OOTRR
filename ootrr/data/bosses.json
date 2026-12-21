@@ -1,7 +1,7 @@
 {
   "_doc": [
-    "Boss shuffle (setting shuffle_bosses, ootrr/bosses.py). One entry per dungeon boss. locations / event: what beating this boss gives, wherever its room is. fight: what beating it takes, per age (player's tests and word, 2026-12-19; Morpha as a child checked in game).",
-    "Behind the boss door of dungeon A, boss B asks for A's original rule (everything it takes to get there; this still asks for A's own boss items, on the safe side) AND B's fight rule."
+    "Boss shuffle (setting shuffle_bosses, ootrr/bosses.py). One entry per dungeon boss. locations / event: what the dungeon of this boss gives (heart, reward, clear event); they stay with the dungeon whichever boss waits behind its door (player, 2026-12-20). fight: what beating it takes, per age (player's tests and word, 2026-12-19; Morpha as a child checked in game).",
+    "Behind the boss door of dungeon A, boss B only brings its fight: A's heart, reward and clear event ask for A's original rule (everything it takes to get there) AND B's fight rule."
   ],
   "bosses": {
     "Deku Tree": {"boss": "Queen Gohma", "locations": ["Deku Tree Queen Gohma Heart", "Queen Gohma"], "event": "Deku_Tree_Clear",

@@ -146,7 +146,7 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
               test_sets: list[str] | None = None, test_flags: list[str] | None = None,
               test_drops: list[str] | None = None, test_start: str | None = None,
               test_give: list[str] | None = None, test_scrubs: list[str] | None = None,
-              colours: dict | None = None, test_bosses: list[str] | None = None) -> None:
+              colours: dict | None = None) -> None:
     from .longshot_profile import enable_control, enable_mod, is_profile, resolve_romfs
     from .modbuild import ModBuilder, TITLE_ID, emulator_root
 
@@ -238,6 +238,9 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
             print(f"Test : drapeau de départ {name} = {value}")
         if flags:
             print(f"Nouvelle partie : {len(flags)} drapeaux activés dès le départ")
+        if test_start and (patch.get("settings") or {}).get("starting_age") == "adult":
+            # the age is not read from Sequence_IsChildhood when the arrival map is a dungeon (seen in game, 2026-12-20)
+            print("Test : le départ imposé ne rend pas Link adulte (il reste enfant) ; équiper l'épée de Maître au départ")
         skips = patch.get("event_skips") or {}
         if skips:
             print(f"Scènes d'introduction sautées : {sum(len(v) for v in skips.values())}")
@@ -306,7 +309,7 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
         builder.event_bools = {f: [tuple(e) for e in v] for f, v in (patch.get("event_bools") or {}).items()}
         builder.event_strings = {f: [tuple(e) for e in v] for f, v in (patch.get("event_strings") or {}).items()}
         builder.schedule_flags = patch.get("schedule_flags") or {}
-        builder.boss_rooms = dict(entry.split("=", 1) for entry in test_bosses or [])
+        builder.boss_rooms = dict(patch.get("bosses") or {})
         builder.scene_stubs = dict(patch.get("scene_stubs") or {})
         builder.build(changes, mod_dir / "romfs", flags, event_changes=event_changes or None,
                                 event_skips=skips, pickups=pickups or None,
@@ -486,7 +489,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Seed {seed} : {exc}", file=sys.stderr)
         return 1
     spoiler = spoiler_mod.build(world, result)
-    patch = build_patch(world, result, spoiler["hash"])
+    test_bosses = dict(entry.split("=", 1) for entry in args.test_boss or [])  # outside the logic
+    patch = build_patch(world, result, spoiler["hash"], bosses=test_bosses)
     if patch.get("hints"):
         spoiler["hints"] = spoiler_mod.hint_lines(patch["hints"])
 
@@ -505,7 +509,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.romfs:
         build_mod(patch, Path(args.romfs), args.mod_name, args.install,
                   Path(args.mod_out) if args.mod_out else None, args.test_pickup, args.test_chest, args.test_set, args.test_flag, args.test_drop, args.test_start, args.test_give, args.test_scrub,
-                  cosmetics.resolve(colours, seed), args.test_boss)  # colours set to random: drawn by the seed
+                  cosmetics.resolve(colours, seed))  # colours set to random: drawn by the seed
     return 0
 
 

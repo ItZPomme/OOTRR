@@ -263,6 +263,35 @@ class ApSlotTest(unittest.TestCase):
             fill.prefill(world, random.Random(seed), entrances=drawn)
             self.assertEqual(world.entrances, drawn)
 
+    def test_prefill_fits(self):
+        """A medallion behind the door that asks for it: every check is no longer reachable, the world is redrawn."""
+        world = World(settings.build({"shuffle_rewards": "shuffled"}))
+        for seed in range(50):
+            placements, _, pool = fill.prefill(world, random.Random(seed))
+            if fill.prefill_fits(world, placements, pool):
+                break
+        rewards = {i: l.name for l in world.reward_locations() for i in [placements[l.name]]}
+        here = rewards["Item_Medal_Fire"]  # the Shadow Temple is reached with the Nocturne, learnt with this medallion
+        placements[here], placements["Bongo Bongo"] = placements["Bongo Bongo"], "Item_Medal_Fire"
+        self.assertFalse(fill.prefill_fits(world, placements, pool))
+
+    def test_prefill_replays_bosses(self):
+        from ootrr import bosses as bosses_mod
+        conf = settings.build({"shuffle_bosses": True})
+        world = World(conf)
+        fill.prefill(world, random.Random(5))
+        drawn = dict(world.bosses)
+        for seed in range(3):
+            world = World(conf)
+            fill.prefill(world, random.Random(seed), bosses=drawn)
+            self.assertEqual(world.bosses, drawn)
+        raw, _ = self._raw()
+        from ootrr import ap_slot, multiworld
+        raw["bosses"] = drawn
+        patch = multiworld.slot_patch(ap_slot.from_json(raw).data, report_own=True)
+        self.assertEqual(patch["bosses"], drawn)
+        self.assertEqual(set(drawn), set(bosses_mod.bosses()))
+
     def test_slot_data_and_patch(self):
         from ootrr import ap_slot, multiworld
 
@@ -376,7 +405,7 @@ class GenerateTest(unittest.TestCase):
         heavy = {"shuffle_songs": "shuffle", "shuffle_rewards": "shuffled", "small_keys": "any_dungeon",
                  "boss_keys": "any_dungeon", "shuffle_skulltulas": "all", "shuffle_scrubs": True,
                  "shuffle_ocarinas": True, "maps_compasses": "shuffle", "shuffle_dungeon_entrances": True,
-                 "death_link": True, "hints": "items_foolish", "ice_traps": "ice_age"}
+                 "shuffle_bosses": True, "death_link": True, "hints": "items_foolish", "ice_traps": "ice_age"}
         with tempfile.TemporaryDirectory() as tmp:
             players, out = Path(tmp) / "players", Path(tmp) / "out"
             players.mkdir()
@@ -410,6 +439,8 @@ class GenerateTest(unittest.TestCase):
             world = World(data["settings"])
             if data["entrances"]:
                 world.set_entrances(data["entrances"])
+            if data["bosses"]:
+                world.set_bosses(data["bosses"])
             placed = {loc: (k, actor) for loc, actor in data["fixed"].items()}
             for loc, value in data["placements"].items():
                 if "player" in value:

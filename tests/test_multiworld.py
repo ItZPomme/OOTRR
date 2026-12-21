@@ -87,6 +87,31 @@ class MultiworldFillTest(unittest.TestCase):
         self.assertEqual(older["hash"], mw.room_hash(mw.from_json(older)))
         self.assertIn("P2", mw.to_text(data))
 
+    def test_bosses(self):
+        """shuffle_bosses: one draw per world, kept by the multiworld file, the player's data and their mod."""
+        from ootrr import bosses
+        players = _players([{}, {"shuffle_bosses": True, "shuffle_dungeon_entrances": True}, {"shuffle_bosses": True}])
+        worlds = mw.build_worlds(players)
+        for seed in SEEDS:
+            result = mw.generate(players, seed, worlds=worlds)
+            self._check(worlds, result)
+        self.assertEqual(result.bosses[0], {})
+        self.assertNotEqual(result.bosses[1], {})
+        again = mw.from_json(mw.to_json(result, worlds))
+        self.assertEqual(again.bosses, result.bosses)
+        self.assertEqual(mw.room_hash(again), mw.room_hash(result))
+        beaten, _ = mw.check(mw.result_worlds(again), again.placements)  # worlds built anew, as a host does
+        self.assertTrue(beaten)
+        for slot in (1, 2):
+            data = mw.slot_from_json(mw.slot_to_json(mw.slot_data(result, slot, worlds, hints=False)))
+            patch = mw.slot_patch(data)
+            self.assertEqual(patch["bosses"], result.bosses[slot])
+            chests = {c["location"]: c for c in patch["chests"]}
+            home = mw.World(data.settings)
+            for door, guest in result.bosses[slot].items():
+                heart, there = (bosses.bosses()[d]["locations"][0] for d in (door, guest))
+                self.assertEqual(chests[heart]["hashes"], home.locations[there].hashes)
+
     def test_refused(self):
         with self.assertRaises(ValueError):
             mw.build_worlds(_players([{}]))

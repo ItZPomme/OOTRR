@@ -26,6 +26,10 @@ from .tools.events import event_line
 DATA_FILE = Path(__file__).parent / "data" / "boss_rooms.json"
 START_POS = "Banc/BancBasedResource/StartPos.byml.zs"
 PASSAGE_TEMPLATE, PASSAGE_ENTRY = "Dm_SY_BancChangeGo", "EntryPoint0"
+BACK_NAME = "OoTRR_BossBack"  # the way back's script: a plain copy, since the game's own ends every visit (GO_ENTRIES)
+# the scripts of the way into a dungeon from outside: a visit left without its exit (song, reset) ends there
+GO_ENTRIES = {"Dm_SY_BancChangeGo": ("EntryPoint0", "LakeToJabuJabu"),
+              "Dm_SY_BancChangeGo_RunningRace": ("BancChangeGo_ZoraDomain",)}  # Lake Hylia -> Water Temple
 # a map change step whose destination is written in it: the passage script's own takes it from the door actor
 # (arguments), which a door's opening script does not get (infinite loading screen, checked in game)
 LEAVE_TEMPLATE = ("Dm_SY_BancChange_EscapeDungeon", 23)
@@ -44,6 +48,7 @@ VIEW_HASH = 0x00BAD0551234567
 # far outside the door, thin enough never to reach the room (an exit asked from inside one is refused, seen in game)
 BACK_HASH = 0x00BAD0590000000
 BACK_AT, BACK_DEPTH = 1.8, 1.0
+START_HASH = 0x00BAD05A0000000  # the area that starts a fight the game only starts from the boss door's script
 
 
 @lru_cache(maxsize=None)
@@ -74,7 +79,9 @@ def visit_flag(map_name: str) -> str:
 def flags(mapping: dict[str, str]) -> list[str]:
     """The new saved flags of `mapping`."""
     rooms = data()["rooms"]
-    return sorted({visit_flag(rooms[name]["map"]) for pair in moved_doors(mapping) for name in pair})
+    return sorted({visit_flag(rooms[name]["map"]) for pair in moved_doors(mapping) for name in pair}
+                  | {wait_flag(rooms[guest]) for _, guest in moved_doors(mapping) if "start" in rooms[guest]}
+                  | {flag for room in _quest_rooms(mapping) for flag in _fight_flags(room)})
 
 
 def passage_name(guest: str) -> str:
@@ -85,6 +92,61 @@ def passage_name(guest: str) -> str:
 def arrival_name(guest: str) -> str:
     """The event played where `guest`'s exit arrives."""
     return f"OoTRR_BossArrive_{data()['rooms'][guest]['map']}"
+
+
+def start_name(room: dict) -> str | None:
+    """The event an added area of `room` asks for when its boss is met from another door, for a fight the game only
+    starts from the boss door's script (Barinade)."""
+    return f"OoTRR_BossStart_{room['map']}" if "start" in room else None
+
+
+def wait_flag(room: dict) -> str | None:
+    """Saved flag: true from the passage into `room` until its start event has run, so that the area starts it once."""
+    return f"OoTRR_BossWait_{room['map']}" if "start" in room else None
+
+
+def fight_flag(room: dict, name: str) -> str:
+    """Saved flag: how far the fight of `room`'s boss, met from another door, has gone ("Begun", "Beaten"); false again
+    at each passage."""
+    return f"OoTRR_Boss{name}_{room['map']}"
+
+
+def _fight_flags(room: dict) -> list[str]:
+    return [fight_flag(room, step["flag"]) for step in room["quest"]["steps"]]
+
+
+def _quest_rooms(mapping: dict[str, str]) -> list[dict]:
+    """The guests' rooms whose boss, way out and heart follow their own dungeon's quest."""
+    rooms = data()["rooms"]
+    return [rooms[guest] for _, guest in moved_doors(mapping) if "quest" in rooms[guest]]
+
+
+def bool_exps(mapping: dict[str, str]) -> dict[str, list[tuple]]:
+    """The conditions such a room reads instead of its quest's: while it is visited from another door, the state of
+    this fight (no `flag`: always true); otherwise the quest's own condition."""
+    out = {}
+    for room in _quest_rooms(mapping):
+        visit = ("Bool", visit_flag(room["map"]))
+        for cond in room["quest"]["conditions"]:
+            flag = cond.get("flag")
+            visited = [visit, ("Bool", fight_flag(room, flag)), ("AND",)] if flag else [visit]
+            out[cond["new"]] = [*visited, visit, ("NOT",), ("Exp", cond["old"]), ("AND",), ("OR",)]
+    return out
+
+
+def logic_patches(mapping: dict[str, str]) -> dict[str, dict[str, str]]:
+    """The room modules that read those conditions (names of the same length)."""
+    return {room["quest"]["module"]: {cond["old"]: cond["new"] for cond in room["quest"]["conditions"]}
+            for room in _quest_rooms(mapping)}
+
+
+def passage_flags(boss: dict, door_map: str) -> list[tuple[str, int]]:
+    """What the passage from `door_map` into `boss`'s room sets."""
+    out = [(visit_flag(boss["map"]), 1), (visit_flag(door_map), 0)]
+    out += [(wait_flag(boss), 1)] if "start" in boss else []
+    if "quest" in boss:
+        out += [(flag, 0) for flag in _fight_flags(boss) + boss["quest"].get("reset", [])]
+    return out
 
 
 def shutter_name(room: dict, kind: str) -> str:
@@ -100,15 +162,27 @@ def arrival_rows(names) -> dict[str, dict[str, dict]]:
             "GameAnalyzedEventInfo": {name: {"__new": True, "__copy_from": ARRIVE_ROW} for name in names}}
 
 
+def _passage_row(events: dict, analyzed: dict, name: str) -> None:
+    events[name] = {"__new": True, "__copy_from": PASSAGE_TEMPLATE, "EntryPointName": PASSAGE_ENTRY,
+                    "FlowchartFileName": f"Work/Event/EventFlow/{name}.evfc"}
+    analyzed[name] = {"__new": True, "__copy_from": PASSAGE_TEMPLATE}
+
+
 def table_rows(mapping: dict[str, str]) -> dict[str, dict[str, dict]]:
     """The RSDB rows of the passage scripts, copies of the dungeon doors' own."""
     events, analyzed = {}, {}
     for door, guest in moved_doors(mapping):
         room = data()["rooms"][door]
-        if "exit" in data()["rooms"][guest]:  # see _write_arrival
+        if "exit" in data()["rooms"][guest] and "exit" in room:  # see _write_arrival
             rows = arrival_rows([arrival_name(guest)])
             events.update(rows["EventSetting"])
             analyzed.update(rows["GameAnalyzedEventInfo"])
+        start = data()["rooms"][guest].get("start")
+        if start:  # the fight's start, see _write_start
+            name = start_name(data()["rooms"][guest])
+            events[name] = {"__new": True, "__copy_from": start["row"], "EntryPointName": start["entry"],
+                            "FlowchartFileName": f"Work/Event/EventFlow/{name}.evfc"}
+            analyzed[name] = {"__new": True, "__copy_from": start["row"], "SubFlowList": None}  # it calls no script
         if "shutter" in room:  # copies of the door's opening scripts, see _write_shutter
             for kind, spec in room["shutter"]["events"].items():
                 name = shutter_name(room, kind)
@@ -116,10 +190,9 @@ def table_rows(mapping: dict[str, str]) -> dict[str, dict[str, dict]]:
                                 "FlowchartFileName": f"Work/Event/EventFlow/{name}.evfc"}
                 analyzed[name] = {"__new": True, "__copy_from": spec["row"]}
             continue
-        name = passage_name(guest)
-        events[name] = {"__new": True, "__copy_from": PASSAGE_TEMPLATE, "EntryPointName": PASSAGE_ENTRY,
-                        "FlowchartFileName": f"Work/Event/EventFlow/{name}.evfc"}
-        analyzed[name] = {"__new": True, "__copy_from": PASSAGE_TEMPLATE}
+        _passage_row(events, analyzed, passage_name(guest))
+    if events:
+        _passage_row(events, analyzed, BACK_NAME)
     return {"EventSetting": events, "GameAnalyzedEventInfo": analyzed} if events else {}
 
 
@@ -186,23 +259,30 @@ def write(builder, mapping: dict[str, str], out_romfs: Path) -> list[str]:
         if "shutter" in door:
             _write_shutter(files, door, boss)
         else:
-            _write_passage(files, passage_name(guest_name), boss["map"], door["map"])
+            _write_passage(files, passage_name(guest_name), passage_flags(boss, door["map"]))
         _write_door(files, door, boss, passage_name(guest_name))
         _write_entry(files, boss)
+        if "start" in boss:
+            _write_start(files, boss)
+        if "quest" in boss:
+            _write_quest_steps(files, boss)
         report.append(f"boss room: {guest_name} behind the {door_name} door")
-        if "exit" in boss:
-            exit_ = boss["exit"]
+        if "exit" in boss and "exit" in door:
+            exit_, effects = boss["exit"], door["exit"]  # where to hook in (the boss's flow), what the door's dungeon gives
             _write_exit(files, destinations(door_name, builder.entrance_scripts.get("returns", [])), guest_name, exit_,
-                        (builder.boss_skips or {}).get(exit_["flow"], []))
+                        effects, (builder.boss_skips or {}).get(effects["flow"], []))
             write_arrival(builder, out_romfs, arrival_name(guest_name), balloon_key(guest_name))
         else:
             report.append(f"boss room: the way out after {guest_name}'s boss is unchanged (not done yet)")
+    if moved_doors(mapping):
+        _write_passage(files, BACK_NAME, [])
+        _write_visits_end(files, mapping)
     return report
 
 
-def _write_passage(files: _Files, name: str, into: str, leaving: str) -> None:
-    """The dungeon doors' own script, with two steps first: the map entered shows its own room, the map left shows
-    the room behind its door again."""
+def _write_passage(files: _Files, name: str, values: list[tuple[str, int]]) -> None:
+    """The dungeon doors' own script under another name, setting these flags first (passage_flags: the map entered shows
+    its own room, the map left shows the room behind its door again)."""
     folder = files.builder.romfs / "Event" / "EventFlow"
     raw = files.builder.codec.decompress(folder / f"{PASSAGE_TEMPLATE}.bfevfl.zs")
     setter = files.builder.codec.decompress(folder / f"{SETTER_TEMPLATE}.bfevfl.zs")
@@ -210,15 +290,39 @@ def _write_passage(files: _Files, name: str, into: str, leaving: str) -> None:
     flow = evfl.rename_flow(raw, PASSAGE_TEMPLATE, name)
     flow = evfl.ensure_actor_member(flow, action[0], "action", action[1])
     template = (setter, evfl.find_action(setter, *action))
-    step = lambda map_name, value, nxt: {"actor": action[0], "action": action[1], "template": template,
-                                         "set": {"GameDataName": visit_flag(map_name), "Value": value}, "next": nxt}
-    flow, _ = evfl.insert_flow(flow, PASSAGE_ENTRY, [step(into, 1, 1), step(leaving, 0, "old")])
+    steps = [{"actor": action[0], "action": action[1], "template": template,
+              "set": {"GameDataName": flag, "Value": value}} for flag, value in values]
+    for i, step in enumerate(steps):
+        step["next"] = i + 1 if i + 1 < len(steps) else "old"
+    if steps:
+        flow, _ = evfl.insert_flow(flow, PASSAGE_ENTRY, steps)
     restbl = files.builder.restbl
     restbl.set(f"Event/EventFlow/{name}.bfevfl",
                restbl.get(f"Event/EventFlow/{PASSAGE_TEMPLATE}.bfevfl") + max(0, len(flow) - len(raw)))
     path = files.out / f"Event/EventFlow/{name}.bfevfl.zs"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(files.builder.codec.compress(path.name, flow))
+
+
+def _write_visits_end(files: _Files, mapping: dict[str, str]) -> None:
+    """Going into a dungeon from outside: no boss room is visited any more. Without it, a visit left by a song or a
+    reset made the boss door of that dungeon lead back to the guest's fight."""
+    folder = files.builder.romfs / "Event" / "EventFlow"
+    setter = files.builder.codec.decompress(folder / f"{SETTER_TEMPLATE}.bfevfl.zs")
+    action = ("GameDataActor", "EventTriggerSetGameDataBool")
+    template = (setter, evfl.find_action(setter, *action))
+    rooms = data()["rooms"]
+    visits = sorted({visit_flag(rooms[name]["map"]) for pair in moved_doors(mapping) for name in pair})
+    for name, entries in GO_ENTRIES.items():
+        rel = f"Event/EventFlow/{name}.bfevfl.zs"
+        old = files.read(rel)
+        flow = evfl.ensure_actor_member(old, action[0], "action", action[1])
+        for entry in entries:
+            steps = [{"actor": action[0], "action": action[1], "template": template,
+                      "set": {"GameDataName": flag, "Value": 0}, "next": i + 1 if i + 1 < len(visits) else "old"}
+                     for i, flag in enumerate(visits)]
+            flow, _ = evfl.insert_flow(flow, entry, steps)
+        files.write(rel, old, flow)
 
 
 def _write_shutter(files: _Files, door: dict, boss: dict) -> None:
@@ -236,7 +340,7 @@ def _write_shutter(files: _Files, door: dict, boss: dict) -> None:
             flow = evfl.ensure_actor_member(flow, actor, "action", action)
         fc = evfl._flowchart_full(flow)
         steps, event = [], evfl.entry_event(flow, spec["entry"])
-        while event != 0xFFFF:  # the door's own steps: subflow calls one after the other
+        while event != 0xFFFF and "at" not in spec:  # the door's own steps: subflow calls one after the other
             at = fc["events"] + event * evfl.EVENT_SIZE
             if flow[at + 8] not in (evfl.EV_ACTION, evfl.EV_SUBFLOW):
                 raise ValueError(f"{spec['flow']}:{spec['entry']}: not a plain sequence")
@@ -244,13 +348,17 @@ def _write_shutter(files: _Files, door: dict, boss: dict) -> None:
             event = int.from_bytes(flow[at + 0x0A:at + 0x0C], "little")
         steps += [{"actor": set_bool[0], "action": set_bool[1],
                    "template": (setter, evfl.find_action(setter, *set_bool)),
-                   "set": {"GameDataName": visit_flag(map_name), "Value": value}}
-                  for map_name, value in ((boss["map"], 1), (door["map"], 0))]
+                   "set": {"GameDataName": flag, "Value": value}}
+                  for flag, value in passage_flags(boss, door["map"])]
         steps.append({"actor": change[0], "action": change[1], "template": (leaver, evfl.event_params(leaver, LEAVE_TEMPLATE[1])),
-                      "set": {"NextBanc": boss["map"], "NextStartPos": boss["entry"]["name"], "BootEventName": ""}})
+                      "set": {"NextBanc": boss["map"], "NextStartPos": boss["entry"]["name"],
+                             "BootEventName": ""}})
         for i, step in enumerate(steps):
             step["next"] = i + 1 if i + 1 < len(steps) else None
-        flow, _ = evfl.insert_flow(flow, spec["entry"], steps)
+        if "at" in spec:  # a door whose script is not a plain sequence: the passage goes in front of its step `at`
+            flow, _ = evfl.insert_flow(flow, None, steps, before=spec["at"])
+        else:
+            flow, _ = evfl.insert_flow(flow, spec["entry"], steps)
         files.builder.restbl.set(f"Event/EventFlow/{name}.bfevfl",
                                  files.builder.restbl.get(f"Event/EventFlow/{spec['flow']}.bfevfl")
                                  + max(0, len(flow) - len(raw)))
@@ -269,13 +377,22 @@ def _key(actor) -> tuple:
     return actor["Gyaml"], tuple(round(float(v), 1) for v in actor.get("Translate", [0, 0, 0]))
 
 
+def _behind(room: dict, actor) -> bool:
+    """Whether a model stands behind the boss door. The standalone stages also hold the rooms before the door (Jabu-Jabu,
+    Fire and Spirit Temples). `front`: models of the boss room itself whose origin is before the door."""
+    x, _, z = (float(v) for v in actor.get("Translate", [0, 0, 0]))
+    frame, yaw = room["frame"]["pos"], math.radians(room["frame"]["yaw"])
+    ahead = (x - frame[0]) * math.sin(yaw) + (z - frame[2]) * math.cos(yaw)
+    return ahead >= -0.5 or actor["Gyaml"] in room.get("front", ())
+
+
 def _arena(files: _Files, room: dict) -> list:
     """The models of a room, from its standalone stage."""
     models = []
     for part in ("Static", "Dynamic"):
         root = read_byml(files.read(f"Banc/{room['arena']}_{part}.bcett.byml.zs"))
         models += [a for a in root["Actors"]
-                   if a["Gyaml"].startswith("Land_") and a["Gyaml"] not in room["not_copied"]]
+                   if a["Gyaml"].startswith("Land_") and a["Gyaml"] not in room["not_copied"] and _behind(room, a)]
     return models
 
 
@@ -306,7 +423,8 @@ def _write_door(files: _Files, door: dict, boss: dict, passage: str) -> None:
     for part in ("Static", "Dynamic"):
         rel, raw, root = _actors(files, door["map"], part)
         for actor in root["Actors"]:
-            if actor["Gyaml"].startswith("Land_") and actor["Gyaml"] not in door["not_copied"] and own(actor):
+            if actor["Gyaml"].startswith("Land_") and actor["Gyaml"] not in door["not_copied"] \
+                    and _behind(door, actor) and own(actor):
                 if "Presence" in actor:
                     raise ValueError(f"{door['map']}: {actor['Gyaml']} already has a presence condition")
                 actor["Presence"] = _shown(flag, True)
@@ -327,6 +445,95 @@ def _write_door(files: _Files, door: dict, boss: dict, passage: str) -> None:
                                 raise ValueError(f"{door['map']}: unexpected {field} on the boss door")
                             actor["Dynamic"][field] = shutter_name(door, kind)
         files.write(rel, raw, write_byml(root, byml_version(raw)))
+
+
+def _write_start(files: _Files, boss: dict) -> None:
+    """The start of a fight that only the boss door's script starts, when `boss`'s room is entered from another door:
+    an area in front of the way in asks for a copy of that script's own steps. Booted by the map change instead, the
+    same steps never ran and the screen stayed black (seen in game). The event calls no other script."""
+    spec, name, flag = boss["start"], start_name(boss), wait_flag(boss)
+    folder = files.builder.romfs / "Event" / "EventFlow"
+    load = lambda n: files.builder.codec.decompress(folder / f"{n}.bfevfl.zs")
+    raw = load(spec["flow"])
+    flow = evfl.rename_flow(raw, spec["flow"], name)
+    ask, set_bool = ("GameDataActor", "EventQueryIsGameDataBool"), ("GameDataActor", "EventTriggerSetGameDataBool")
+    present, fade_in = ("GameSystemActor", "EventWaitForActorPresence"), ("UISystemActor", "EventEventFadeIn")
+    flow = evfl.ensure_actor_member(flow, ask[0], "query", ask[1])
+    for actor, action in (set_bool, present, fade_in):
+        flow = evfl.ensure_actor_member(flow, actor, "action", action)
+    setter = load(SETTER_TEMPLATE)
+    template = lambda ref: (other := load(ref["flow"]), evfl.event_params(other, ref["event"]))
+    nodes = [{"actor": ask[0], "query": ask[1], "template": template(spec["ask"]), "set": {"GameDataName": flag},
+              "cases": {0: 1, 1: None}},  # 0: the flag is true
+             {"copy_event": spec["steps"][0]},
+             {"actor": present[0], "action": present[1], "template": template(spec["wait"]),
+              "set": {"ActorName": spec["wait"]["actor"], "InstanceName": ""}}]
+    clear = {"actor": set_bool[0], "action": set_bool[1], "template": (setter, evfl.find_action(setter, *set_bool)),
+             "set": {"GameDataName": flag, "Value": 0}}
+    short = getattr(files.builder, "short_scenes", False)
+    if short:  # no scene, as the game's dream-world rematch, and the boss music the scene would start
+        del nodes[1]  # nothing to watch: Link is not held (no participation)
+        for step in spec["short"]:
+            origin = load(step["flow"])
+            match = re.match(r"\d+: (\w+)\.(\w+)", event_line(origin, step["event"])[0])
+            flow = evfl.ensure_actor_member(flow, match[1], "action", match[2])
+            nodes.append({"actor": match[1], "action": match[2], "set": step.get("set", {}),
+                          "template": (origin, evfl.event_params(origin, step["event"]))})
+        nodes.append(clear)
+    else:
+        nodes += [{"copy_event": event} for event in spec["steps"][1:]]
+    for i, node in enumerate(nodes[1:], 1):
+        node["next"] = i + 1 if i + 1 < len(nodes) else (None if short else {"event": spec["then"]})
+    # the end asks whether the scene was skipped, and then calls another script: both ways end as an unskipped scene.
+    # The flag goes last: the area that started the event is only there while it is true
+    end = spec["end"]
+    last = [{"actor": fade_in[0], "action": fade_in[1], "template": template(end["fade_in"]), "next": 1},
+            {"copy_event": end["then"], "next": 2},
+            dict(clear, next=None)]
+    flow, count = evfl.insert_flow(flow, None, last, before=end["before"])
+    if not count:
+        raise ValueError(f"{spec['flow']}: nothing leads to step {end['before']}")
+    flow, _ = evfl.insert_flow(flow, spec["entry"], nodes)
+    files.builder.restbl.set(f"Event/EventFlow/{name}.bfevfl",
+                             files.builder.restbl.get(f"Event/EventFlow/{spec['flow']}.bfevfl")
+                             + max(0, len(flow) - len(raw)))
+    path = files.out / f"Event/EventFlow/{name}.bfevfl.zs"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(files.builder.codec.compress(path.name, flow))
+
+    template_actor = data()["template"]
+    source = _actors(files, template_actor["map"], "Static")[2]
+    rel, old, root = _actors(files, boss["map"], "Static")
+    _add_trigger(root, source, template_actor["actor"], boss["frame"], spec["at"], boss, name, START_HASH,
+                 shown=_shown(flag, True), depth=spec["depth"], width=spec["width"])
+    files.write(rel, old, write_byml(root, byml_version(old)))
+
+
+def _write_quest_steps(files: _Files, boss: dict) -> None:
+    """In front of the quest steps the boss's own scripts run: during a visit only the room's flag is set, the quest of
+    the boss's dungeon does not move."""
+    quest = boss["quest"]
+    folder = files.builder.romfs / "Event" / "EventFlow"
+    load = lambda n: files.builder.codec.decompress(folder / f"{n}.bfevfl.zs")
+    ask, set_bool = ("GameDataActor", "EventQueryIsGameDataBool"), ("GameDataActor", "EventTriggerSetGameDataBool")
+    asker, setter = load(quest["ask"]["flow"]), load(SETTER_TEMPLATE)
+    rel = f"Event/EventFlow/{quest['flow']}.bfevfl.zs"
+    old = files.read(rel)
+    flow = evfl.ensure_actor_member(old, ask[0], "query", ask[1])
+    flow = evfl.ensure_actor_member(flow, set_bool[0], "action", set_bool[1])
+    for spec in quest["steps"]:
+        if f"'{spec['step']}'" not in event_line(flow, spec["before"])[0]:
+            raise ValueError(f"{quest['flow']}: step {spec['before']} is not {spec['step']}")
+        nodes = [{"actor": ask[0], "query": ask[1], "template": (asker, evfl.event_params(asker, quest["ask"]["event"])),
+                  "set": {"GameDataName": visit_flag(boss["map"])}, "cases": {0: 1, 1: "old"}},  # 0: visited
+                 {"actor": set_bool[0], "action": set_bool[1],
+                  "template": (setter, evfl.find_action(setter, *set_bool)),
+                  "set": {"GameDataName": fight_flag(boss, spec["flag"]), "Value": 1}, "next": {"event": spec["then"]}}]
+        first = evfl._flowchart_full(flow)["n_events"]
+        flow, _ = evfl.insert_flow(flow, None, nodes, before=spec["before"])
+        if not evfl.leads_to(flow, first):
+            raise ValueError(f"{quest['flow']}: nothing leads to step {spec['before']}")
+    files.write(rel, old, flow)
 
 
 def _ahead(frame: dict, distance: float, up: float = 0.0) -> list[float]:
@@ -403,12 +610,13 @@ def _add_way_back(root, source, exit_hash: int, door: dict, flag: str) -> None:
     again, at its way in."""
     frame = door["frame"]
     outward = {"pos": frame["pos"], "yaw": frame["yaw"] + 180}
-    _add_trigger(root, source, exit_hash, outward, BACK_AT, door, PASSAGE_TEMPLATE, BACK_HASH,
+    _add_trigger(root, source, exit_hash, outward, BACK_AT, door, BACK_NAME, BACK_HASH,
                  shown=_shown(flag, True), depth=BACK_DEPTH)
 
 
 def _add_trigger(root, source, exit_hash: int, frame: dict, at: float, boss: dict, passage: str,
-                 base: int = TRIGGER_HASH, shown: dict | None = None, depth: float | None = None) -> None:
+                 base: int = TRIGGER_HASH, shown: dict | None = None, depth: float | None = None,
+                 width: float | None = None) -> None:
     """A copy of a dungeon exit (actor, area, the two points it walks Link between, their logic module) at the arena's
     way in, towards the boss's map."""
     actors = {a["Hash"]: a for a in source["Actors"]}
@@ -419,8 +627,9 @@ def _add_trigger(root, source, exit_hash: int, frame: dict, at: float, boss: dic
     rotation = (0, math.radians(frame["yaw"]), 0)
     actor = _add_actor(root, exit_actor, base, _ahead(frame, at, 13.0), rotation)
     zone = _add_actor(root, area, base + 1, _ahead(frame, at, -1.0), rotation)
-    if depth is not None:
-        zone["Scale"] = _vector(area["Scale"], (float(area["Scale"][0]), float(area["Scale"][1]), depth))
+    if depth is not None or width is not None:
+        x, y, z = map(float, area["Scale"])
+        zone["Scale"] = _vector(area["Scale"], (x if width is None else width, y, z if depth is None else depth))
     walk = [_add_actor(root, ahead, base + 2, _ahead(frame, at + 3.0), rotation),
             _add_actor(root, behind, base + 3, _ahead(frame, at - 5.5, -1.0), rotation)]
     if shown is not None:
@@ -465,16 +674,18 @@ def balloon_key(guest: str) -> str:
 def balloons(builder, mapping: dict[str, str]) -> dict[str, tuple[str, ...]]:
     """{balloon key: (reward,)} of the bosses of `mapping` whose scenes are replaced."""
     out = {}
-    for _, guest in moved_doors(mapping):
-        room = data()["rooms"].get(guest, {})
-        if "exit" in room:
-            out[balloon_key(guest)] = (builder.boss_rewards[room["exit"]["reward"]],)
+    for door, guest in moved_doors(mapping):
+        rooms = data()["rooms"]
+        if "exit" in rooms.get(guest, {}) and "exit" in rooms.get(door, {}):  # the door's dungeon gives its own reward
+            out[balloon_key(guest)] = (builder.boss_rewards[rooms[door]["exit"]["reward"]],)
     return out
 
 
-def _write_exit(files: _Files, ends: dict[str, tuple[str, str]], guest: str, exit_: dict, skipped: list[str]) -> None:
-    """Replaces the boss's scenes (its own dungeon's end) by their lasting effects, the reward given directly with
-    Navi naming it, and the way to the door dungeon's end (`ends`, see destinations)."""
+def _write_exit(files: _Files, ends: dict[str, tuple[str, str]], guest: str, exit_: dict, effects: dict,
+                skipped: list[str]) -> None:
+    """Replaces the boss's scenes by what finishing the DOOR's dungeon does (`effects`, the exit data of the door's
+    own boss: reward given directly with Navi naming it, quest steps, flags), then the way to the door dungeon's end
+    (`ends`, see destinations). `exit_` only says where this boss's flow is hooked (`before`, `leave`)."""
     builder = files.builder
     rel = f"Event/EventFlow/{exit_['flow']}.bfevfl.zs"
     flow = files.read(rel)
@@ -485,15 +696,24 @@ def _write_exit(files: _Files, ends: dict[str, tuple[str, str]], guest: str, exi
     set_bool = ("GameDataActor", "EventTriggerSetGameDataBool")
     flow = evfl.ensure_actor_member(flow, set_bool[0], "action", set_bool[1])
     flow = evfl.ensure_actor_member(flow, builder.POUCH_ACTION[0], "action", builder.POUCH_ACTION[1])
+    src = load(effects["flow"])  # the door dungeon's own boss flow, where the effects are read
 
-    def copied(event: int, query: bool = False) -> dict:
-        line = event_line(flow, event)[0]
+    def copied(event: int, query: bool = False, of: bytes | None = None) -> dict:
+        """A step of this boss's flow (`of` None) or of the door dungeon's (`of` = src), as a node to insert."""
+        nonlocal flow
+        other = of is not None
+        line = event_line(src if other else flow, event)[0]
         match = re.match(r"\d+: (?:\D*? )?(\w+)\.(\w+)", line)
         call = re.match(r"\d+: SOUS-SÉQUENCE (\w+):(\w+)", line)
         if call and not query:  # a call of another script's sequence: its steps are copied instead
             return {"call": (call[1], call[2])}
         if not match:
-            raise ValueError(f"{exit_['flow']}: event {event} is not an action or a question")
+            raise ValueError(f"{effects['flow'] if other else exit_['flow']}: event {event} is not an action or a question")
+        if other:  # another flow's step: its actor must be known here, its parameters come with it
+            flow = evfl.ensure_actor_member(flow, match[1], "query" if query else "action", match[2])
+            node = {"actor": match[1], "template": (src, evfl.event_params(src, event))}
+            node["query" if query else "action"] = match[2]
+            return node
         if query:  # a question is built anew from its parameters (copying its step only works for actions)
             return {"actor": match[1], "query": match[2], "template": (flow, evfl.event_params(flow, event))}
         return {"actor": match[1], "action": match[2], "copy_event": event}
@@ -534,15 +754,15 @@ def _write_exit(files: _Files, ends: dict[str, tuple[str, str]], guest: str, exi
             out.append(node)
         return out
 
-    reward = builder.boss_rewards[exit_["reward"]]
+    reward = builder.boss_rewards[effects["reward"]]
     steps = [{"actor": builder.POUCH_ACTION[0], "action": builder.POUCH_ACTION[1],
               "template": (pouch, evfl.find_action(pouch, *builder.POUCH_ACTION)), "set": {"Actor": reward}}]
     steps += [{"actor": set_bool[0], "action": set_bool[1], "template": (setter, evfl.find_action(setter, *set_bool)),
                "set": {"GameDataName": name, "Value": 1}}
-              for name in [f"HavePlayedEvent.{n}" for n in exit_["seen"]] + exit_.get("flags", [])]
+              for name in [f"HavePlayedEvent.{n}" for n in effects["seen"]] + effects.get("flags", [])]
     # a quest step the builder already skips in this flow (it would take a later step back) stays skipped
-    steps += [copied(e) for e in exit_["steps"]
-              if not any(f"'{name}'" in event_line(flow, e)[0] for name in skipped)]
+    steps += [copied(e, of=src) for e in effects["steps"]
+              if not any(f"'{name}'" in event_line(src, e)[0] for name in skipped)]
     step_of_age = evfl.event_params(flow, builder.AGE_STEP)
 
     def ending(at: int, boot: str) -> list[dict]:
@@ -559,31 +779,31 @@ def _write_exit(files: _Files, ends: dict[str, tuple[str, str]], guest: str, exi
         return [ask, change("child"), change("adult")]
 
     # node 0: already completed (the boss fought again)? then only leave
-    nodes: list[dict] = [dict(copied(exit_["completed"], query=True))]
+    nodes: list[dict] = [dict(copied(effects["completed"], query=True, of=src))]
     for step in steps:
         if "call" in step:
             nodes += inlined(*step["call"], len(nodes))
         else:
             nodes.append(dict(step, next=len(nodes) + 1))
-    for extra in exit_.get("only_unless", []):  # a step the game runs only while its question is false
+    for extra in effects.get("only_unless", []):  # a step the game runs only while its question is false
         at = len(nodes)
-        nodes += [dict(copied(extra["unless"], query=True), cases={0: at + 2, 1: at + 1}),
-                  dict(copied(extra["do"]), next=at + 2)]
+        nodes += [dict(copied(extra["unless"], query=True, of=src), cases={0: at + 2, 1: at + 1}),
+                  dict(copied(extra["do"], of=src), next=at + 2)]
     def visit_over(at: int) -> dict:  # this map shows the room behind its own door again, without the wall
         return {"actor": set_bool[0], "action": set_bool[1], "next": at + 1,
                 "template": (setter, evfl.find_action(setter, *set_bool)),
                 "set": {"GameDataName": visit_flag(data()["rooms"][guest]["map"]), "Value": 0}}
 
     nodes.append(visit_over(len(nodes)))
-    sages = exit_.get("all_sages")
+    sages = effects.get("all_sages")
     if sages:  # the Temple of Time's count of sages, as the arrival scene moves it
         at = len(nodes)
         end = at + 5
-        nodes += [dict(copied(sages["unless"], query=True), cases={0: end, 1: at + 1}),
-                  dict(copied(sages["only_if"], query=True), cases={0: at + 2, 1: end}),
-                  dict(copied(sages["split"], query=True), cases={0: at + 3, 1: at + 4}),
-                  dict(copied(sages["yes"]), next=end),
-                  dict(copied(sages["no"]), next=end)]
+        nodes += [dict(copied(sages["unless"], query=True, of=src), cases={0: end, 1: at + 1}),
+                  dict(copied(sages["only_if"], query=True, of=src), cases={0: at + 2, 1: end}),
+                  dict(copied(sages["split"], query=True, of=src), cases={0: at + 3, 1: at + 4}),
+                  dict(copied(sages["yes"], of=src), next=end),
+                  dict(copied(sages["no"], of=src), next=end)]
     end = len(nodes)
     nodes += ending(end, arrival_name(guest))  # Navi names the reward there
     plain = len(nodes)
@@ -595,8 +815,8 @@ def _write_exit(files: _Files, ends: dict[str, tuple[str, str]], guest: str, exi
     flow, _ = evfl.insert_flow(flow, None, nodes, before=before)
     for other in others:
         flow, count = evfl.redirect_event(flow, other, first)
-        if not count:
-            raise ValueError(f"{exit_['flow']}: nothing leads to step {other}")
+        if not count:  # only a warp choice leads there (redirect_event does not see it): the same steps go in front
+            flow, _ = evfl.insert_flow(flow, None, copy.deepcopy(nodes), before=other)
     if not evfl.leads_to(flow, first):  # the game would play the vanilla ending
         raise ValueError(f"{exit_['flow']}: nothing leads to step {before}")
     files.write(rel, old, flow)

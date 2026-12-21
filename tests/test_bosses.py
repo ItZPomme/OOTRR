@@ -31,12 +31,15 @@ class BossShuffle(unittest.TestCase):
         swap = {d: d for d in bosses.bosses()}
         swap["Deku Tree"], swap["Water Temple"] = "Water Temple", "Deku Tree"
         world.set_bosses(swap)
-        deku = before[0]["Deku Tree Queen Gohma Heart"][0]
+        # a dungeon keeps its heart, reward and clear event whichever boss waits behind its door; the boss only
+        # adds its fight (player, 2026-12-20)
+        gohma = world.locations["Queen Gohma"]
+        self.assertEqual(gohma.region, before[0]["Queen Gohma"][0])
+        self.assertIn("Boomerang", gohma.rule_src)  # Morpha's fight
         morpha = world.locations["Morpha"]
-        self.assertEqual(morpha.region, deku)
-        self.assertIn(morpha, world.regions[deku].locations)
-        self.assertIn("Boomerang", morpha.rule_src)
-        self.assertEqual({e.name: e.region for e in world.events}["Water_Temple_Clear"], deku)
+        self.assertEqual(morpha.region, before[0]["Morpha"][0])
+        self.assertIn("Slingshot", morpha.rule_src)  # Gohma's fight
+        self.assertEqual({e.name: e.region for e in world.events}["Water_Temple_Clear"], before[1]["Water_Temple_Clear"][0])
         world.set_bosses(None)
         self.assertEqual(snapshot(), before)
         self.assertEqual(sum(len(r.locations) for r in world.regions.values()), len(world.locations))
@@ -70,10 +73,37 @@ class BossShuffle(unittest.TestCase):
         text = spoiler.to_text(spoiler.build(world, result))
         self.assertIn("== Bosses (dungeon -> boss behind its boss door) ==", text)
 
-    def test_off_by_default_and_not_built(self):
+    def test_jabu_keeps_his_fish_with_moved_bosses(self):
+        from ootrr.world import JABU_FED_EXP, KING_ZORA_MOVED_EXP
+        world = World(settings.build({}))
+        module = "ZoraFountain_Child_Prefab_41c4"
+        self.assertNotIn(module, world.logic_graph_edits())
+        world.moved_bosses = True
+        self.assertIn(module, world.logic_graph_edits())
+        self.assertIn(JABU_FED_EXP, world.bool_exps())
+        self.assertNotIn(KING_ZORA_MOVED_EXP, world.bool_exps())
+
+    def test_off_by_default(self):
         self.assertEqual(fill.generate(World(settings.defaults()), 1).bosses, {})
-        self.assertEqual(settings.unsupported_by_patcher(settings.build({"shuffle_bosses": True})),
-                         ["shuffle_bosses=True"])
+
+    def test_built_with_the_seeds_bosses(self):
+        from ootrr.patch import build_patch
+        self.assertEqual(settings.unsupported_by_patcher(settings.build({"shuffle_bosses": True})), [])
+        world = world_of()
+        result = fill.generate(world, 3)
+        patch = build_patch(world, result, "0" * 10)
+        self.assertEqual(patch["bosses"], result.bosses)
+        self.assertTrue(any(door != guest for door, guest in result.bosses.items()))
+        boss_rooms.check(patch["bosses"])
+        # the heart on the ground of the boss's room holds the item of the door's dungeon
+        hearts = {name: b["locations"][0] for name, b in bosses.bosses().items()}
+        chests = {c["location"]: c for c in patch["chests"]}
+        for door, guest in result.bosses.items():
+            self.assertEqual(chests[hearts[door]]["hashes"], world.locations[hearts[guest]].hashes)
+            self.assertEqual(chests[hearts[door]]["item"], result.placements[hearts[door]])
+        every = [h for c in patch["chests"] for h in c["hashes"]]
+        self.assertEqual(len(every), len(set(every)))
+        self.assertIn("ZoraFountain_Child_Prefab_41c4", patch["logic_graph_edits"])
 
 
 class BossRooms(unittest.TestCase):
@@ -100,15 +130,31 @@ class BossRooms(unittest.TestCase):
         self.assertEqual(boss_rooms.destinations("Water Temple", moved)["adult"],
                          ("HyruleField_Adult", "WaterSerenade"))
 
+    def test_only_what_is_behind_the_door_is_the_room(self):
+        room = boss_rooms.data()["rooms"]["Jabu Jabus Belly"]
+        at = lambda name, z: {"Gyaml": name, "Translate": [41.9, 104.0, z]}
+        self.assertTrue(boss_rooms._behind(room, at("Land_InsideJabu_Jabu_Heart_A_01", -112.0)))
+        self.assertTrue(boss_rooms._behind(room, at("Land_InsideJabu_Jabu_RoomBoss_A_01", -90.0)))
+        self.assertFalse(boss_rooms._behind(room, at("Land_InsideJabu_Jabu_Ceiling_A_41", -65.0)))
+
     def test_only_the_listed_pairs(self):
         boss_rooms.check({"Deku Tree": "Water Temple", "Fire Temple": "Fire Temple"})
         boss_rooms.check({"Deku Tree": "Water Temple", "Water Temple": "Deku Tree"})
         self.assertEqual(len(boss_rooms.flags({"Deku Tree": "Water Temple", "Water Temple": "Deku Tree"})), 2)
         boss_rooms.check({"Fire Temple": "Water Temple", "Water Temple": "Fire Temple"})
-        with self.assertRaises(ValueError):
-            boss_rooms.check({"Spirit Temple": "Water Temple"})
-        with self.assertRaises(ValueError):
-            boss_rooms.check({"Deku Tree": "Jabu Jabus Belly"})
+        boss_rooms.check({"Spirit Temple": "Water Temple", "Water Temple": "Spirit Temple"})
+        boss_rooms.check({"Deku Tree": "Jabu Jabus Belly", "Jabu Jabus Belly": "Deku Tree"})
+        self.assertEqual(boss_rooms.bool_exps({"Jabu Jabus Belly": "Deku Tree"}), {})  # only a guest needs them
+        for guest in ("Jabu Jabus Belly", "Spirit Temple"):
+            mapping = {"Deku Tree": guest}
+            for names in boss_rooms.logic_patches(mapping).values():
+                self.assertEqual(set(names.values()), set(boss_rooms.bool_exps(mapping)))
+                self.assertTrue(all(len(old) == len(new) for old, new in names.items()))
+        with self.assertRaises(ValueError):  # a dungeon without a room in the data
+            boss_rooms.check({"Deku Tree": "Ganons Castle"})
+        for name, room in boss_rooms.data()["rooms"].items():  # every room names what its exit needs
+            self.assertIn("exit", room, name)
+            self.assertIn("after_boss", room, name)
 
 
 if __name__ == "__main__":

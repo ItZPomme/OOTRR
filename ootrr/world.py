@@ -1271,14 +1271,15 @@ class World:
         self.entrances: dict[str, str] = {}  # {entrance: dungeon behind it}, see set_entrances
         self._vanilla_exits = {name: list(region.exits) for name, region in self.regions.items()}
         self.bosses: dict[str, str] = {}  # {dungeon: dungeon whose boss is behind its boss door}, see set_bosses
+        self.moved_bosses = False  # set by build_patch: this mod moves bosses (shuffle_bosses or --test-boss)
         self._vanilla_bosses: dict = {}  # the locations and events set_bosses moves, as the data wrote them
         self.starting_with: list[str] = self._starting_with()
 
     # ------------------------------------------------------------------ boss rooms (data/bosses.json)
     def set_bosses(self, mapping: dict[str, str] | None) -> None:
         """Puts `mapping` ({dungeon: dungeon whose boss is behind its boss door}, bosses.draw) in the region graph;
-        None or {}: every boss at home. What a boss gives (heart, reward, clear event) moves to its new door, and
-        asks for that door's original rule and the boss's fight rule."""
+        None or {}: every boss at home. What a door's dungeon gives (heart, reward, clear event) stays with the
+        dungeon, and now asks for the door's original rule and the fight rule of the boss behind it."""
         data = bosses_mod.bosses()
         if not self._vanilla_bosses:
             events = {e.name: e for e in self.events}
@@ -1306,14 +1307,15 @@ class World:
         for door, guest in self.bosses.items():
             if door == guest:
                 continue
-            _, region, _, door_src = self._vanilla_bosses[door][0][0]  # the door's heart: in its boss room
-            src = f"({door_src}) and ({data[guest]['fight']})"
-            rule = self.compiler.compile(src, f"boss {guest} behind {door}")
-            locs, event = self._vanilla_bosses[guest]
-            for loc, *_ in locs:
-                place(loc, "locations", region, rule, src)
+            # the door's dungeon keeps its heart, reward and clear event; the guest only brings its fight
+            locs, event = self._vanilla_bosses[door]
+            for loc, region, _, door_src in locs:
+                src = f"({door_src}) and ({data[guest]['fight']})"
+                place(loc, "locations", region, self.compiler.compile(src, f"boss {guest} behind {door}"), src)
             if event:
-                place(event[0], "events", region, rule, src)
+                ev, region, _, door_src = event
+                src = f"({door_src}) and ({data[guest]['fight']})"
+                place(ev, "events", region, self.compiler.compile(src, f"boss {guest} behind {door}"), src)
 
     # ------------------------------------------------------------------ dungeon entrances (data/entrances.json)
     def set_entrances(self, mapping: dict[str, str] | None) -> None:
@@ -1483,7 +1485,12 @@ class World:
         return self.key_mode(keys_mod.SMALL) in keys_mod.SHUFFLED
 
     def _vanilla_boss(self, src, name: str) -> str:
-        """With vanilla boss keys, a location or event behind a boss door also asks for its boss key."""
+        """With vanilla boss keys, a location or event behind a boss door also asks for its boss key; not the reward
+        and the clear events of a pre-completed dungeon, given at the start."""
+        for dungeon in self.precompleted:
+            body = precompleted_mod.data()[dungeon]
+            if name == body["boss"] or name in body.get("events", []):
+                return str(src)
         return keys_mod.vanilla_boss_rule(src, name, self._vanilla_boss_dungeons)
 
     def _key_rule(self, kd: keys_mod.KeyDungeon, key_spot: bool, boss: bool, src: str = "True") -> str:
@@ -2028,7 +2035,7 @@ class World:
         """Runtime AI-module gates that cannot be represented by same-length string replacements."""
         return {**LIGHT_ARROW_LOGIC_GRAPH_EDITS, **CRATER_SHEIK_LOGIC_GRAPH_EDITS, **MOAT_OCARINA_LOGIC_GRAPH_EDITS,
                 **GERUDO_CARD_LOGIC_GRAPH_EDITS,
-                **(JABU_FISH_LOGIC_GRAPH_EDITS if self._jabu_quest_split() else {})}
+                **(JABU_FISH_LOGIC_GRAPH_EDITS if self._jabu_fish_stays() else {})}
 
     def schedule_flags(self) -> dict[str, dict[str, str]]:
         """NPC AI schedule conditions to change: {actor: {old ConditionFlag: new}} (ModBuilder._write_schedule_flags)."""
@@ -2090,7 +2097,14 @@ class World:
             out[BUNNY_WORN_EXP] = [("Bool", BUNNY_WORN_FLAG)]
         if self._jabu_quest_split():
             out.update(JABU_QUEST_EXPS)
+        elif self._jabu_fish_stays():
+            out[JABU_FED_EXP] = JABU_QUEST_EXPS[JABU_FED_EXP]
         return out
+
+    def _jabu_fish_stays(self) -> bool:
+        """Jabu-Jabu takes the fish until he was fed, whatever the Sapphire quest's step. Also with moved bosses:
+        his arena is entered from another dungeon, and walking on inside him moves the quest past the fish's step."""
+        return self._jabu_quest_split() or (self.moved_bosses and "Jabu Jabus Belly" not in self.precompleted)
 
     def _jabu_quest_split(self) -> bool:
         return bool(self.settings.get("shuffle_dungeon_entrances")) and "Jabu Jabus Belly" not in self.precompleted

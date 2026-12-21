@@ -1,9 +1,9 @@
 """Boss shuffle (setting `shuffle_bosses`, data in data/bosses.json): the boss room behind a dungeon's boss door may be
 another dungeon's. All eight are drawn together; a child and an adult boss may trade places whenever the age that gets
-to the door can beat the boss.
+to the door can beat the boss. The door's dungeon keeps its heart, reward and way out.
 
-A mapping is {dungeon: dungeon whose boss waits behind its boss door}. Logic only for now: the PC-built mod cannot move
-the boss rooms yet (settings.GAME_LOCKED). Pre-completed dungeons keep their boss.
+A mapping is {dungeon: dungeon whose boss waits behind its boss door}. The game side is boss_rooms.py. Pre-completed
+dungeons keep their boss.
 """
 
 from __future__ import annotations

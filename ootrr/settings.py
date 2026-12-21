@@ -9,8 +9,7 @@ from typing import Any
 
 # Réglages qui décrivent le comportement du jeu. Le patcher ne sait pas encore
 # modifier ces comportements : pour jouer, garde les valeurs du jeu d'origine.
-# shuffle_bosses: logic only until the mod builder can move the boss rooms (ootrr/bosses.py)
-GAME_LOCKED = {"open_kakariko": False, "shuffle_bosses": False}
+GAME_LOCKED = {"open_kakariko": False}
 # values of small_keys and boss_keys (see data/keys.json and World key methods)
 KEY_MODES = ("vanilla", "own_dungeon", "any_dungeon", "removed", "random")
 
@@ -254,11 +253,11 @@ SETTINGS: dict[str, tuple[Any, Any, str]] = {
     "tricks": ("", str,
                "Tricks the logic may require, comma-separated names of data/tricks.json (e.g. "
                "lensless_wasteland,botw_lensless). See docs/TRICKS.md"),
-    # logic only for now (GAME_LOCKED); added last, see small_keys
+    # added last, see small_keys
     "shuffle_bosses": (False, bool,
                        "Bosses shuffled between the eight boss rooms: a boss door may hold another dungeon's boss, "
-                       "if the age getting there can beat it. Leaving after the fight follows the door. Spoiler "
-                       "only for now: the mod cannot be built with it"),
+                       "if the age getting there can beat it. The heart, the reward and the way out are those of the "
+                       "door's dungeon"),
 }
 # settings that are a condition with a count: {condition: count setting}; the count's limit per condition
 COUNT_SETTINGS = {"bridge": "bridge_count", "ganon_boss_key": "ganon_boss_key_count"}

@@ -21,7 +21,7 @@ PAGES: list[tuple[str, list[str]]] = [
                  "adult_trade_sequence", "gerudo_card", "precompleted_dungeons",
                  "ice_traps"]),
     ("Shops", ["shuffle_shops", "shop_prices", "shuffle_scrubs", "scrub_prices", "cheap_great_fairies"]),
-    ("Dungeons", ["shuffle_dungeon_entrances", "maps_compasses", "small_keys", "boss_keys", "ganon_boss_key",
+    ("Dungeons", ["shuffle_dungeon_entrances", "shuffle_bosses", "maps_compasses", "small_keys", "boss_keys", "ganon_boss_key",
                   "ganon_boss_key_count", "skip_tower_collapse"]),
     ("Comfort", ["skip_child_zelda", "fast_songs", "start_with_consumables", "complete_mask_quest",
                  "fast_bunny_hood", "blue_fire_arrows", "free_scarecrow", "planted_beans"]),
@@ -39,7 +39,6 @@ HIDDEN: dict[str, str] = {
     "shuffle_gifts": "always on (gifts are always in the item pool)",
     "shuffle_hearts": "always all (Pieces of Heart and Heart Containers are always in the item pool)",
     "open_kakariko": "not supported by the patcher (settings.GAME_LOCKED)",
-    "shuffle_bosses": "logic only: the mod cannot be built with it yet (settings.GAME_LOCKED)",
     "spawn_point": "internal, set by the adult start",
     "precompleted_mask": "internal, drawn by the seed from precompleted_dungeons",
     # hidden until fully tested in game: too many different drops in a map stop the Gold Skulltulas' (and maybe other)
@@ -179,6 +178,8 @@ APP_TEXTS: dict[str, tuple[str, str, dict[str, str]]] = {
                                   "returns you to that door. Each dungeon stays behind a door your age can use. "
                                   "Blue warps return you to that door too. Ganon's Castle does not change.", {}),
     # PC-only: start flags, map actors and scripts of the mod (the native menu's mod is built once and has no row)
+    "shuffle_bosses": ("Bosses", "A boss door may lead to another dungeon's boss. The heart, the stone or medallion and "
+                       "the way out are those of the dungeon you are in.", {}),
     "precompleted_dungeons": ("Pre-completed Dungeons", "Dungeons already beaten when the game starts, drawn by the "
                               "seed: you own their stone or medallion and nothing useful is hidden inside. Deku "
                               "Tree: the forest exit is open. Water Temple: Lake Hylia is full.",

@@ -5,6 +5,7 @@ import unittest
 from ootrr import hints, multiworld as mw, precompleted, settings
 from ootrr.fill import check, generate
 from ootrr.patch import build_patch
+from ootrr.search import State
 from ootrr.starting import resolve
 from ootrr.world import World
 
@@ -66,6 +67,17 @@ class WorldTest(unittest.TestCase):
         self.assertTrue({"Deku_Tree_Clear", "Water_Temple_Clear"} <= root_events)
         self.assertEqual(sum(e.name == "Deku_Tree_Clear" for e in world.events), 1)
         self.assertIn("Item_Medal_Water", world.start_items())
+
+    def test_given_things_ask_for_no_boss_key(self):
+        """The reward and the clear events are given at the start: the dungeon and its vanilla boss key may well be
+        out of reach (behind another entrance)."""
+        world = world_for({"precompleted_dungeons": "8"})
+        state = State(world, [])
+        for dungeon in world.precompleted:
+            body = precompleted.data()[dungeon]
+            self.assertTrue(state.can_reach(world.locations[body["boss"]]), dungeon)
+            for event in body.get("events", []):
+                self.assertEqual({e.rule_src for e in world.events if e.name == event}, {"True"}, event)
 
     def test_water_temple_world_changes(self):
         world = world_with(["Water Temple"])

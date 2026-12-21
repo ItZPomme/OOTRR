@@ -71,7 +71,7 @@ def from_json(raw: dict[str, Any]) -> ApSlot:
             foreign[loc] = dict(value)
     incoming = [(int(sender) - 1, str(item)) for sender, item in raw.get("incoming", ())]
     data = SlotData(str(raw["seed_name"]), own, names, dict(raw["settings"]), int(raw["seed"]), 1, placements,
-                    incoming, raw.get("hints"), dict(raw.get("entrances") or {}))
+                    incoming, raw.get("hints"), dict(raw.get("entrances") or {}), dict(raw.get("bosses") or {}))
     return ApSlot(data, str(raw["seed_name"]), slot, str(raw.get("ootrr_version", "")), foreign, raw)
 
 

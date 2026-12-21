@@ -351,6 +351,11 @@ Also PC-only: `precompleted_dungeons` ("Pre-completed Dungeons" on the "Shuffle"
 
 Validated in game with the Deku Tree and the Water Temple pre-completed. Not available in a multiworld.
 
+Also PC-only: `shuffle_bosses` ("Bosses" on the "Dungeons" page). On: the boss door of a dungeon may lead to another
+dungeon's boss. Beating it completes the dungeon whose door you used: its heart, its stone or medallion, and its way out.
+The spoiler log lists the bosses. If you die and come back to a fight that does not start (Barinade), walk back out
+through the door and enter again. Also available in a multiworld and in Archipelago (not yet validated in game there).
+
 Also PC-only: `shuffle_dungeon_entrances` ("Dungeon Entrances" on the "Dungeons" page). On: a dungeon's door may lead
 to another dungeon (the eight dungeons, Bottom of the Well, the Ice Cavern and the Gerudo Training Ground; not Ganon's
 Castle), and leaving through the dungeon's door brings you back to the door you used. The spoiler log lists the pairs.

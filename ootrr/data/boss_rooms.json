@@ -446,6 +446,9 @@
       "not_copied": [
         "Land_ShadowTemple_Room10_A_03"
       ],
+      "front": [
+        "Land_ShadowTemple_Room10_A_02"
+      ],
       "entry": {
         "name": "StartPos_SageOfShadow_BeforeBossRoom"
       },
@@ -489,6 +492,275 @@
             "unless": 229,
             "do": 215
           }
+        ]
+      }
+    },
+    "Jabu Jabus Belly": {
+      "map": "InsideJabuJabuBelly",
+      "arena": "DreamWorld/BarinadeStage",
+      "frame": {
+        "pos": [
+          41.93,
+          104.06,
+          -92.74
+        ],
+        "yaw": 180
+      },
+      "shutter": {
+        "actor": 8015922362823848795,
+        "events": {
+          "Shutter": {
+            "row": "Get_StoneOfWater_BossAppear",
+            "flow": "Get_StoneOfWater",
+            "entry": "StoneOfWater_BossAppear",
+            "fields": [
+              "NomralEvent",
+              "ShutterEvent"
+            ],
+            "at": 430
+          }
+        }
+      },
+      "not_copied": [
+        "Land_InsideJabu_Jabu_ShutterGate_A_01"
+      ],
+      "front": [
+        "Land_InsideJabu_Jabu_RoomBoss_A_01"
+      ],
+      "entry": {
+        "name": "StartPos_StoneOfWater"
+      },
+      "start": {
+        "row": "Get_StoneOfWater_BossAppear",
+        "flow": "Get_StoneOfWater",
+        "entry": "StoneOfWater_ElevatedFloor",
+        "at": 9.0,
+        "width": 14.0,
+        "depth": 2.0,
+        "ask": {
+          "flow": "DreamBossStage",
+          "event": 407
+        },
+        "wait": {
+          "flow": "SageOfSpirit",
+          "event": 309,
+          "actor": "Enemy_DungeonBoss_Barinade"
+        },
+        "steps": [
+          37,
+          202,
+          430,
+          230,
+          228
+        ],
+        "then": 274,
+        "end": {
+          "before": 312,
+          "then": 438,
+          "fade_in": {
+            "flow": "Get_StoneOfForest",
+            "event": 196
+          }
+        },
+        "short": [
+          {
+            "flow": "Get_StoneOfWater",
+            "event": 430
+          },
+          {
+            "flow": "DreamBossStage",
+            "event": 343
+          },
+          {
+            "flow": "FireTemple_Gimmick",
+            "event": 62,
+            "set": {
+              "BgmName": "BGM_DungeonBoss"
+            }
+          }
+        ]
+      },
+      "quest": {
+        "module": "InsideJabuJabuBelly_Level_Room_15_Prefab_39e3",
+        "flow": "Get_StoneOfWater",
+        "ask": {
+          "flow": "DreamBossStage",
+          "event": 407
+        },
+        "conditions": [
+          {
+            "old": "Get_StoneOfWater_IsAfter_Step13_Exp",
+            "new": "OoT_StoneOfWater_IsAfter_Step13_Exp"
+          },
+          {
+            "old": "Get_StoneOfWater_IsAfter_Step13_01_Exp",
+            "new": "OoT_StoneOfWater_IsAfter_Step13_01_Exp",
+            "flag": "Beaten"
+          }
+        ],
+        "steps": [
+          {
+            "step": "Step14",
+            "before": 39,
+            "then": 409,
+            "flag": "Beaten"
+          }
+        ]
+      },
+      "view_start": {
+        "name": "OoTRR_BossView",
+        "pos": [
+          41.93,
+          104.06,
+          -90.04
+        ]
+      },
+      "after_boss": {
+        "child": [
+          "ZoraFountain_Child",
+          "EntrancePos"
+        ],
+        "adult": [
+          "ZoraFountain_Adult",
+          "EntrancePos"
+        ]
+      },
+      "exit": {
+        "flow": "Dm_SY_BancChange_EscapeDungeon",
+        "leave": 23,
+        "wait": 163,
+        "before": [
+          52,
+          60
+        ],
+        "completed": 57,
+        "reward": "Barinade",
+        "steps": [
+          53,
+          54,
+          148
+        ],
+        "seen": [
+          "Dm_InsideJabu_Jabu_0050",
+          "Dm_InsideJabu_Jabu_0060",
+          "Dm_ZoraFountain_0020",
+          "Dm_ZoraFountain_0030"
+        ]
+      }
+    },
+    "Spirit Temple": {
+      "map": "SpiritTemple",
+      "arena": "DreamWorld/TwinrovaStage",
+      "frame": {
+        "pos": [
+          0.0,
+          135.0,
+          -119.32
+        ],
+        "yaw": 180
+      },
+      "shutter": {
+        "actor": 8544696912463075599,
+        "events": {
+          "Shutter": {
+            "row": "Common_Dungeon_OpenShutterMoveToPlusZ",
+            "flow": "Common_Dungeon_OpenShutterMove",
+            "entry": "MoveToPlusZ",
+            "fields": [
+              "ShutterEvent"
+            ]
+          },
+          "Chain": {
+            "row": "Common_Dungeon_OpenDoorChainLockMoveToPlusZ",
+            "flow": "Common_Dungeon_OpenDoorChainLockMove",
+            "entry": "MoveToPlusZ",
+            "fields": [
+              "OpenChainShutterEvent"
+            ]
+          }
+        }
+      },
+      "not_copied": [
+        "Land_SpiritTemple_DoorFrame_C_01",
+        "Land_SpiritTemple_WallDeco_F_01"
+      ],
+      "entry": {
+        "name": "OoTRR_BossEntry",
+        "ahead": 2.0
+      },
+      "quest": {
+        "module": "SpiritTemple_Level_Room_34_Prefab_90de",
+        "flow": "SageOfSpirit",
+        "ask": {
+          "flow": "DreamBossStage",
+          "event": 407
+        },
+        "conditions": [
+          {
+            "old": "SageOfSpirit_IsAfter_Step09_Exp",
+            "new": "OoTRRfSpirit_IsAfter_Step09_Exp",
+            "flag": "Begun"
+          },
+          {
+            "old": "SageOfSpirit_IsAfter_Step09_01_Exp",
+            "new": "OoTRRfSpirit_IsAfter_Step09_01_Exp",
+            "flag": "Beaten"
+          }
+        ],
+        "steps": [
+          {
+            "step": "Step09_01",
+            "before": 36,
+            "then": 412,
+            "flag": "Begun"
+          },
+          {
+            "step": "Step10",
+            "before": 9,
+            "then": 386,
+            "flag": "Beaten"
+          }
+        ],
+        "reset": [
+          "SageOfSpirit_BossIn",
+          "SageOfSpirit_DungeonBoss_KotakeKoume_Off",
+          "Enemy_DungeonBoss_TwinrovaChange"
+        ]
+      },
+      "view_start": {
+        "name": "OoTRR_BossView",
+        "pos": [
+          0.0,
+          135.0,
+          -116.62
+        ]
+      },
+      "after_boss": {
+        "child": [
+          "DesertColossus_Child",
+          "SpiritRequiem"
+        ],
+        "adult": [
+          "DesertColossus_Adult",
+          "SpiritRequiem"
+        ]
+      },
+      "exit": {
+        "flow": "Dm_SY_BancChange_EscapeDungeon",
+        "leave": 23,
+        "wait": 163,
+        "before": 108,
+        "completed": 111,
+        "reward": "Twinrova",
+        "steps": [
+          196,
+          117
+        ],
+        "seen": [
+          "Dm_SpiritTemple_0040",
+          "Dm_Awake_Spirit",
+          "Dm_Awake_Spirit_Get",
+          "Dm_DesertColossus_0040"
         ]
       }
     }

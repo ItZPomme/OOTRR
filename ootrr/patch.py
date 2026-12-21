@@ -7,6 +7,7 @@ from typing import Any
 
 from . import __version__
 from . import chests as chests_mod
+from . import bosses as bosses_mod
 from .fill import Result
 from . import keys as keys_mod
 from .world import BOMB_ITEM_PREFIX, ICE_TRAP, SONG_OF_TIME_LOCATION, Location, World
@@ -34,10 +35,12 @@ SKULLTULA_REWARD_LOCATION = "Kak {} Gold Skulltula Reward"
 
 
 def build_patch(world: World, result: Result, seed_hash: str, remote_chains: bool = False,
-                hints: dict[str, Any] | None = None) -> dict[str, Any]:
+                hints: dict[str, Any] | None = None, bosses: dict[str, str] | None = None) -> dict[str, Any]:
     """remote_chains (multiworld): copies of the progressive chains may come from other worlds.
     hints: the player's hints (`ootrr.hints`), computed by the multiworld host; None: a solo seed's own, if the
-    setting asks for them."""
+    setting asks for them. bosses: --test-boss, instead of the seed's own (shuffle_bosses)."""
+    bosses = bosses or result.bosses
+    world.moved_bosses = any(door != guest for door, guest in bosses.items())
     event_skips = world.event_skips()
     hc_fairy = world.locations["HC Great Fairy Reward"]
     if hc_fairy.shuffle and result.placements[hc_fairy.name] != hc_fairy.vanilla:
@@ -46,6 +49,10 @@ def build_patch(world: World, result: Result, seed_hash: str, remote_chains: boo
         if guide not in skips:
             skips.append(guide)
 
+    # moved bosses: the heart lies in the boss's own room, and is the one of the dungeon whose door leads there
+    heart_hashes = {bosses_mod.bosses()[door]["locations"][0]:
+                    world.locations[bosses_mod.bosses()[guest]["locations"][0]].hashes
+                    for door, guest in bosses.items() if door != guest}
     chests = []
     rank = {name: i for i, name in enumerate(world.locations)}  # same order as the native kLocations
     start_names = set(world.start_location_names())
@@ -54,7 +61,7 @@ def build_patch(world: World, result: Result, seed_hash: str, remote_chains: boo
         chests.append({
             "location": loc.name,
             "index": rank[loc.name],
-            "hashes": loc.hashes,
+            "hashes": heart_hashes.get(loc.name, loc.hashes),
             "vanilla": loc.vanilla,
             "item": item,
             "event": loc.event,
@@ -100,6 +107,7 @@ def build_patch(world: World, result: Result, seed_hash: str, remote_chains: boo
         "pack_changes": world.pack_changes(),
         "collision_removals": world.collision_removals(),
         "entrance_scripts": world.script_changes(),
+        "bosses": dict(bosses),  # {door dungeon: boss's dungeon} (boss_rooms)
         "start_items": world.start_items(result.placements) + result.starting_items,
         "start_with": world.starting_with,  # those of start_items that left the pool (progressive_chains)
         "reward_skip": world.settings.get("skip_cutscenes") == "safe",

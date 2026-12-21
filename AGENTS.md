@@ -80,7 +80,7 @@ python -m ootrr.tools.make_icon                          # redraws the logo: oot
 | `ootrr/search.py` | Child / adult reachability, spheres (the child only uses adult items after going back) |
 | `ootrr/fill.py` | "Assumed fill" placement, shuffled boss rewards, dungeon keys first |
 | `ootrr/entrances.py` | Dungeon entrance shuffle (setting `shuffle_dungeon_entrances`, data in `data/entrances.json`): age-compatible draw, exit rules (`World.set_entrances`), entrance actor changes |
-| `ootrr/bosses.py` | Boss shuffle (setting `shuffle_bosses`, data in `data/bosses.json`): a boss door may hold another dungeon's boss; logic and spoiler only, the setting cannot be built yet; `boss_rooms.py` + `data/boss_rooms.json` write the pairs done so far (`--test-boss`) |
+| `ootrr/bosses.py` | Boss shuffle (setting `shuffle_bosses`, data in `data/bosses.json`): a boss door may hold another dungeon's boss; the draw and the logic; `boss_rooms.py` + `data/boss_rooms.json` write the rooms, passages and exits into the mod (`--test-boss` forces pairs, outside the logic) |
 | `ootrr/keys.py` | Dungeon keys (`small_keys`, `boss_keys`, data in `data/keys.json`): names, chest changes, key events |
 | `ootrr/precompleted.py` | Pre-completed dungeons (setting `precompleted_dungeons`, data in `data/precompleted.json`): drawn by the seed (`resolve`, internal `precompleted_mask`), boss reward at the start, junk inside, boss-clear world changes |
 | `ootrr/plando.py` | Plandomizer files: chosen placements (pool, shuffled rewards / songs), start point, settings; used by `fill` through `World.plando` |

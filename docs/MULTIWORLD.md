@@ -68,6 +68,10 @@ python -m ootrr.tools.mw_mod output/mw.json --slot 2 --romfs "<profile>" --mod-o
 python -m ootrr.tools.mw_longshot output/mw.json --slot 2 --server HOST:38300   # Longshot started with HOS_CONTROL=1, HOS_CONTROL_MEM=rw
 ```
 
+**Bosses** (`shuffle_bosses`): each player who turns it on has their own draw, kept in the multiworld file and in their
+player data (`bosses`) and listed in the .txt spoiler. Every player needs a version of OoTRR that knows it. Verified in
+the files, not yet played in a multiworld.
+
 **Log of the exchanges** (`ootrr/mw_log.py`): the server writes every exchange to `<file>.log` and sends it to every
 game; each bridge writes them to `<file>_p<slot>.log` (`--log` for another path), plus a line when an item has really
 been given in its game. Items are named as the game writes them (`ActorMsg/PouchContent`, from Longshot's RomFS or

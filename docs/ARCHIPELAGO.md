@@ -47,7 +47,7 @@ is an option, the seed draws which dungeons; their locations hold locked junk an
 `local_items`, `exclude_locations`...) work as for any game.
 
 Output: Archipelago's zip holds a `<seed>_P<n>_<name>.apootrr` per OoTRR player (JSON, `format` 1): the
-players' names by slot, the resolved settings and seed, dungeon entrances, the fixed placements, every shuffled
+players' names by slot, the resolved settings and seed, dungeon entrances, bosses, the fixed placements, every shuffled
 location (`{"item": actor}` for the player's own items, `{"slot", "player", "item", "game", "classification"}` for
 another player's, plus `"actor"` when it is an OoTRR item), and `incoming` ([sender slot, actor] of the player's
 items in other worlds, for Navi's balloons), and `hints` (the player's hints, `null` without them). `fill_slot_data` gives the client the version, settings, seed and
@@ -243,8 +243,10 @@ Archipelago's cache (`Utils.cache_path("ootrr_remake", <hash of the content>)`).
   few settings sets (`NAME_PROBES`); a test checks they all have an id.
 - **Settings**: `generate_early` turns the options into settings (`ap_logic.resolve_settings`: starting age and
   spawn point drawn as `ootrr.__main__` does), builds the `World`, then runs the randomizer's own pre-fill
-  (`fill.prefill`: dungeon entrances, boss rewards, songs, dungeon keys, maps and compasses, which stay in their own
+  (`fill.prefill`: dungeon entrances, bosses, boss rewards, songs, dungeon keys, maps and compasses, which stay in their own
   world, as in OoTRR's multiworld), drawn again on a `FillError`.
+  With full accessibility the pre-fill is drawn again when it leaves a check out of reach (`fill.prefill_fits`):
+  shuffled rewards could put a medallion behind the door that asks for it.
 - **Regions**: each region R is "R (child)" and "R (adult)", connected by R's exits with the rule checked for that
   age, and "R", reached from both, which holds R's locations. A location's rule: (adult reached R and the rule holds
   as adult) or (child reached R and it holds as child). "Menu" leads to "Root" at both ages, as `search.State` does.

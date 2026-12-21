@@ -1439,6 +1439,11 @@ Navi's short lines ("You OK?" after a fall: `Near_18`, `Return000`) are balloons
   `LightPrelude`), `Weapon_Sword_Master` given; Door of Time open and free time travel forced (otherwise the child
   is only reachable after the Forest Temple, itself unreachable without Saria's Song learned as child) **[files]**
   (to test in game).
+- **[game]** (2026-12-20) `--test-start` with `starting_age=adult` does NOT make Link an adult: the start flow's warp
+  goes straight to the dungeon map, and Link keeps the age of a new game (child) although `Sequence_IsChildhood` is
+  false. The age follows the arrival map of an age change (`Market_Adult`), not the flag. For a test, equip the Master
+  Sword at the start. A real fix needs a two-step start (adult Temple of Time first, then a second warp from its arrival
+  event). Earlier "adult" tests (Forest Temple, Volvagia) were adult only by that manual swap.
 - Spawn points: `StartPos` actors (`Name` field) of the maps; selected list in `data/spawns.json` (33, outside
   dungeons). Native menu: the intro reads the integer `OoTRR.Spawn` (written by the module at generation) and
   reserves the matching map change **[files]**. The `random_spawn` setting was removed (the logic
@@ -1929,8 +1934,7 @@ frozen with his gift, Ice Cavern reached over the kept ice sheet, lake still ful
   `_Adult` maps for Forest, Fire, Water, Shadow and Spirit; Dodongo's Cavern has both. With the boss shuffle, the
   exit must pick the map of Link's current age (a child beating Morpha is otherwise sent to an adult map). **[game]**
   Child Link beat Morpha behind the Deku Tree's door and, with `KokiriForest_Child` in the sage room's exit, came
-  out as a child in front of the tree. Logic and fight rules: `ootrr/bosses.py`, `data/bosses.json` (setting `shuffle_bosses`,
-  spoiler only).
+  out as a child in front of the tree. Logic and fight rules: `ootrr/bosses.py`, `data/bosses.json` (setting `shuffle_bosses`).
 
 - **[game]** Passage at the arch, independent of the arena's boss: a copy of the dungeon's own exit (actor
   `FieldAndDungeonEntranceEventRequestActor`, its `Area`, its two `DestinationAnchor`s and its
@@ -1999,16 +2003,67 @@ frozen with his gift, Ice Cavern reached over the kept ice sheet, lake still ful
   own presence condition (`not_copied`).
 - **[game]** (2026-12-20) Phantom Ganon behind the Deku Tree door, with a child: all good (player), and Bongo Bongo
   there too. King Dodongo's exit is checked in game, Volvagia is not.
+- **[game]** (2026-12-20) Volvagia behind the Deku Tree door, with an adult: the fight, the Fire Medallion, Navi's
+  balloon and the blue warp to the front of the Deku Tree (adult map) all work (player: all good). Not checked: the
+  other path out of Volvagia's room, nor the other adult exits.
+- **[game]** (2026-12-20) King Dodongo behind the Deku Tree door, a child, on a build with the arrival fix (`next="old"`):
+  the Goron's Ruby is given and the blue warp ends in front of the Deku Tree (player). Navi's balloon not reported.
+- **[game]** (2026-12-20) Phantom Ganon behind the Deku Tree door, an adult (by the manual Master Sword swap): the blue
+  warp ends in front of the Deku Tree and the Forest Medallion is given (player). Navi's balloon not reported.
+- **[game]** (2026-12-20) Morpha behind the Deku Tree door, an adult (manual Master Sword swap): the Water Medallion is
+  given and the blue warp works (player). Where it ends and Navi's balloon not reported.
+- **[game]** (2026-12-20) Bongo Bongo behind the Deku Tree door, an adult (manual Master Sword swap): the Shadow Medallion
+  is given and the blue warp works (player). Where it ends and Navi's balloon not reported.
+- **[design, player's word 2026-12-20]** A boss met behind another dungeon's door only brings its fight: beating Volvagia
+  behind the Deku Tree door completes the DEKU TREE (Kokiri Emerald, `Get_StoneOfForest` complete, the way out is the Deku
+  Tree's), not the Fire Temple. Logic: `World.set_bosses` leaves a dungeon's heart, reward and clear event where they are
+  and asks for the door's rule AND the boss's fight rule. Mod: `boss_rooms._write_exit` hooks the boss's own departure
+  scenes (`exit.before`, `exit.leave`) and plays the DOOR's `exit` data (reward, seen scenes, quest steps). [files] built
+  and read back (Volvagia behind the Deku door: Item_Stone_Forest, `Get_StoneOfForest` complete, Kokiri Forest);
+  **[game]** validated with an adult: Volvagia beaten, Kokiri Emerald given, the blue warp works, "The Great Deku Tree"
+  quest complete (player). Navi's balloon and where the warp ends not reported. The "already completed" results below (Fire quest complete) and every reward seen in the tests
+  above (medallion of the boss met) come from the earlier behaviour (the boss's own reward), now replaced.
+- **[game]** (2026-12-20) Volvagia behind the Deku Tree door, an adult, with the Fire quest already complete at the start
+  (`--test-flag Step_SageOfFire=Complete`, medallion not given): the boss is beaten, no medallion is given (by design: a boss
+  "fought again" only leaves, `boss_rooms` node 0) and the blue warp ends in front of the Deku Tree (player). This is the
+  pre-completed Fire Temple case, whose medallion is given at the start; whether pre-completed dungeons may be mixed with
+  the boss shuffle is undecided.
 - **[game]** (2026-12-20) `StartPos_Get_StoneOfFire` is at the bottom of King Dodongo's pit, under the area that
   makes him appear: arriving there, he never appears. The entry is now just inside the door, above the pit.
 - **[game]** (2026-12-20) A boss door opens from inside too: arriving in a visited room, Link could walk out into a
   dungeon he had not entered. **[game]** Invisible walls added to the map (`_Static` and `_Dynamic`) did not stop Link: he stood inside one with the
   Open prompt. **[files]** Instead, while the map is visited (`OoTRR_BossVisit_<map>`, cleared by the boss's exit), a
-  passage trigger 1.8 outside the door loads the same map again at its way in. The return was seen working. Open: after a
-  death or a quit during a visit the flag stays set, and coming from the door's own dungeon the trigger would take Link straight into the room.
+  passage trigger 1.8 outside the door loads the same map again at its way in. The return was seen working. A visit
+  left without its exit keeps the flag, and the dungeon's own boss door then leads to the guest's fight (seen in game
+  after a debug-menu warp inside Jabu-Jabu). **[files]** The scripts of the ways into the dungeons from outside
+  (`GO_ENTRIES`) now clear every visit flag; the way back has its own copy (`OoTRR_BossBack`). A debug warp inside the
+  map still keeps the visit.
   The Deku Tree arch has no door: walking back into its passage trigger is not blocked.
-- **[files]** Not done: Barinade (its boss door's script `Get_StoneOfWater_BossAppear` starts the boss) and Twinrova
-  (the door before it is the Iron Knuckle's, whose chain script is its own).
+- **[files]** (2026-12-20) Barinade and Twinrova rooms written (`Jabu Jabus Belly`, `Spirit Temple` in
+  `boss_rooms.json`), both beaten in game (2026-12-20). Jabu's boss door script (`Get_StoneOfWater_BossAppear`) is not a plain
+  sequence: the passage goes in front of its step after the fade-out (`"at": 430`, door only), the rest of the script
+  (Step13_01, the cutscene) is skipped. Barinade only appears from a script. **[game]** Booting a copy of it by the
+  map change (`NextEventName` / `BootEventName`) left a black screen, Link alive and no event running, whatever its
+  steps, its table row or its `SubFlowList` (five builds; why it never starts is not known). **[files]** Now an area in
+  front of the way in (a copy of the dungeon exit trigger, 9 past the door, present until his scene has played) asks for
+  `OoTRR_BossStart_InsideJabuJabuBelly`: the script's own steps from its fade-out on, on an entry point that lists no
+  sub-flow, once per passage (`OoTRR_BossWait_<map>`). Open: dying in the fight and coming back into the room without
+  going through the passage would not start it again. His departure has two paths in `Dm_SY_BancChange_EscapeDungeon` (not completed: step 52, whose scene
+  changes the map itself; completed: warp choice then step 60): both are hooked, the second one by inserting the same
+  steps again (`redirect_event` does not follow a warp choice). Twinrova's room is `SpiritTemple` (boss door
+  `Obj_SpiritTemple_SwitchShutter_A_04`, `Common_Dungeon_OpenShutterMoveToPlusZ` and its chain twin); the fight starts
+  from the area `SageOfSpirit_BossStart` in the room, as the others; her exit hooks step 108 of `SageOfSpirit_Clear`.
+  **[game]** The area start works (room shown, Barinade's scene played), but he was not there: **[files]** his room's
+  logic module creates him only once Jabu's quest is at Step13_01 and removes him, showing warp and heart, once it is
+  past it. Twinrova's does the same with `SageOfSpirit` Step09_01 / Step10. During a visit those modules now read
+  conditions of their own (`quest` in `boss_rooms.json`: visit flag, `OoTRR_BossBegun_` / `OoTRR_BossBeaten_<map>`),
+  and the quest steps in the bosses' scripts set these flags instead of moving the quest. **[game]** Barinade behind the
+  Deku Tree door: scene, fight, blue warp and arrival in Kokiri Forest with the Emerald work.
+  Twinrova behind the Forest Temple door: scene, fight, blue warp and arrival in Kokiri Forest with the Forest
+  Medallion, not the Spirit one. With `skip_cutscenes=safe` Barinade's scene is left out (`short`): the step of
+  `DreamBossStage:Rematch_Barinade_Start` that matters (`EventTriggerSetWasAppearInEvent`) and the boss music, which
+  only the scene starts otherwise (`EventTriggerSoundStartBossBgm`, `BGM_DungeonBoss`). The rematch's fade and cameras
+  are not needed, and Link is not held.
 - **[files]** A BFEVFL entry point lists the sub-flow calls of its graph. **[game]** (2026-12-20) A call copied into an
   exit without being listed never came back (Dodongo's blue warp froze on `DoorOfTime_CheckStoneNum`);
   adding it to that list left the blue warp doing nothing at all. The exit now copies the called steps themselves
@@ -2026,6 +2081,26 @@ bosses are not tried.
   Temple's end and took Link in front of the Deku Tree. **[files]** All 8 arrivals keep their first step in a new build;
   the fix is not checked in game.
 
+- **[game]** (2026-12-20) With King Dodongo behind Jabu-Jabu's door, the rooms before that door were not drawn: the
+  standalone stages (`DreamWorld/*Stage`) also hold the rooms before the boss door in Jabu-Jabu (259 of 295 models),
+  the Fire Temple (147) and the Spirit Temple (102), and all of it was hidden outside a visit. **[files]** Only what is
+  behind the door is hidden, or copied behind another door (`boss_rooms._behind`; `front` in `boss_rooms.json` for the
+  boss room's own models whose origin is before the door). The rooms are back in game.
+
+- **[game]** (2026-12-20) All eight boss doors tried with another dungeon's boss: Deku Tree (Barinade), Dodongo's Cavern
+  (Phantom Ganon), Jabu-Jabu (King Dodongo), Forest (Twinrova), Fire (Morpha), Water (Bongo Bongo), Shadow (Volvagia)
+  and Spirit Temple (Gohma). Every fight, reward and way out works, and the reward is the door's dungeon's. Not tried:
+  dying or quitting in a fight, and the other pairs.
+- **[files]** (2026-12-20) `shuffle_bosses` is built into real seeds (patch entry `bosses`). A boss heart lies in the boss's
+  own map, so `build_patch` gives the heart location of the door's dungeon the actor of the guest's heart: before that,
+  taking it gave the item of the boss's home dungeon. Hearts and rewards read back in three seeds (also with shuffled
+  entrances and rewards, and with pre-completed dungeons); no seed with the setting on has been played yet.
+- **[files]** (2026-12-20) `shuffle_bosses` in a multiworld and in Archipelago: each player's draw travels with their data
+  (`bosses`, beside `entrances`: multiworld file, player data, slot data, `.apootrr`). A heart holding another player's item
+  is the guest's heart actor, with the counter of the door's location. Not yet played.
+- **[files]** (2026-12-20) A pre-completed dungeon's reward and clear events, given at the start, no longer ask for its
+  vanilla boss key in the logic (`World._vanilla_boss`): behind another entrance that key could be out of reach.
+
 ## Barinade without Ruto's Letter (dungeon entrance shuffle)
 
 - **[game]** (2026-12-20) Beating Barinade behind another door completes `Get_StoneOfWater`: Jabu-Jabu then takes no
@@ -2038,6 +2113,10 @@ bosses are not tried.
   named by an arrival event on the entrance's map (`OoTRR_RewardArrive_*`).
 - **[game]** (2026-12-20) After that Barinade, Navi's balloon is seen in front of the Deku Tree and Jabu-Jabu still
   takes the fish. King Zora was still drawn aside, his collision in place.
+- **[game]** (2026-12-20) Same with a boss test build (`--test-boss`, entrances not shuffled): after a walk inside
+  Jabu-Jabu without feeding him (debug-menu warp), the quest was at Step10 (`Get_StoneOfWater` events 8 and 12 set
+  Step09 and Step10) and he took no fish. **[files]** The fish part of the fix is now on with moved bosses too
+  (`World._jabu_fish_stays`); King Zora is left alone, the visit no longer completes the quest. He took the fish at Step10 **[game]**.
 - **[files]** What takes him aside is his AI schedule: the action (`ActionType` 3610578669) that `Get_StoneOfWater`'s
   Step07 and his own `AIScheduleParam/Npc_Zora_KingZora_child` (used once the quest is completed) have, and Step01
   does not. **[game]** (2026-12-20) With the quest set back to Step01, or with the action removed from every schedule,
