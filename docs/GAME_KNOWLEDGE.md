@@ -1710,6 +1710,11 @@ frozen with his gift, Ice Cavern reached over the kept ice sheet, lake still ful
   `BGM_HyruleField_RA*`: 25 files of 14 s), the Fire Temple (rhythm sections `BGM_FireTemple_RhythmStart` / `RhythmEnd`
   tied to events), Lon Lon Ranch (Adult / Close / Far copies, vocals). `BGM_Dungeon` (21 `BGM_Dungeon_*` layers, `Pad` and
   `Other` are the 105 s beds) is the generic dungeon theme: **[game, 2026-12-21]** Dodongo's Cavern and the Gerudo Training Ground both play it (they changed together).
+- **More themes (2026-12-21) [files; to validate in game]**: shops (files with the same content are one theme: `Theme.same`),
+  mini-game shops, Epona (`BGM_Horse_MainLoop`), fishing, Ganon's two phases, Ganon's Tower (9 layers). Left out: the
+  windmill and `BGM_KokiriForest` (no header in `BGM_Static.bars`, so they cannot be swapped), the mono Lost Woods /
+  Lon Lon vocals, and the multi-section tracks driven by events (Hyrule Field `BGM_SEQ_FIELD*` / `BGM_HyruleField_RA*`,
+  Lon Lon Ranch, Fire Temple, Escape from Ganon's Tower).
 - `ootrr/music.py` (`--music shuffle`): themes are sets of streams, drawn in a cycle; a stream plays the stream of the
   same rank of the other set, or **silence** (a zeroed copy of `BGM_ReadRiddle_Small` and its header). One-file themes
   **validated in game**; the sets **to validate in game**: that the layers and intros still start and stop as the game

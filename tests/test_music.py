@@ -235,5 +235,22 @@ class RandomCustomTest(unittest.TestCase):
         self.assertEqual(music.draw_custom("seed", [], songs), {})
 
 
+class GraphThemeTest(unittest.TestCase):
+    def test_a_graph_becomes_one_node_playing_a_stream(self):
+        entry = {"Node": [{"Type": "Start"}] * 9, "TransitionParam": [1, 2], "SLinkUserName": "BGM_X"}
+        out = music.single_node(entry, "BGM_SEQ_FIELDRM0")
+        self.assertEqual([n["Type"] for n in out["Node"]], ["Start", "Asset"])
+        self.assertEqual(out["Node"][1]["Key"], "BGM_SEQ_FIELDRM0")
+        self.assertEqual(out["Node"][0]["Transition"][0]["DestinationNode"], out["Node"][1]["Name"])
+        self.assertEqual((out["TransitionParam"], out["SLinkUserName"]), ([], "BGM_X"))
+
+    def test_graph_themes_play_their_carrier(self):
+        for key in ("hyrule_field", "lon_lon", "fire_temple", "ganon_escape"):
+            theme = music.THEMES[key]
+            self.assertTrue(theme.entries and len(theme.body) == 1, key)
+        streams = music.streams_of({"hyrule_field": "BGM_House"})
+        self.assertEqual(streams["BGM_SEQ_FIELDRM0"], "BGM_House")
+
+
 if __name__ == "__main__":
     unittest.main()

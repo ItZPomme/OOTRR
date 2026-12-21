@@ -41,10 +41,23 @@ class Theme:
     pool: str  # themes of one pool trade places
     intro: tuple[str, ...] = ()  # streams that play first (the intro of a time of day)
     body: tuple[str, ...] = ()  # the looping layers, the main one first
+    same: tuple[str, ...] = ()  # other files with the very same content as body[0] (shops that share a song)
+    entries: tuple[str, ...] = ()  # BGM entries of bgm.Product.111.byml driven by a graph of sections (see GRAPH_BGM)
 
     @property
     def streams(self) -> tuple[str, ...]:
-        return self.intro + self.body
+        return self.intro + self.body + self.same
+
+
+def _shared(pool: str, key: str, *names: str) -> dict[str, Theme]:
+    """One theme for files that hold one and the same song: the first is the theme's stream, the others copies of it."""
+    return {key: Theme(pool, body=(names[0],), same=tuple(names[1:]))}
+
+
+def _graph(pool: str, key: str, carrier: str, *entries: str) -> dict[str, Theme]:
+    """A theme whose song is a graph of sections (Hyrule Field, Lon Lon Ranch...). As a source it is `carrier`, one looping
+    stream; as a destination its entries are rewritten to play `carrier` (which then holds the other song)."""
+    return {key: Theme(pool, body=(carrier,), entries=entries)}
 
 
 def _one(pool: str, *names: str) -> dict[str, Theme]:
@@ -92,6 +105,9 @@ def _layers() -> dict[str, Theme]:
         "TambaLoop_01", "TambaLoop_02", "Zombie", "Zombie2")))
     themes["lost_woods"] = Theme("places", body=tuple(f"BGM_LostWood_{i}" for i in range(8)))
     themes["spirit_temple"] = Theme("places", ("BGM_SpiritTemple_Intro",), ("BGM_SpiritTemple_Loop",))
+    o = "BGM_GanonTower_"  # the 53 s layers, the organ first
+    themes["ganon_tower"] = Theme("places", body=tuple(f"{o}Organ_{i:02d}" for i in range(1, 5)) +
+                                  tuple(f"{o}Other_{i:02d}" for i in range(1, 6)))
     themes["jabu_jabu"] = Theme("places", ("BGM_InsideJabuJabuBelly_Intro",), ("BGM_InsideJabuJabuBelly_Main",))
     themes["volvagia"] = Theme("fights", ("BGM_DungeonBoss_Volvagia_Intro",), ("BGM_DungeonBoss_Volvagia_Main",))
     return themes
@@ -104,7 +120,23 @@ THEMES: dict[str, Theme] = {
            "BGM_GreatFairyFountain", "BGM_HyruleGarden", "BGM_ZeldaGarden", "BGM_SacredForestMeadow", "BGM_Kaepora",
            "BGM_ShrineOfTime_Adult", "BGM_ShrineOfTime_Child"),
     **_one("fights", "BGM_EnemyBattle", "BGM_MiddleBoss", "BGM_DungeonBoss", "BGM_DungeonBoss_Dinasour",
-           "BGM_DungeonBoss_Ganondorf"),
+           "BGM_DungeonBoss_Ganondorf", "BGM_DungeonBoss_Ganon", "BGM_DungeonBoss_Ganon_Latter"),
+    # one-file themes added 2026-12-21 (shops, mini-games, windmill, Epona, fishing...), **to validate in game**
+    **_one("places", "BGM_Shop_Desert", "BGM_Shop_GoronCity", "BGM_MiniGameShop", "BGM_MiniGameShop_Bombchu",
+           "BGM_MiniGameShop_KakarikoVillage_TargetGame", "BGM_MiniGameShop_TreasureBoxGame", "BGM_MiniGame",
+           "BGM_WindmillHouse_Adult", "BGM_WindmillHouse_Child", "BGM_Horse_MainLoop", "BGM_FishingBattle",
+           "BGM_KokiriForest", "BGM_GreatFairyFountain_NoIntro", "BGM_ZeldaGarden_FirstVisit"),
+    **_shared("places", "BGM_Shop_KakarikoVillage", "BGM_Shop_KakarikoVillage", "BGM_Shop_KakarikoVillage_Medicine",
+              "BGM_Shop_KokiriForest", "BGM_Shop_ZoraDomain"),
+    **_shared("places", "BGM_Shop_Market", "BGM_Shop_Market", "BGM_Shop_Market_Bombchu", "BGM_Shop_Market_Mask",
+              "BGM_Shop_Market_Medicine", "BGM_Shop_Speaker"),
+    **_shared("places", "BGM_Shop_ScrubBusiness", "BGM_Shop_ScrubBusiness", "BGM_Shop_SurfaceFair"),
+    # themes driven by a graph of sections (**to validate in game**): a single node plays one stream instead
+    **_graph("places", "hyrule_field", "BGM_SEQ_FIELDRM0", "BGM_HyruleField", "BGM_HyruleField_Garden",
+             "BGM_HyruleField_ZoraFountain"),
+    **_graph("places", "lon_lon", "BGM_LonLonRanch", "BGM_LonLonRanch_Adult", "BGM_LonLonRanch_Child"),
+    **_graph("places", "fire_temple", "BGM_FireTemple_Main", "BGM_FireTemple"),
+    **_graph("places", "ganon_escape", "BGM_EscapeFromGanonTower_B", "BGM_EscapeFromGanonTower"),
     **_layers(),
 }
 
@@ -132,6 +164,17 @@ LABELS: dict[str, str] = {
     "ice_cavern": "Ice Cavern", "ganon_castle": "Ganon's Castle", "dungeon": "Dodongo's Cavern, Gerudo Training Ground",
     "lost_woods": "Lost Woods", "spirit_temple": "Spirit Temple", "jabu_jabu": "Jabu-Jabu's Belly",
     "volvagia": "Volvagia",
+    "ganon_tower": "Ganon's Tower", "hyrule_field": "Hyrule Field", "lon_lon": "Lon Lon Ranch",
+    "fire_temple": "Fire Temple", "ganon_escape": "Escape from Ganon's Tower",
+    "BGM_DungeonBoss_Ganon": "Ganon (first phase)", "BGM_DungeonBoss_Ganon_Latter": "Ganon (second phase)",
+    "BGM_Shop_Desert": "Shop (Desert Colossus)", "BGM_Shop_GoronCity": "Shop (Goron City)",
+    "BGM_Shop_KakarikoVillage": "Shops (Kakariko, Kokiri, Zora)", "BGM_Shop_Market": "Shops (Market)",
+    "BGM_Shop_ScrubBusiness": "Business Scrub shop", "BGM_MiniGameShop": "Mini-game: Bombchu Bowling alley",
+    "BGM_MiniGameShop_Bombchu": "Mini-game: Bombchu", "BGM_MiniGameShop_KakarikoVillage_TargetGame": "Mini-game: shooting gallery",
+    "BGM_MiniGameShop_TreasureBoxGame": "Mini-game: Treasure Chest Shop", "BGM_MiniGame": "Mini-game",
+    "BGM_WindmillHouse_Adult": "Windmill (adult)", "BGM_WindmillHouse_Child": "Windmill (child)",
+    "BGM_Horse_MainLoop": "Epona", "BGM_FishingBattle": "Fishing pond", "BGM_KokiriForest": "Kokiri Forest (single file)",
+    "BGM_GreatFairyFountain_NoIntro": "Great Fairy Fountain (no intro)", "BGM_ZeldaGarden_FirstVisit": "Zelda's Garden (first visit)",
 }
 
 
@@ -149,7 +192,7 @@ def all_streams() -> list[str]:
 
 def romfs_files() -> set[str]:
     """Every file the shuffle reads (kept from a Longshot install, see longshot_profile.extra_assets)."""
-    return {stream_file(n) for n in [*all_streams(), SILENCE_TEMPLATE]} | {BARS}
+    return {stream_file(n) for n in [*all_streams(), SILENCE_TEMPLATE]} | {BARS, GRAPH_BGM}
 
 
 def check_mode(mode: str) -> str:
@@ -284,12 +327,16 @@ def streams_of(mapping: dict[str, str], custom: dict[str, str] | None = None) ->
             result[name] = None
         for i, name in enumerate(dest.body):
             result[name] = song if i == 0 else None
+        for name in dest.same:
+            result[name] = song
     for theme, source in mapping.items():
         dest, src = THEMES[theme], THEMES[source]
         for i, name in enumerate(dest.intro):
             result[name] = src.intro[i] if i < len(src.intro) else None
         for i, name in enumerate(dest.body):
             result[name] = src.body[i] if i < len(src.body) else None
+        for name in dest.same:
+            result[name] = src.body[0] if src.body else None
     return result
 
 
@@ -304,12 +351,56 @@ def header_blocks(bars: bytes) -> dict[str, tuple[int, int]]:
     blocks = {}
     for meta, asset in entries:
         end = cuts[cuts.index(meta) + 1]
-        name = re.search(rb"BGM_[A-Za-z0-9_]+", bars[meta:end])  # the name is in the entry's AMTA metadata
-        if name and bars[asset:asset + 4] == b"BWAV":
+        # the stream's name is the last BGM_ string of its AMTA metadata (a label can come first: BGM_RONRON, BGM_FireTemple)
+        names = re.findall(rb"BGM_[A-Za-z0-9_]+", bars[meta:end])
+        if names and bars[asset:asset + 4] == b"BWAV":
             channels = struct.unpack_from("<H", bars, asset + 0xE)[0]
             header = 0x10 + 0x4C * channels  # 168 bytes for a stereo stream (some blocks are padded up to 192)
-            blocks[name.group().decode()] = (asset, min(header, cuts[cuts.index(asset) + 1] - asset))
+            blocks[names[-1].decode()] = (asset, min(header, cuts[cuts.index(asset) + 1] - asset))
     return blocks
+
+
+GRAPH_BGM = "Sound/Bgm/bgm.Product.111.byml.zs"
+
+
+def single_node(entry: dict, stream: str) -> dict:
+    """`entry` (a BGM of the byml) with its graph of sections replaced by Start -> one Asset node that plays `stream`
+    (the shape of BGM_Appear and BGM_Shop_Desert; the stream loops by itself)."""
+    from .formats import byml
+    asset, start = "00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000a0"
+    volume = [1.0] * 8
+    out = dict(entry)
+    out["Node"] = [
+        {"GUID": byml.Binary(bytes.fromhex("00000000000040008000000000000000")), "Name": start, "Type": "Start",
+         "Transition": [{"DestinationNode": asset, "Type": "Playing"}]},
+        {"GUID": byml.Binary(bytes.fromhex("00000000000040008000000000000001")), "Name": asset, "Type": "Asset", "Key": stream,
+         "FadeInTime": {"Type": "Second", "Value": 0.0}, "FadeInType": "Linear",
+         "FadeOutTime": {"Type": "Second", "Value": 0.0}, "FadeOutType": "Linear",
+         "IsDurationAuto": True, "IsDurationInfinity": False, "NodeVolume": 1.0, "Transition": [], "Volume": volume},
+    ]
+    out["TransitionParam"] = []
+    return out
+
+
+def write_graphs(romfs: Path, out_romfs: Path, codec, plays: dict[str, str]) -> list[str]:
+    """{BGM entry: stream it plays} written into the BGM byml (the other entries are kept). Returns report lines."""
+    from .formats import byml
+    source = romfs / GRAPH_BGM
+    if not plays:
+        return []
+    if not source.is_file():
+        return [f"music: {GRAPH_BGM} is missing, the graph themes are left alone"]
+    raw = codec.decompress(source)
+    doc = byml.read_byml(raw)
+    done = []
+    for entry, stream in plays.items():
+        if entry in doc["BGM"]:
+            doc["BGM"][entry] = single_node(doc["BGM"][entry], stream)
+            done.append(entry)
+    dest = out_romfs / GRAPH_BGM
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(codec.compress(dest.name, byml.write_byml(doc, byml.byml_version(raw))))
+    return [f"{GRAPH_BGM}: {entry} plays one stream" for entry in done]
 
 
 def swap_headers(bars: bytes, streams: dict[str, str | None], custom: dict[str, bytes] | None = None) -> bytes:
@@ -409,6 +500,8 @@ def write(romfs: Path, out_romfs: Path, codec, mode: str, seed: int | str,
     if not streams:
         return report + ["music: nothing to move"]
     report += write_streams(romfs, out_romfs, streams, custom)
+    report += write_graphs(romfs, out_romfs, codec, {e: THEMES[t].body[0] for t in {*mapping, *wanted}
+                                                      for e in THEMES[t].entries if THEMES[t].body[0] in streams})
     dest = out_romfs / BARS
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes(codec.compress(dest.name, swap_headers(bars, streams, custom)))
