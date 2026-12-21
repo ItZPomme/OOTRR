@@ -1710,11 +1710,17 @@ frozen with his gift, Ice Cavern reached over the kept ice sheet, lake still ful
   `BGM_HyruleField_RA*`: 25 files of 14 s), the Fire Temple (rhythm sections `BGM_FireTemple_RhythmStart` / `RhythmEnd`
   tied to events), Lon Lon Ranch (Adult / Close / Far copies, vocals). `BGM_Dungeon` (21 `BGM_Dungeon_*` layers, `Pad` and
   `Other` are the 105 s beds) is the generic dungeon theme: **[game, 2026-12-21]** Dodongo's Cavern and the Gerudo Training Ground both play it (they changed together).
-- **More themes (2026-12-21) [files; to validate in game]**: shops (files with the same content are one theme: `Theme.same`),
-  mini-game shops, Epona (`BGM_Horse_MainLoop`), fishing, Ganon's two phases, Ganon's Tower (9 layers). Left out: the
-  windmill and `BGM_KokiriForest` (no header in `BGM_Static.bars`, so they cannot be swapped), the mono Lost Woods /
-  Lon Lon vocals, and the multi-section tracks driven by events (Hyrule Field `BGM_SEQ_FIELD*` / `BGM_HyruleField_RA*`,
-  Lon Lon Ranch, Fire Temple, Escape from Ganon's Tower).
+- **More themes (2026-12-21) [files; some validated in game]**: shops (files with the same content are one theme:
+  `Theme.same`), mini-game shops, windmill, Epona (`BGM_Horse_MainLoop`), fishing, Ganon's two phases, Ganon's Tower
+  (9 layers); the zones with a variant per hour or age are one zone in the app (`GROUPS`). The mono Lost Woods / Lon Lon
+  vocals are left out. **Hyrule Field** is a graph of sections in `Sound/Bgm/bgm.Product.111.byml.zs` (`BGM_HyruleField`:
+  64 nodes, `BGM_SEQ_FIELDRA0..11` chunks of 14 s picked by day / night / battle conditions). As a destination the graph
+  is **kept** and every Asset node plays the carrier stream `BGM_SEQ_FIELDRM0` (holding the other song) for the song's
+  length **[game, 2026-12-21]**. Replacing the graph by Start -> one Asset node (the shape of `BGM_Appear`) left the
+  field **silent** in game. The ranch outside Lon Lon plays the field's entry; Lon Lon Ranch, the Fire Temple and the
+  escape from Ganon's Tower (graphs that run layers together) are not shuffled. The byml is big-endian (`BY`): written
+  back the way it was read. `header_blocks` takes the **last** `BGM_` string of an AMTA block as the stream's name (the
+  first can be a label: `BGM_RONRON`, `BGM_FireTemple`).
 - `ootrr/music.py` (`--music shuffle`): themes are sets of streams, drawn in a cycle; a stream plays the stream of the
   same rank of the other set, or **silence** (a zeroed copy of `BGM_ReadRiddle_Small` and its header). One-file themes
   **validated in game**; the sets **to validate in game**: that the layers and intros still start and stop as the game

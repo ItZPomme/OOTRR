@@ -131,12 +131,11 @@ THEMES: dict[str, Theme] = {
     **_shared("places", "BGM_Shop_Market", "BGM_Shop_Market", "BGM_Shop_Market_Bombchu", "BGM_Shop_Market_Mask",
               "BGM_Shop_Market_Medicine", "BGM_Shop_Speaker"),
     **_shared("places", "BGM_Shop_ScrubBusiness", "BGM_Shop_ScrubBusiness", "BGM_Shop_SurfaceFair"),
-    # themes driven by a graph of sections (**to validate in game**): a single node plays one stream instead
+    # a theme driven by a graph of sections: the graph is kept and every Asset node plays one stream (validated in game for
+    # the field; a graph reduced to a single node stayed silent, and Lon Lon Ranch, the Fire Temple and the escape from
+    # Ganon's Tower, whose graphs run layers together, are not shuffled)
     **_graph("places", "hyrule_field", "BGM_SEQ_FIELDRM0", "BGM_HyruleField", "BGM_HyruleField_Garden",
              "BGM_HyruleField_ZoraFountain"),
-    **_graph("places", "lon_lon", "BGM_LonLonRanch", "BGM_LonLonRanch_Adult", "BGM_LonLonRanch_Child"),
-    **_graph("places", "fire_temple", "BGM_FireTemple_Main", "BGM_FireTemple"),
-    **_graph("places", "ganon_escape", "BGM_EscapeFromGanonTower_B", "BGM_EscapeFromGanonTower"),
     **_layers(),
 }
 
@@ -179,8 +178,7 @@ LABELS: dict[str, str] = {
     "volvagia": "Volvagia",
     "kokiri": "Kokiri Forest", "kakariko_child": "Kakariko (child)", "kakariko_adult": "Kakariko (adult)",
     "market": "Market", "gerudo": "Gerudo Fortress",
-    "ganon_tower": "Ganon's Tower", "hyrule_field": "Hyrule Field", "lon_lon": "Lon Lon Ranch",
-    "fire_temple": "Fire Temple", "ganon_escape": "Escape from Ganon's Tower",
+    "ganon_tower": "Ganon's Tower", "hyrule_field": "Hyrule Field",
     "BGM_DungeonBoss_Ganon": "Ganon (first phase)", "BGM_DungeonBoss_Ganon_Latter": "Ganon (second phase)",
     "BGM_Shop_Desert": "Shop (Desert Colossus)", "BGM_Shop_GoronCity": "Shop (Goron City)",
     "BGM_Shop_KakarikoVillage": "Shops (Kakariko, Kokiri, Zora)", "BGM_Shop_Market": "Shops (Market)",
@@ -398,26 +396,28 @@ def header_blocks(bars: bytes) -> dict[str, tuple[int, int]]:
 GRAPH_BGM = "Sound/Bgm/bgm.Product.111.byml.zs"
 
 
-def single_node(entry: dict, stream: str) -> dict:
-    """`entry` (a BGM of the byml) with its graph of sections replaced by Start -> one Asset node that plays `stream`
-    (the shape of BGM_Appear and BGM_Shop_Desert; the stream loops by itself)."""
-    from .formats import byml
-    asset, start = "00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000a0"
-    volume = [1.0] * 8
+def keep_graph(entry: dict, stream: str, seconds: float) -> dict:
+    """`entry` with every Asset node of its graph playing `stream` for `seconds` (the graph, its conditions and its
+    chaining are the game's own)."""
     out = dict(entry)
-    out["Node"] = [
-        {"GUID": byml.Binary(bytes.fromhex("00000000000040008000000000000000")), "Name": start, "Type": "Start",
-         "Transition": [{"DestinationNode": asset, "Type": "Playing"}]},
-        {"GUID": byml.Binary(bytes.fromhex("00000000000040008000000000000001")), "Name": asset, "Type": "Asset", "Key": stream,
-         "FadeInTime": {"Type": "Second", "Value": 0.0}, "FadeInType": "Linear",
-         "FadeOutTime": {"Type": "Second", "Value": 0.0}, "FadeOutType": "Linear",
-         "IsDurationAuto": True, "IsDurationInfinity": False, "NodeVolume": 1.0, "Transition": [], "Volume": volume},
-    ]
-    out["TransitionParam"] = []
+    nodes = []
+    for node in entry["Node"]:
+        if node.get("Type") == "Asset":
+            node = dict(node)
+            node["Key"] = stream
+            # the game's sections overlap (a negative fade-out starts the next one early): a whole song must not, or its end
+            # would play over its own start
+            node["FadeInTime"] = {"Type": "Second", "Value": 0.0}
+            node["FadeOutTime"] = {"Type": "Second", "Value": 0.0}
+            if not node.get("IsDurationAuto") and not node.get("IsDurationInfinity"):
+                node["Duration"] = {"Type": "Second", "Value": float(seconds)}
+        nodes.append(node)
+    out["Node"] = nodes
     return out
 
 
-def write_graphs(romfs: Path, out_romfs: Path, codec, plays: dict[str, str]) -> list[str]:
+def write_graphs(romfs: Path, out_romfs: Path, codec, plays: dict[str, str],
+                 seconds: dict[str, float] | None = None) -> list[str]:
     """{BGM entry: stream it plays} written into the BGM byml (the other entries are kept). Returns report lines."""
     from .formats import byml
     source = romfs / GRAPH_BGM
@@ -430,11 +430,13 @@ def write_graphs(romfs: Path, out_romfs: Path, codec, plays: dict[str, str]) -> 
     done = []
     for entry, stream in plays.items():
         if entry in doc["BGM"]:
-            doc["BGM"][entry] = single_node(doc["BGM"][entry], stream)
+            doc["BGM"][entry] = keep_graph(doc["BGM"][entry], stream, (seconds or {}).get(stream, 30.0))
             done.append(entry)
     dest = out_romfs / GRAPH_BGM
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_bytes(codec.compress(dest.name, byml.write_byml(doc, byml.byml_version(raw))))
+    # this file is big-endian ("BY"), unlike most of the game's BYMLs: written back as it was read
+    endian = ">" if raw[:2] == b"BY" else "<"
+    dest.write_bytes(codec.compress(dest.name, byml.write_byml(doc, byml.byml_version(raw), endian)))
     return [f"{GRAPH_BGM}: {entry} plays one stream" for entry in done]
 
 
@@ -538,8 +540,17 @@ def write(romfs: Path, out_romfs: Path, codec, mode: str, seed: int | str,
     if not streams:
         return report + ["music: nothing to move"]
     report += write_streams(romfs, out_romfs, streams, custom)
+    seconds = {}
+    for carrier, song in streams.items():
+        data = custom.get(song) if song and is_custom(song) else \
+            (romfs / stream_file(song or SILENCE_TEMPLATE)).read_bytes()
+        if data:
+            from .formats import bwav
+            parsed = bwav.parse(data)
+            seconds[carrier] = parsed.samples / parsed.rate
     report += write_graphs(romfs, out_romfs, codec, {e: THEMES[t].body[0] for t in {*mapping, *wanted}
-                                                      for e in THEMES[t].entries if THEMES[t].body[0] in streams})
+                                                      for e in THEMES[t].entries if THEMES[t].body[0] in streams},
+                           seconds)
     dest = out_romfs / BARS
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes(codec.compress(dest.name, swap_headers(bars, streams, custom)))

@@ -237,20 +237,21 @@ class RandomCustomTest(unittest.TestCase):
 
 
 class GraphThemeTest(unittest.TestCase):
-    def test_a_graph_becomes_one_node_playing_a_stream(self):
-        entry = {"Node": [{"Type": "Start"}] * 9, "TransitionParam": [1, 2], "SLinkUserName": "BGM_X"}
-        out = music.single_node(entry, "BGM_SEQ_FIELDRM0")
-        self.assertEqual([n["Type"] for n in out["Node"]], ["Start", "Asset"])
-        self.assertEqual(out["Node"][1]["Key"], "BGM_SEQ_FIELDRM0")
-        self.assertEqual(out["Node"][0]["Transition"][0]["DestinationNode"], out["Node"][1]["Name"])
-        self.assertEqual((out["TransitionParam"], out["SLinkUserName"]), ([], "BGM_X"))
+    def test_a_graph_keeps_its_nodes_and_plays_one_stream(self):
+        entry = {"Node": [{"Type": "Start"}, {"Type": "Asset", "Key": "A", "IsDurationAuto": False,
+                                              "Duration": {"Type": "Second", "Value": 13.2}},
+                          {"Type": "Asset", "Key": "B", "IsDurationAuto": True}], "SLinkUserName": "BGM_X"}
+        out = music.keep_graph(entry, "BGM_SEQ_FIELDRM0", 80.0)
+        self.assertEqual([n.get("Key") for n in out["Node"]], [None, "BGM_SEQ_FIELDRM0", "BGM_SEQ_FIELDRM0"])
+        self.assertEqual(out["Node"][1]["Duration"], {"Type": "Second", "Value": 80.0})
+        self.assertNotIn("Duration", out["Node"][2])  # automatic: the stream's own length
+        self.assertEqual(entry["Node"][1]["Key"], "A")  # the original is untouched
+        self.assertEqual(out["Node"][1]["FadeOutTime"], {"Type": "Second", "Value": 0.0})  # no overlap with the next node
 
-    def test_graph_themes_play_their_carrier(self):
-        for key in ("hyrule_field", "lon_lon", "fire_temple", "ganon_escape"):
-            theme = music.THEMES[key]
-            self.assertTrue(theme.entries and len(theme.body) == 1, key)
-        streams = music.streams_of({"hyrule_field": "BGM_House"})
-        self.assertEqual(streams["BGM_SEQ_FIELDRM0"], "BGM_House")
+    def test_the_field_plays_its_carrier(self):
+        theme = music.THEMES["hyrule_field"]
+        self.assertTrue(theme.entries and len(theme.body) == 1)
+        self.assertEqual(music.streams_of({"hyrule_field": "BGM_House"})["BGM_SEQ_FIELDRM0"], "BGM_House")
 
 
 class ZoneTest(unittest.TestCase):
