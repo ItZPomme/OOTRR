@@ -19,8 +19,10 @@ from pathlib import Path
 from .cosmetics import ASTC_QUALITY, Image
 from .formats import bntx
 from .formats.nx_res import NxRes
+from .formats.zs import zstandard
 
-FILE = "UI/Layout2Archive/Title.Product.100.Nin_Ounce_NVN2.bntx.zs"
+FILES = ("UI/Layout2Archive/Title.Product.100.Nin_Ounce_NVN2.bntx.zs",
+         "UI/Layout2Archive/Common.Product.100.Nin_Ounce_NVN2.bntx.zs")  # the game keeps an identical copy in Common
 TEXTURE = "Logo_USEU_00"
 WORD = "RANDOMIZER"
 
@@ -159,9 +161,17 @@ def write(romfs: Path, out_romfs: Path, codec) -> list[str]:
 
 
 def _write(romfs: Path, out_romfs: Path, codec) -> list[str]:
+    report = []
+    for file in FILES:
+        source = out_romfs / file if (out_romfs / file).exists() else romfs / file  # keep the colours' changes
+        report.append(_write_file(source, out_romfs / file, codec))
+    return report
+
+
+def _write_file(source: Path, target: Path, codec) -> str:
     import numpy as np
     from astc_encoder import ASTCImage, ASTCType
-    res = NxRes(codec.decompress(romfs / FILE))
+    res = NxRes(codec.decompress(source))
     found = bntx.textures(res)
     if TEXTURE not in found:
         raise ValueError(f"{TEXTURE} missing (another version of the game?)")
@@ -179,7 +189,8 @@ def _write(romfs: Path, out_romfs: Path, codec) -> list[str]:
                             np.uint8).reshape(blocks.shape)
     touched = changed.reshape(mip.blocks_y, 4, mip.blocks_x, 4).any((1, 3)).ravel()
     image.data[where] = np.where(touched[:, None], encoded, blocks)
-    path = out_romfs / FILE
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(codec.compress(path.name, bytes(res.data), 6))  # 30 MB: a lighter compression
-    return [f"Title logo: \"{WORD.capitalize()}\" under the title ({int(touched.sum())} blocks)"]
+    target.parent.mkdir(parents=True, exist_ok=True)
+    # like the originals: no dictionary (the game does not read a frame that names one for these files)
+    level = 6 if len(res.data) > 100_000_000 else 12
+    target.write_bytes(zstandard.ZstdCompressor(level=level, threads=-1).compress(bytes(res.data)))
+    return f"Title logo: \"{WORD.capitalize()}\" in {target.name.split('.')[0]} ({int(touched.sum())} blocks)"

@@ -2140,6 +2140,8 @@ bosses are not tried.
   `UI/Layout2Archive/Title.Product.100.Nin_Ounce_NVN2.bntx.zs`, with halo / shine textures next to it (`Logo_GlowL/S_*`,
   `Logo_Text_*`, `Logo_Effect_*`); one set per language group (`USEU`, `JPja`, `CNzh`, `TWzh`, `KRko`). No font exists.
 - `ootrr/title_logo.py` writes "RANDOMIZER" under "OCARINA OF TIME" (letters cut from the texture, a drawn Z, soft
-  shadow). **[files]** decoded and checked on the written texture; not yet seen in game. The halo / shine textures
-  do not know the new word. Other languages keep their logo.
+  shadow). **[game]** 2026-12-21: shown on the title screen. The same texture sits in `Title` **and** in `Common`
+  (`UI/Layout2Archive/Common...bntx.zs`): both are patched (the game showed the original while only `Title` was).
+  Both files are written without a zstd dictionary, like the originals (a dictionary frame is not read).
+  The halo / shine textures do not know the new word. Other languages keep their logo.
 
