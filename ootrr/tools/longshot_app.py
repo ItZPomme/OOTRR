@@ -46,7 +46,7 @@ from pathlib import Path
 from tkinter import font as tkfont
 from tkinter import ttk
 
-from .. import __version__, chests, cosmetics, music, race, sounds, updates
+from .. import __version__, apworld_update, chests, cosmetics, music, race, sounds, updates
 from .. import settings as settings_mod
 from .. import settings_ui
 from . import seed_icons, start_items
@@ -208,6 +208,8 @@ class App:
         self.ap_name = str(self.cfg.get("ap_name", ""))
         self.ap_death_link = bool(self.cfg.get("ap_death_link"))
         self.ap_dir = Path(self.cfg["ap_dir"]) if self.cfg.get("ap_dir") else None
+        # Archipelago's install folder (holds custom_worlds), for "APWorld"
+        self.ap_install = Path(self.cfg["ap_install"]) if self.cfg.get("ap_install") else None
 
         self.page = 0
         self.hide_seed = bool(self.cfg.get("hide_seed"))
@@ -286,6 +288,7 @@ class App:
                 "colours": self.colours, "music": self.music, "sounds": self.sounds,
                 "ap_name": self.ap_name, "ap_death_link": self.ap_death_link,
                 "ap_dir": str(self.ap_dir) if self.ap_dir else None,
+                "ap_install": str(self.ap_install) if self.ap_install else None,
                 "settings": {k: v for k, v in self.values.items() if k != "spawn_point"}}, indent=2),
                 encoding="utf-8")
         except OSError:
@@ -1201,6 +1204,9 @@ class App:
         self.text(28, 31, TARGETS[self.target], self.f_small, "#e7cfa0", anchor="w")
         self._small_button((112, 18, 222, 44), "What's new", "whatsnew", self.open_whats_new, True,
                            "What changed in the last 5 versions of OoTRR.")
+        self._small_button((230, 18, 340, 44), "APWorld", "apworld", self.start_apworld_update, not self.busy,
+                           "Download the latest OoTRR Archipelago world (.apworld) from GitHub into Archipelago's "
+                           "custom_worlds folder. Close Archipelago's Launcher first.")
         if not self.new_release:
             self.text(W - 28, 31, f"OoTRR v{__version__}", self.f_small, "#e7cfa0", anchor="e")
             return
@@ -1829,6 +1835,46 @@ class App:
         self.root.destroy()
         return True
 
+    def start_apworld_update(self):
+        """Downloads the latest release's .apworld into Archipelago's custom_worlds (asks for the folder if needed)."""
+        if self.busy:
+            return
+        ap = self.ap_install or apworld_update.DEFAULT_AP_DIR
+        if not apworld_update.is_archipelago_dir(ap):
+            from tkinter import filedialog
+            picked = filedialog.askdirectory(parent=self.root, initialdir=str(ap) if ap.is_dir() else None,
+                                             title="Archipelago's folder (the one that holds custom_worlds)")
+            if not picked:
+                return
+            ap = Path(picked)
+            if not apworld_update.is_archipelago_dir(ap):
+                self.status = ("No custom_worlds folder there", RED)
+                self.log_line(f"{ap} has no custom_worlds folder: pick Archipelago's own folder.\n")
+                self.draw()
+                return
+        self.ap_install = ap
+        self._save_cfg()
+        self.busy = True
+        self.status = ("Downloading the APWorld…", AMBER_HI)
+        self.log_line("Downloading the latest OoTRR APWorld…\n")
+        self.draw()
+
+        def work():
+            try:
+                shown = [-1]
+
+                def progress(done, size):
+                    percent = done * 100 // size
+                    if percent != shown[0]:
+                        shown[0] = percent
+                        self.q.put(("update_progress", ("the APWorld", percent)))
+
+                self.q.put(("apworld_done", (ap, *apworld_update.update(ap, progress))))
+            except Exception as exc:  # the app must not stay locked
+                self.q.put(("apworld_failed", str(exc)))
+
+        threading.Thread(target=work, daemon=True).start()
+
     def _update_failed(self, why: str, url: str):
         self.busy = self.updating = False
         self.status = ("Update not installed", RED)
@@ -1926,6 +1972,22 @@ class App:
                     self.draw()
                 elif kind == "update_progress":
                     self.status = (f"Downloading {data[0]}… {data[1]}%", AMBER_HI)
+                elif kind == "apworld_done":
+                    ap, tag, before, now = data
+                    self.busy = False
+                    self.status = (f"APWorld updated ({now})", AMBER_HI)
+                    self.log_line(f"APWorld {before or 'not installed'} -> {now} ({tag}): "
+                                  f"{apworld_update.custom_worlds(ap) / apworld_update.NAME}\n"
+                                  "Restart Archipelago's Launcher to load it. Everyone in a room needs the same "
+                                  "version.\n")
+                    if tag.lstrip("v") != __version__:
+                        self.log_line(f"Note: this app is v{__version__} but the APWorld is from {tag}.\n")
+                    self.draw()
+                elif kind == "apworld_failed":
+                    self.busy = False
+                    self.status = ("APWorld not updated", RED)
+                    self.log_line(f"The APWorld could not be updated: {data}.\n")
+                    self.draw()
                 elif kind == "update_failed":
                     self._update_failed(*data)
                     self.draw()

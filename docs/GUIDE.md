@@ -494,7 +494,9 @@ seed has been played through yet; tell us what goes wrong.
    and **double-click it**: Archipelago installs it. Or copy it by hand into Archipelago's `custom_worlds` folder
    (`C:\ProgramData\Archipelago\custom_worlds`). Restart the Archipelago Launcher.
 
-Update OoTRR: download the new `.apworld` and install it the same way (it replaces the old one). Everyone in a room
+Update OoTRR: click **APWorld** at the top of the OoTRR app (it downloads the latest release's `.apworld` into
+Archipelago's `custom_worlds`; close the Launcher first), or download it and install it the same way (it replaces the
+old one). Everyone in a room
 should use the same version: the client builds your mod with its own version.
 
 ### Create a room (the host)
