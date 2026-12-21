@@ -70,6 +70,8 @@ def build(name: str, module: str, out: Path) -> Path:
                     "--collect-submodules", "ootrr", "--collect-all", "ainb", "--hidden-import", "zstandard",
                     # cosmetic colours (ootrr.cosmetics imports them only when a colour is set)
                     "--collect-all", "astc_encoder", "--hidden-import", "numpy",
+                    # custom songs: MP3 / OGG / FLAC through PyAV (ootrr.audio imports it only when needed)
+                    "--collect-all", "av",
                     # astc_encoder detects the CPU with archspec, which reads its JSON from `cpu/../json`
                     "--collect-data", "archspec", "--add-data", f"{_archspec_cpu() / 'schema.py'}{sep}archspec/cpu"]
         cmd.append(str(launcher))
