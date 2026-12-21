@@ -461,8 +461,9 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"  {key:18} {sound['label']} ({len(sound['entries'])} entries)")
         return 0
     if args.list_music:
-        for theme in music_mod.THEMES:
-            print(f"{theme:30} {music_mod.label(theme)} ({len(music_mod.THEMES[theme].streams)} files)")
+        for theme in music_mod.ZONES:
+            members = music_mod.GROUPS.get(theme, (theme,))
+            print(f"{theme:30} {music_mod.label(theme)} ({sum(len(music_mod.THEMES[m].streams) for m in members)} files)")
         return 0
 
     if args.list_settings:

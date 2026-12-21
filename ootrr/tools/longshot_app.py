@@ -676,7 +676,7 @@ class App:
 
     def _music_page(self):
         """The zones of ootrr.music, two columns a page: the zone's name, then its song (Random, Original or a zone)."""
-        zones = list(music.THEMES)
+        zones = list(music.ZONES)
         per_page = MUSIC_ROWS * MUSIC_COLUMNS
         pages = (len(zones) + per_page - 1) // per_page
         self.music_page = min(self.music_page, pages - 1)
@@ -726,7 +726,7 @@ class App:
         """What a zone's choice is called in the Music tab."""
         if music.is_custom(choice):
             return "\u266a " + music.custom_name(choice)
-        return music.label(choice) if choice in music.THEMES else choice.capitalize()
+        return music.label(choice) if choice in music.THEMES or choice in music.GROUPS else choice.capitalize()
 
     def open_songs_folder(self):
         folder = music.custom_dir()
@@ -969,9 +969,9 @@ class App:
         if self.busy:
             return
         songs = music.custom_songs()
-        names = ["Original", "Random"] + [music.label(t) for t in music.THEMES] + \
+        names = ["Original", "Random"] + [music.label(t) for t in music.ZONES] + \
                 [f"\u266a  {music.custom_name(s)}" for s in songs]
-        values = [None, music.RANDOM] + list(music.THEMES) + songs
+        values = [None, music.RANDOM] + list(music.ZONES) + songs
         current = self.music.get(zone)
         win = tk.Toplevel(self.root)
         win.title(f"Song of {music.label(zone)}")
@@ -1021,7 +1021,7 @@ class App:
         self._save_cfg()
 
     def random_music(self):
-        self.music = {zone: music.RANDOM for zone in music.THEMES}
+        self.music = {zone: music.RANDOM for zone in music.ZONES}
         self._save_cfg()
 
     def reset_music(self):

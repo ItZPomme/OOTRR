@@ -62,7 +62,7 @@ class MusicTest(unittest.TestCase):
         mapping = music.draw(1234)
         self.assertEqual(set(mapping), set(music.THEMES))
         for pool in {t.pool for t in music.THEMES.values()}:
-            names = {n for n, t in music.THEMES.items() if t.pool == pool}
+            names = {n for n, t in music.THEMES.items() if t.pool == pool} - music.HIDDEN  # a zone draws once
             self.assertEqual({mapping[n] for n in names}, names)  # a permutation of the pool
             self.assertTrue(all(mapping[n] != n for n in names))  # nothing keeps its own song
 
@@ -146,7 +146,8 @@ class MusicTest(unittest.TestCase):
         self.assertEqual(mapping["BGM_GoronCity"], "kokiri_day")
         self.assertNotIn("BGM_House", mapping)  # its own song: nothing to move
         self.assertNotIn("deku_tree", mapping)  # original
-        random_places = {n for n, t in music.THEMES.items() if t.pool == "places"} - set(choices)
+        random_places = {n for n, t in music.THEMES.items() if t.pool == "places"} - set(choices) - music.HIDDEN
+        random_places -= set(music.GROUPS["kokiri"])
         self.assertEqual({mapping[n] for n in random_places}, random_places)  # the others still trade among themselves
         self.assertTrue(all(mapping[n] != n for n in random_places))
 
@@ -156,8 +157,8 @@ class MusicTest(unittest.TestCase):
 
     def test_default_original_moves_only_the_chosen(self):
         self.assertEqual(music.draw(1, None, None, "vanilla"), {})
-        self.assertEqual(music.draw(1, None, {"market_day": "random", "market_evening": "random"}, "vanilla").keys(),
-                         {"market_day", "market_evening"})
+        self.assertEqual(music.draw(1, None, {"market": "random", "gerudo": "random"}, "vanilla").keys(),
+                         {*music.GROUPS["market"], *music.GROUPS["gerudo"]})
 
     def test_a_missing_song_is_not_played(self):
         available = ALL - {"BGM_ForestTemple"}
@@ -171,14 +172,14 @@ class MusicTest(unittest.TestCase):
                 music.parse_choices([bad])
 
     def test_every_theme_has_a_label(self):
-        self.assertEqual(set(music.LABELS), set(music.THEMES))
+        self.assertEqual(set(music.LABELS), set(music.THEMES) | set(music.GROUPS))
         self.assertEqual(music.label("deku_tree"), "Inside the Deku Tree")
 
     def test_custom_choices(self):
         self.assertEqual(music.parse_choices(["kokiri_day=custom:Zelda/Song.bwav"]),
                          {"kokiri_day": "custom:Zelda/Song.bwav"})
         self.assertEqual(music.valid_saved({"kokiri_day": "custom:a.bwav", "market_day": "custom:"}),
-                         {"kokiri_day": "custom:a.bwav"})
+                         {"kokiri": "custom:a.bwav"})
         self.assertEqual(music.custom_name("custom:Zelda/My Song.bwav"), "My Song")
         # a custom theme leaves the random draw
         mapping = music.draw(5, None, {"kokiri_day": "custom:a.bwav"})
@@ -250,6 +251,27 @@ class GraphThemeTest(unittest.TestCase):
             self.assertTrue(theme.entries and len(theme.body) == 1, key)
         streams = music.streams_of({"hyrule_field": "BGM_House"})
         self.assertEqual(streams["BGM_SEQ_FIELDRM0"], "BGM_House")
+
+
+class ZoneTest(unittest.TestCase):
+    def test_times_of_day_are_one_zone(self):
+        for hidden in ("kokiri_night", "market_evening", "gerudo_morning", "kakariko_child_night", "kakariko_adult_day"):
+            self.assertNotIn(hidden, music.ZONES)
+        for zone in ("kokiri", "kakariko_child", "kakariko_adult", "market", "gerudo"):
+            self.assertIn(zone, music.ZONES)
+            self.assertTrue(all(m in music.THEMES for m in music.GROUPS[zone]))
+
+    def test_a_zone_plays_one_song_at_every_hour(self):
+        mapping = music.draw("s", None, {}, music.RANDOM)
+        for members in music.GROUPS.values():
+            self.assertEqual({mapping.get(m) for m in members}, {mapping.get(members[0])})
+        chosen = music.draw("s", None, {"kokiri": "market", "gerudo": "BGM_House"}, music.ORIGINAL)
+        self.assertEqual({chosen[m] for m in music.GROUPS["kokiri"]}, {"market_day"})
+        self.assertEqual({chosen[m] for m in music.GROUPS["gerudo"]}, {"BGM_House"})
+
+    def test_saved_choices_follow_the_zones(self):
+        saved = music.valid_saved({"kokiri_day": "random", "kokiri_night": "random", "market": "gerudo", "gerudo": "gerudo"})
+        self.assertEqual(saved, {"kokiri": "random", "market": "gerudo"})
 
 
 if __name__ == "__main__":

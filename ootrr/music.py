@@ -141,6 +141,19 @@ THEMES: dict[str, Theme] = {
 }
 
 
+# zones with a variant for every time of day (or every age) are one zone in the app: the zone's first theme is its song as
+# a source, and as a destination every theme of the zone plays the same song
+GROUPS: dict[str, tuple[str, ...]] = {
+    "kokiri": ("kokiri_day", "kokiri_morning", "kokiri_evening", "kokiri_night"),
+    "kakariko_child": tuple(f"kakariko_child_{t}" for t in ("daytime", "morning", "evening", "night")),
+    "kakariko_adult": tuple(f"kakariko_adult_{t}" for t in ("daytime", "morning", "evening", "night")),
+    "market": ("market_day", "market_morning", "market_afternoon", "market_evening"),
+    "gerudo": ("gerudo_day", "gerudo_morning", "gerudo_evening", "gerudo_night"),
+}
+HIDDEN = {m for members in GROUPS.values() for m in members[1:]}  # themes the app does not list: their zone's first does
+ZONES: list[str] = [next((g for g, m in GROUPS.items() if m[0] == t), t) for t in THEMES if t not in HIDDEN]
+
+
 # the names the app shows (Music tab), in the order of THEMES
 LABELS: dict[str, str] = {
     "BGM_BottomOfTheWell": "Bottom of the Well", "BGM_Drugstore": "Potion Shop (Drugstore)",
@@ -164,6 +177,8 @@ LABELS: dict[str, str] = {
     "ice_cavern": "Ice Cavern", "ganon_castle": "Ganon's Castle", "dungeon": "Dodongo's Cavern, Gerudo Training Ground",
     "lost_woods": "Lost Woods", "spirit_temple": "Spirit Temple", "jabu_jabu": "Jabu-Jabu's Belly",
     "volvagia": "Volvagia",
+    "kokiri": "Kokiri Forest", "kakariko_child": "Kakariko (child)", "kakariko_adult": "Kakariko (adult)",
+    "market": "Market", "gerudo": "Gerudo Fortress",
     "ganon_tower": "Ganon's Tower", "hyrule_field": "Hyrule Field", "lon_lon": "Lon Lon Ranch",
     "fire_temple": "Fire Temple", "ganon_escape": "Escape from Ganon's Tower",
     "BGM_DungeonBoss_Ganon": "Ganon (first phase)", "BGM_DungeonBoss_Ganon_Latter": "Ganon (second phase)",
@@ -241,12 +256,22 @@ def check_choices(choices: dict[str, str] | None) -> dict[str, str]:
     """The choices of a player, {theme: RANDOM, ORIGINAL or a theme}, checked."""
     choices = dict(choices or {})
     for theme, choice in choices.items():
-        if theme not in THEMES:
+        if theme not in THEMES and theme not in GROUPS:
             raise ValueError(f"music: unknown theme {theme!r} (--list-music shows them)")
-        if choice not in (RANDOM, ORIGINAL) and choice not in THEMES and not is_custom(choice):
+        if choice not in (RANDOM, ORIGINAL) and choice not in THEMES and choice not in GROUPS and not is_custom(choice):
             raise ValueError(f"music: {theme}={choice!r}: {RANDOM}, {ORIGINAL}, a theme (--list-music) or "
                              f"{CUSTOM}FILE expected")
     return choices
+
+
+def expand(choices: dict[str, str]) -> dict[str, str]:
+    """The choices over the themes: a zone's choice goes to every theme of the zone, a zone as a song is its first theme."""
+    out = {}
+    for theme, choice in choices.items():
+        choice = GROUPS[choice][0] if choice in GROUPS else choice
+        for member in GROUPS.get(theme, (theme,)):
+            out[member] = choice
+    return out
 
 
 def valid_saved(saved: dict | None) -> dict[str, str]:
@@ -254,8 +279,14 @@ def valid_saved(saved: dict | None) -> dict[str, str]:
     own song are dropped."""
     if not isinstance(saved, dict):
         return {}
-    return {t: c for t, c in saved.items()
-            if t in THEMES and isinstance(c, str) and c != t and (c == RANDOM or c in THEMES or is_custom(c))}
+    firsts = {m[0]: g for g, m in GROUPS.items()}
+    result = {}
+    for theme, choice in saved.items():  # a choice saved for a zone's first theme (before the zones) is the zone's
+        theme = firsts.get(theme, theme)
+        if (theme in THEMES or theme in GROUPS) and theme not in HIDDEN and isinstance(choice, str) and choice != theme \
+                and (choice == RANDOM or choice in THEMES or choice in GROUPS or is_custom(choice)):
+            result[theme] = choice
+    return result
 
 
 def app_choices(config: Path | None = None) -> dict[str, str]:
@@ -284,20 +315,24 @@ def draw(seed: int | str, available: set[str] | None = None, choices: dict[str, 
     choice) are turned, pool by pool, into one random cycle, so each gets another one's song; those set to a theme play
     its song; ORIGINAL ones are not in the result. `available` (stream names): a theme with a stream missing is left
     out, and no theme plays the song of a missing one."""
-    choices = check_choices(choices)
+    choices = expand(check_choices(choices))
     here = [n for n, t in THEMES.items() if available is None or set(t.streams) <= available]
     mapping: dict[str, str] = {}
     for theme in here:
         choice = choices.get(theme, default)
-        if choice in THEMES and choice != theme and choice in here:
+        if choice in THEMES and choice != theme and choice in here and choice not in HIDDEN:
             mapping[theme] = choice
-    for pool in dict.fromkeys(t.pool for t in THEMES.values()):
-        names = [n for n in here if THEMES[n].pool == pool and choices.get(n, default) == RANDOM]
+    for pool in dict.fromkeys(t.pool for t in THEMES.values()):  # a zone draws once: its first theme stands for it
+        names = [n for n in here if THEMES[n].pool == pool and n not in HIDDEN and choices.get(n, default) == RANDOM]
         if len(names) < 2:
             continue
         order = random.Random(f"music:{pool}:{seed}").sample(names, len(names))
         for i, name in enumerate(order):
             mapping[name] = order[(i + 1) % len(order)]
+    for members in GROUPS.values():
+        for member in members[1:]:
+            if members[0] in mapping and member in here:
+                mapping[member] = mapping[members[0]]
     return mapping
 
 
@@ -479,7 +514,7 @@ def write(romfs: Path, out_romfs: Path, codec, mode: str, seed: int | str,
           choices: dict[str, str] | None = None, custom_folder: Path | None = None) -> list[str]:
     """Write the shuffled streams and the BARS headers into the mod. Returns report lines. A theme with a file or a
     header missing from the RomFS is left alone."""
-    choices = check_choices(choices)
+    choices = expand(check_choices(choices))
     if check_mode(mode) == "vanilla" and all(c == ORIGINAL for c in choices.values()):
         return []
     if not (romfs / BARS).is_file() or not (romfs / stream_file(SILENCE_TEMPLATE)).is_file():
@@ -491,7 +526,10 @@ def write(romfs: Path, out_romfs: Path, codec, mode: str, seed: int | str,
     wanted = {t: c for t, c in choices.items() if is_custom(c) and set(THEMES[t].streams) <= present}
     default = RANDOM if mode == "shuffle" else ORIGINAL
     drawn = draw_custom(seed, [t for t in THEMES if set(THEMES[t].streams) <= present and t not in wanted
-                               and choices.get(t, default) == RANDOM], custom_songs(custom_folder))
+                               and t not in HIDDEN and choices.get(t, default) == RANDOM], custom_songs(custom_folder))
+    for members in GROUPS.values():  # a zone's song plays at every time of day
+        if members[0] in drawn:
+            drawn.update({m: drawn[members[0]] for m in members[1:] if set(THEMES[m].streams) <= present})
     custom, report = load_custom(custom_folder or custom_dir(), set(wanted.values()) | set(drawn.values()))
     wanted.update({t: c for t, c in drawn.items() if c in custom})  # a drawn song that cannot be used leaves the theme as is
     for theme in wanted:
