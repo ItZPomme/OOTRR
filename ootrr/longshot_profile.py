@@ -379,9 +379,9 @@ def extra_assets() -> set[str]:
     """Files kept despite their folders: the pot tint's models and textures, the Archipelago model's donor, the
     static compounds the builder changes, the textures and models the cosmetic colours repaint
     and the 3D preview of the Colours tab reads."""
-    from . import ap_model, chests, cosmetics, preview3d
+    from . import ap_model, chests, cosmetics, music, preview3d
     return (_tint_assets() | ap_model.romfs_files() | chests.romfs_files() | _collision_assets() | cosmetics.romfs_files()
-            | preview3d.romfs_files())
+            | preview3d.romfs_files() | music.romfs_files())
 
 
 def keep_file(name: str, extra: set[str] = frozenset()) -> bool:

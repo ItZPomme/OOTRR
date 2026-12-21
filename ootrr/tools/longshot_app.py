@@ -45,7 +45,7 @@ from pathlib import Path
 from tkinter import font as tkfont
 from tkinter import ttk
 
-from .. import __version__, chests, cosmetics, race, updates
+from .. import __version__, chests, cosmetics, music, race, updates
 from .. import settings as settings_mod
 from .. import settings_ui
 from . import seed_icons, start_items
@@ -77,8 +77,9 @@ PAGES = settings_ui.PAGES
 ITEMS_TAB = len(PAGES)  # the "Starting Items" tab, after the setting categories
 COLOURS_TAB = ITEMS_TAB + 1  # then the cosmetic colours (ootrr.cosmetics)
 CHESTS_TAB = COLOURS_TAB + 1  # then the chests: setting chest_appearance and their colours (ootrr.chests)
-TRICKS_TAB = CHESTS_TAB + 1  # then the tricks allowed in the logic (setting tricks)
-TABS = [name for name, _ in PAGES] + ["Starting Items", "Colours", "Chests", "Tricks"]
+MUSIC_TAB = CHESTS_TAB + 1  # then the music of each zone (ootrr.music)
+TRICKS_TAB = MUSIC_TAB + 1  # then the tricks allowed in the logic (setting tricks)
+TABS = [name for name, _ in PAGES] + ["Starting Items", "Colours", "Chests", "Music", "Tricks"]
 ROW_Y, ROW_STEP = 244, 48  # first setting row, distance between rows
 BRIDGE_MAX = settings_ui.BRIDGE_MAX
 
@@ -105,6 +106,10 @@ TRICKS_HINT = ("Tricks the logic may require: add only those you can do. Double-
 CHESTS_HINT = ("With Chest Looks on, a chest shows what it holds. Click a colour to change it (your game only, like "
                "the Colours tab); right-click: Random, then the default. Boss key chests are the game's own.")
 CHEST_PREVIEW = (60, 490, 630, 630)  # the picture of the five chests
+MUSIC_HINT = ("The song of each zone, for your game only: it changes neither the seed nor the race hash. Click a zone to pick "
+              "its song (Random, Original or another zone's); right-click: Random, then Original. Zones left at Random "
+              "trade their songs, drawn when the seed is built.")
+MUSIC_ROWS, MUSIC_COLUMNS = 13, 2  # zones shown per page: 26
 COLOURS_DIR = APP_DIR / "colours"  # colour sets saved by the player (Save / Load)
 
 
@@ -174,6 +179,9 @@ class App:
         self.preset = self.cfg.get("preset", "Standard")
         # part of ootrr.cosmetics -> "#RRGGBB" or "random" (drawn when the seed is built)
         self.colours: dict[str, str] = cosmetics.valid_saved(self.cfg.get("colours") or {})
+        # zone of ootrr.music -> "random" or the zone whose song it plays (a zone left out keeps its own)
+        self.music: dict[str, str] = music.valid_saved(self.cfg.get("music"))
+        self.music_page = 0
         self.longshot = saved_longshot(self.cfg.get("longshot"))
         # a RomFS saved inside a Longshot version the launcher has since deleted is dropped (default: the game's own)
         self.romfs_override = Path(self.cfg["romfs"]) if self.cfg.get("romfs") and valid_romfs(Path(self.cfg["romfs"])) else None
@@ -255,7 +263,7 @@ class App:
                 "target": self.target, "emu_dir": str(self.emu_dir) if self.emu_dir else None,
                 "eden_romfs": str(self.eden_romfs) if self.eden_romfs else None,
                 "preset": self.preset, "seed": self.seed_var.get(), "hide_seed": self.hide_seed,
-                "colours": self.colours,
+                "colours": self.colours, "music": self.music,
                 "ap_name": self.ap_name, "ap_death_link": self.ap_death_link,
                 "ap_dir": str(self.ap_dir) if self.ap_dir else None,
                 "settings": {k: v for k, v in self.values.items() if k != "spawn_point"}}, indent=2),
@@ -522,8 +530,8 @@ class App:
         self.hint = self._default_hint()
 
     def _default_hint(self) -> str:
-        return {ITEMS_TAB: ITEMS_HINT, COLOURS_TAB: COLOURS_HINT,
-                CHESTS_TAB: CHESTS_HINT, TRICKS_TAB: TRICKS_HINT}.get(self.page, DEFAULT_HINT)
+        return {ITEMS_TAB: ITEMS_HINT, COLOURS_TAB: COLOURS_HINT, CHESTS_TAB: CHESTS_HINT, MUSIC_TAB: MUSIC_HINT,
+                TRICKS_TAB: TRICKS_HINT}.get(self.page, DEFAULT_HINT)
 
     # ---- tricks tab (the lists of the starting items tab, with the tricks of data/tricks.json) -----------------
     def _chosen_tricks(self) -> list[str]:
@@ -576,6 +584,174 @@ class App:
                  "Show Link with these colours, in 3D (drag to turn him). His clothes only: not the swords, "
                  "shield, bombs, effects nor the HUD.")):
             self._small_button(box, label, rid, fn, not self.busy or rid == "preview", hint)
+
+    # ---- music tab ------------------------------------------------------------------------------------------
+    def _fit(self, font, text: str, width: float) -> str:
+        """`text` cut with an ellipsis to fit `width` design units."""
+        if self.width_of(font, text) <= width:
+            return text
+        while text and self.width_of(font, text + "…") > width:
+            text = text[:-1]
+        return text.rstrip() + "…"
+
+    def _music_page(self):
+        """The zones of ootrr.music, two columns a page: the zone's name, then its song (Random, Original or a zone)."""
+        zones = list(music.THEMES)
+        per_page = MUSIC_ROWS * MUSIC_COLUMNS
+        pages = (len(zones) + per_page - 1) // per_page
+        self.music_page = min(self.music_page, pages - 1)
+        for i, zone in enumerate(zones[self.music_page * per_page:(self.music_page + 1) * per_page]):
+            column, row = divmod(i, MUSIC_ROWS)
+            x, y = 60 + column * 290, ROW_Y - 4 + row * 31
+            rid = f"music:{zone}"
+            choice = self.music.get(zone)
+            self.rect(x, y, x + 150, y + 27, fill=CELL, outline=CELL_EDGE)
+            self.text(x + 8, y + 14, self._fit(self.f_small, music.label(zone), 136), self.f_small, CREAM)
+            self.rect(x + 150, y, x + 280, y + 27, fill=TRACK, outline=TRACK_EDGE)
+            if choice == music.RANDOM:
+                self.text(x + 215, y + 14, "Random", self.f_small, AMBER_HI, anchor="center")
+            elif choice:
+                self.text(x + 215, y + 14, self._fit(self.f_small, self._song_name(choice), 118), self.f_small,
+                          CREAM, anchor="center")
+            else:
+                self.text(x + 215, y + 14, "Original", self.f_small, DIM, anchor="center")
+            if self.hover == rid:
+                self.focus_ring(x, y, x + 280, y + 27)
+            shown = self._song_name(choice) if choice else "its own song"
+            self.add_region((x, y, x + 280, y + 27), rid, lambda z=zone: self.pick_music(z),
+                            lambda z=zone: self.clear_music(z), f"{music.label(zone)}: {shown}. {MUSIC_HINT}")
+        for box, label, rid, fn, enabled, hint in (
+                ((70, 650, 150, 684), "All Random", "random_music", self.random_music, not self.busy,
+                 "Every zone Random: the songs trade places, drawn when the seed is built (the same seed draws the "
+                 "same music)."),
+                ((156, 650, 230, 684), "Original", "no_music", self.reset_music, not self.busy,
+                 "Every zone keeps its own song."),
+                ((236, 650, 292, 684), "\u25c0", "music_prev", lambda: self.turn_music(-1),
+                 self.music_page > 0, "The previous zones."),
+                ((298, 650, 354, 684), "\u25b6", "music_next", lambda: self.turn_music(1),
+                 self.music_page < pages - 1, "The next zones."),
+                ((430, 650, 520, 684), "Import\u2026", "import_music", self.import_music, not self.busy,
+                 "Import your own songs: pick a folder of BWAV files (the game's stream format; WAV files are "
+                 "converted). They join the list you pick a zone's song from."),
+                ((526, 650, 620, 684), "Songs folder", "songs_folder", self.open_songs_folder, True,
+                 "Open the folder the imported songs are kept in.")):
+            self._small_button(box, label, rid, fn, enabled, hint)
+        self.text(385, 667, f"{self.music_page + 1} / {pages}", self.f_small, DIM, anchor="center")
+
+    @staticmethod
+    def _song_name(choice: str) -> str:
+        """What a zone's choice is called in the Music tab."""
+        if music.is_custom(choice):
+            return "\u266a " + music.custom_name(choice)
+        return music.label(choice) if choice in music.THEMES else choice.capitalize()
+
+    def open_songs_folder(self):
+        folder = music.custom_dir()
+        folder.mkdir(parents=True, exist_ok=True)
+        open_path(folder)
+
+    def import_music(self):
+        """Copies the BWAV files of a folder (WAV files: converted to BWAV) into the app's songs folder."""
+        from tkinter import filedialog
+        if self.busy:
+            return
+        picked = filedialog.askdirectory(parent=self.root, title="Import songs: a folder of BWAV (or WAV) files")
+        if not picked:
+            return
+        self.busy = True
+        self.status = ("Importing songs\u2026", AMBER_HI)
+        threading.Thread(target=self._import_music, args=(Path(picked),), daemon=True).start()
+
+    def _import_music(self, source: Path):
+        from ..formats import bwav
+        from . import bwav_encode
+        target, done, bad = music.custom_dir(), 0, 0
+        files = sorted(p for p in source.rglob("*") if p.suffix.lower() in (".bwav", *bwav_encode.AUDIO))
+        for index, path in enumerate(files, 1):
+            name = path.relative_to(source).with_suffix(".bwav")
+            try:
+                if path.suffix.lower() == ".bwav":
+                    if len(bwav.parse(path.read_bytes()).channels) != 2:
+                        raise ValueError("a stereo BWAV is needed")
+                    (target / name).parent.mkdir(parents=True, exist_ok=True)
+                    (target / name).write_bytes(path.read_bytes())
+                else:
+                    bwav_encode.convert(path, target / name)
+                done += 1
+            except Exception as exc:  # shown in the log, the import goes on
+                bad += 1
+                self.q.put(("log", f"{path.name}: not imported ({exc})\n"))
+            if index % 10 == 0 or index == len(files):
+                self.q.put(("log", f"Songs: {index} / {len(files)}\n"))
+        self.q.put(("log", f"Imported {done} song(s) from {source}" + (f", {bad} skipped" if bad else "") + ".\n"))
+        self.q.put(("imported", done))
+
+    def turn_music(self, d: int):
+        self.music_page = max(0, self.music_page + d)
+
+    def pick_music(self, zone: str):
+        """Left click: a window lists Original, Random and every zone; the zone's song is the one picked."""
+        if self.busy:
+            return
+        songs = music.custom_songs()
+        names = ["Original", "Random"] + [music.label(t) for t in music.THEMES] + \
+                [f"\u266a  {music.custom_name(s)}" for s in songs]
+        values = [None, music.RANDOM] + list(music.THEMES) + songs
+        current = self.music.get(zone)
+        win = tk.Toplevel(self.root)
+        win.title(f"Song of {music.label(zone)}")
+        win.configure(bg=hexc(BG_TOP))
+        win.transient(self.root)
+        win.resizable(False, False)
+        box = tk.Listbox(win, bg=TRACK, fg=CREAM, selectbackground=AMBER, selectforeground="#ffffff", relief="flat",
+                         bd=0, highlightthickness=0, activestyle="none", font=("Segoe UI", 11), height=18, width=34,
+                         exportselection=False)
+        scroll = ttk.Scrollbar(win, orient="vertical", command=box.yview, style="Rune.Vertical.TScrollbar")
+        box.configure(yscrollcommand=scroll.set)
+        box.pack(side="left", fill="both", expand=True, padx=(8, 0), pady=8)
+        scroll.pack(side="right", fill="y", pady=8, padx=(0, 4))
+        for name in names:
+            box.insert("end", name)
+        at = values.index(current) if current in values else 0
+        box.selection_set(at)
+        box.see(at)
+        box.focus_set()
+
+        def choose(_event=None):
+            picked = box.curselection()
+            if picked:
+                value = values[picked[0]]
+                if value is None or value == zone:  # Original (or its own song)
+                    self.music.pop(zone, None)
+                else:
+                    self.music[zone] = value
+                self._save_cfg()
+            win.destroy()
+            self.draw()
+        box.bind("<Double-Button-1>", choose)
+        box.bind("<Return>", choose)
+        win.bind("<Escape>", lambda e: win.destroy())
+        self.root.update_idletasks()
+        win.geometry(f"+{self.root.winfo_rootx() + int(120 * self.S)}+{self.root.winfo_rooty() + int(130 * self.S)}")
+        win.grab_set()
+
+    def clear_music(self, zone: str):
+        """Right click: Original becomes Random, anything else becomes Original."""
+        if self.busy:
+            return
+        if zone in self.music:
+            del self.music[zone]
+        else:
+            self.music[zone] = music.RANDOM
+        self._save_cfg()
+
+    def random_music(self):
+        self.music = {zone: music.RANDOM for zone in music.THEMES}
+        self._save_cfg()
+
+    def reset_music(self):
+        self.music = {}
+        self._save_cfg()
 
     # ---- chests tab -----------------------------------------------------------------------------------------
     def _chests_page(self):
@@ -787,8 +963,8 @@ class App:
             self.text((x0 + x1) / 2, 87, labels[i], self.f_tab, "#ffffff" if on else CREAM, anchor="center")
             if hot:
                 self.focus_ring(x0, 70, x1, 104)
-            hint = {ITEMS_TAB: ITEMS_HINT, COLOURS_TAB: COLOURS_HINT,
-                    CHESTS_TAB: CHESTS_HINT, TRICKS_TAB: TRICKS_HINT}.get(i, f"Show the {name} options.")
+            hint = {ITEMS_TAB: ITEMS_HINT, COLOURS_TAB: COLOURS_HINT, CHESTS_TAB: CHESTS_HINT, MUSIC_TAB: MUSIC_HINT,
+                    TRICKS_TAB: TRICKS_HINT}.get(i, f"Show the {name} options.")
             self.add_region((x0, 70, x1, 104), rid, lambda k=i: self.show_tab(k), None, hint)
 
     def _cell_row(self, y, label, rid, h=40, x0=70, x1=620, split=300):
@@ -850,6 +1026,9 @@ class App:
             return
         if self.page == CHESTS_TAB:
             self._chests_page()
+            return
+        if self.page == MUSIC_TAB:
+            self._music_page()
             return
         defaults = settings_ui.defaults()
         for i, name in enumerate(PAGES[self.page][1]):
@@ -1408,6 +1587,8 @@ class App:
                 argv += ["--set", f"{k}={v}"]
         for part, value in self.colours.items():
             argv += ["--color", f"{part}={value}"]
+        for theme, choice in self.music.items():
+            argv += ["--music-theme", f"{theme}={choice}"]
         try:  # what the seed is built from, to add its hash to "Copy with Seed"
             code = race.encode(self.values, seed)
         except (race.SettingsStringError, settings_mod.SettingsError):
@@ -1455,6 +1636,10 @@ class App:
                     self.draw()
                 elif kind == "log":
                     self.log_line(data)
+                elif kind == "imported":
+                    self.busy = False
+                    self.status = (f"Imported {data} song(s)", CREAM)
+                    self.draw()
                 elif kind == "update_progress":
                     self.status = (f"Downloading {data[0]}… {data[1]}%", AMBER_HI)
                 elif kind == "update_failed":

@@ -93,6 +93,9 @@ python -m ootrr.tools.make_icon                          # redraws the logo: oot
 | `ootrr/patch.py` | Result -> JSON patch (everything the builder must apply) |
 | `ootrr/race.py` | Races: settings string (format 2, frozen field order: bump `FORMAT` when the shown settings change) and the 5 hash symbols; `tools/seed_icons.py` draws them |
 | `ootrr/updates.py` | Desktop app updates: latest GitHub release vs `__version__` (bump it for every release); the exe / AppImage downloads it, checks its SHA-256, replaces itself and restarts; `recent_releases` feeds the app's "What's new" window (`tools/whatsnew_window.py`) |
+| `ootrr/music.py` | Shuffled music (`--music shuffle`, cosmetic, not in the seed): themes (sets of `Sound/Resource/Stream/*.bwav` streams and their `BGM_Static.bars` header blocks) written under another theme's names (see GAME_KNOWLEDGE "Music files") |
+| `ootrr/audio.py`, `ootrr/formats/bwav.py`, `ootrr/formats/dspadpcm.py` | Custom songs: audio files read as 48 kHz stereo, DSP-ADPCM encoder (pure Python + numpy), BWAV writer / reader; `tools/bwav_encode.py` converts, the app's Music tab imports (`music.custom_dir`, choice `custom:FILE`) |
+| `ootrr/n64seq.py`, `ootrr/n64synth.py`, `ootrr/n64rom.py` | N64 music sequences (`.seq` of `.ootrs` / `.mmrs` / `.zseq` packs): script interpreter -> notes, tempo, loop; built-in synthesiser or the player's own OoT ROM (`n64rom.py`: OoT or MM soundfonts, VADPCM samples, envelopes; never stored) -> audio; `tools/n64_to_bwav.py` converts a pack to BWAV |
 | `ootrr/child_ice.py` | Child Link walks on ice floors: the ice clips missing from his animations are replaced in his animation graph |
 | `ootrr/modbuild.py` | Mod building: maps, GameData, scripts, RSDB, actor archives, messages, AINB modules |
 | `ootrr/ainb_graph.py` | Nodes added to actor AI modules (fast Bunny Hood, Ice Arrows as Blue Fire); inner RESTBL entries, see GAME_KNOWLEDGE |

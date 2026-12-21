@@ -116,6 +116,36 @@ Test options (outside the logic, for in-game experiments): `--test-chest`, `--te
 
 ## Colours
 
+**Music** (cosmetic, like the colours: not a setting, not in the seed or the race hash): `--music shuffle` makes the
+game's themes play in the place of one another, drawn by the seed (the same seed gives the same music). A theme is a
+set of files: one for a temple or a house, an intro and several layers for the Deku Tree, Ice Cavern, Spirit Temple,
+Jabu-Jabu, Ganon's Castle, the Lost Woods, the generic dungeon theme (Dodongo's Cavern and the Gerudo Training Ground), and for each time of day of the Kokiri Forest, Kakariko, the Market and the
+Gerudo Fortress. A set plays another one's streams in order: its layers get the other's layers (silence when the other
+has fewer), so a rich theme given to a one-file place plays only its main layer. Fight themes trade among themselves.
+Not moved: jingles and cutscene music, the field, the Fire Temple, Lon Lon Ranch. The mod grows by about 250 MB. Command
+line, and in the app's **Music** tab (a list of zones: click one to pick Random, Original or another zone's song; the
+choices are saved with the app and also used by multiworld and Archipelago builds).
+**Custom songs**: the tab's *Import…* button takes a folder of `.bwav` files (the game's stream format: stereo
+DSP-ADPCM; WAV files are converted on the way) and adds them to the list; `python -m ootrr.tools.bwav_encode SONG.wav`
+converts a song yourself (loop points with `--loop-start` / `--loop-end`, MP3 / OGG / FLAC need `ffmpeg`). A custom
+song plays on the zone's main layer (the zone's other layers are silent), so zones made of several layers (Deku Tree,
+dungeons) may be silent in some rooms. On the command line: `--music-theme kokiri_day=custom:Song.bwav`
+(`--music-folder` names the folder). No song is bundled: everyone imports their own.
+**N64 music packs** (`.ootrs`, `.mmrs`, `.zseq` from the OoT / MM randomizers): `python -m ootrr.tools.n64_to_bwav
+PACK_FOLDER -o OUT_FOLDER` converts a whole pack to BWAV (add `--wav` to also get a WAV of each song to listen to), then
+import `OUT_FOLDER` in the Music tab. A sequence holds notes, not audio: add `--rom oot.z64` (your own Ocarina of Time NTSC-U 1.0 ROM,
+never stored) and, for the `.mmrs` files, `--rom mm.z64` (Majora's Mask NTSC-U 1.0) and the notes, tempo and loops are played with the game's own instrument samples, tunings and envelopes.
+A pack that brings its own soundfont (`.zbank` + `.bankmeta`, with its `.zsound` samples) is read too. Without the
+ROM, a small built-in synthesiser plays the notes instead (also for the notes of a song whose instrument is not in its
+bank, e.g. the synthetic waves `0x80+`). A file that cannot be read
+is reported. Songs converted with the ROM instruments were **played in game** (Longshot, Mumbo's Mountain and
+Treasure Trove Cove as custom songs): they sound close to the Ship of Harkinian rendering; the mixing is tuned by ear on
+a few songs, so tell us about any that sound off. `--list-music` shows the themes; `--music-theme THEME=random` (trades
+its song with the other random themes), `THEME=vanilla` (keeps its own) or `THEME=OTHER` (plays OTHER's song; several
+themes may play the same one) chooses per theme, e.g. `--music-theme kokiri_day=BGM_ForestTemple`; the themes not named
+follow `--music` (`--music vanilla` with only `--music-theme` moves just those). One-file themes and layered themes
+**validated in game**; the per-theme choice **verified in the files**.
+
 The **Colours** tab of the desktop app (click a part to pick its colour; right-click makes it **Random**, again for
 the original one; **All Random** for every part; **Save…** / **Load…** keep colour sets in files, in
 `OoTRR/colours` of the app's data folder by default; **3D Preview** shows Link, adult or child, with the colours of

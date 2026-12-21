@@ -133,6 +133,14 @@ Bugs and improvements found during test sessions. Tick when fixed **and** valida
   gift (only when a chain copy sits where nothing progressive is possible).
 
 ### Shuffle to extend
+- [ ] Music: `--music shuffle`, `--music-theme THEME=CHOICE` and the app's Music tab (`ootrr/music.py`; the tab is drawn,
+  its click-through and a build from it are to validate in game). One-file and layered themes **validated in game**
+  (2026-12-21, after swapping the BARS headers). Custom songs (BWAV import, `tools.bwav_encode`, `tools.n64_to_bwav`)
+  **verified in the files, to validate in game**; the N64 conversion uses a built-in synthesiser, not the console's
+  instruments. To do: a tick
+  box in the app, the field's generated music (`BGM_SEQ_FIELD*`), the Fire Temple, Lon Lon Ranch, then **custom music**
+  (encode wav / ogg / mp3 to DSP-ADPCM BWAV with loop points; the silent file of `music.silent` shows how a stream and its
+  `BGM_Static.bars` header are built).
 - [ ] Minigames: shuffled rewards (Slingshot, Bow, etc.).
 - [ ] Man on the roof (Kakariko) and gravedigging tour (child Dampé): added to the gifts (`gifts.json`:
   `Npc_Hylia_001_Adult` step 14, `Npc_Hylia_Dampe_001` and `.110` step 602; the Piece of Heart that comes out of the

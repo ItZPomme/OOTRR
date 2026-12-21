@@ -17,7 +17,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import __version__, cosmetics, settings as settings_mod, spoiler as spoiler_mod
+from . import __version__, cosmetics, music as music_mod, settings as settings_mod, spoiler as spoiler_mod
 from .fill import FillError, generate
 from .patch import build_patch, chest_changes, pickup_changes, progressive_chest, progressive_scrubs
 from .world import DataError, World
@@ -146,7 +146,8 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
               test_sets: list[str] | None = None, test_flags: list[str] | None = None,
               test_drops: list[str] | None = None, test_start: str | None = None,
               test_give: list[str] | None = None, test_scrubs: list[str] | None = None,
-              colours: dict | None = None) -> None:
+              colours: dict | None = None, music: str = "vanilla",
+              music_choices: dict | None = None, music_folder: Path | None = None) -> None:
     from .longshot_profile import enable_control, enable_mod, is_profile, resolve_romfs
     from .modbuild import ModBuilder, TITLE_ID, emulator_root
 
@@ -261,6 +262,10 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
             print(f"Récompenses de boss modifiées dans {len(event_changes)} scènes")
         builder = ModBuilder(romfs)
         builder.colours = colours or {}
+        builder.music = music  # cosmetic: the themes trade places (music.py), drawn by the seed
+        builder.music_seed = patch.get("seed", "")
+        builder.music_choices = music_choices or {}  # {theme: random / vanilla / theme / custom:FILE} (music.check_choices)
+        builder.music_folder = music_folder  # where the custom: files are (default music.custom_dir)
         builder.scrub_secret = secret
         builder.skip_collapse = bool(patch.get("skip_tower_collapse"))
         builder.free_scarecrow = bool(patch.get("free_scarecrow"))
@@ -389,6 +394,16 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--color", action="append", default=[], metavar="PART=#RRGGBB",
                    help="cosmetic colour, repeatable (PART=random: drawn by the seed); parts: "
                         + ", ".join(cosmetics.PARTS))
+    p.add_argument("--music", choices=music_mod.MODES, default="vanilla",
+                   help="cosmetic: shuffle = the game's one-file themes (Forest / Shadow / Water Temples, Bottom of the "
+                        "Well, towns' houses, bosses...) play in the place of one another, drawn by the seed")
+    p.add_argument("--music-theme", action="append", default=[], metavar="THEME=CHOICE",
+                   help="cosmetic, repeatable: THEME=random (trades its song), THEME=vanilla (keeps it) or THEME=OTHER "
+                        "(plays OTHER's song); the themes not named follow --music. --list-music shows the themes")
+    p.add_argument("--music-folder", type=Path, metavar="DIR",
+                   help="folder of the BWAV songs a --music-theme THEME=custom:FILE.bwav plays (default: the app's "
+                        "custom music folder)")
+    p.add_argument("--list-music", action="store_true", help="show the themes of the music shuffle and exit")
     p.add_argument("--test-pickup", action="append", default=[], metavar="HASH=OBJET",
                    help="test : remplace l'acteur HASH par un objet ramassable qui donne OBJET (hors logique)")
     p.add_argument("--test-chest", action="append", default=[], metavar="HASH=OBJET[@ÉVÉNEMENT]",
@@ -418,6 +433,15 @@ def main(argv: list[str] | None = None) -> int:
         colours = cosmetics.parse(args.color)
     except ValueError as exc:
         p.error(str(exc))
+
+    try:
+        music_choices = music_mod.parse_choices(args.music_theme)
+    except ValueError as exc:
+        p.error(str(exc))
+    if args.list_music:
+        for theme in music_mod.THEMES:
+            print(f"{theme:30} {music_mod.label(theme)} ({len(music_mod.THEMES[theme].streams)} files)")
+        return 0
 
     if args.list_settings:
         for name, (default, allowed, desc) in settings_mod.SETTINGS.items():
@@ -509,7 +533,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.romfs:
         build_mod(patch, Path(args.romfs), args.mod_name, args.install,
                   Path(args.mod_out) if args.mod_out else None, args.test_pickup, args.test_chest, args.test_set, args.test_flag, args.test_drop, args.test_start, args.test_give, args.test_scrub,
-                  cosmetics.resolve(colours, seed))  # colours set to random: drawn by the seed
+                  cosmetics.resolve(colours, seed),  # colours set to random: drawn by the seed
+                  args.music, music_choices, music_folder=args.music_folder)
     return 0
 
 

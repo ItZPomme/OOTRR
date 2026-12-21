@@ -1693,6 +1693,77 @@ frozen with his gift, Ice Cavern reached over the kept ice sheet, lake still ful
   `SageOfSpirit` Step01 drives the carpenters and the Gerudo card; `Get_StoneOfFire` is read by Darunia, the Kakariko
   gate modules and Goron City; `Get_StoneOfForest` by the Kokiri Forest modules and Saria.
 
+## Music files (2026-12-21) **[files]**
+
+- Music is streamed from `Sound/Resource/Stream/*.bwav` (349 `BGM_*` files of 18,652 streams): BWAV, DSP-ADPCM, 48 kHz,
+  stereo (two mono), every one with its own loop points; **not** compressed (no `.zs`) and **not** in the RESTBL. The
+  themes are named in `Sound/Bgm/bgm.Product.111.byml.zs` (112 `BGM` entries, 380 names counting the layers).
+- **`Sound/Resource/BGM_Static.bars.zs` holds a copy of each stream's BWAV header** (168 bytes for a stereo stream,
+  `0x10 + 0x4C` per channel; some blocks are padded up to 192) next to its AMTA metadata (which holds the name). **[game,
+  2026-12-21]** Giving a stream another's file without its header plays that song but heavily distorted: the game
+  decodes with the BARS header (coefficients, loop points, offsets). With both swapped the sound is clean.
+- Most places are layers that play together (`BGM_InsideTheDekuTree_Air_01`...`WoodenNoise_03`, `BGM_IceCavern_*`,
+  `BGM_InsideGanonCastle_A01`..`C07`, `BGM_KakarikoVillage_*` by age and time of day, `BGM_Market_*`, `BGM_Kokiri_*`,
+  `BGM_GerudoFortress_*`, `BGM_LostWood_0`..`7`), or have a separate intro (`BGM_SpiritTemple_Intro` + `_Loop`,
+  `BGM_InsideJabuJabuBelly_Intro` + `_Main`, `BGM_DungeonBoss_Volvagia_*`). The layers of a theme have different lengths
+  (13.2 / 29.8 / 13.2 / 31.4 s in the Kokiri daytime): they loop on their own. Not moved: the field (`BGM_SEQ_FIELD*`,
+  `BGM_HyruleField_RA*`: 25 files of 14 s), the Fire Temple (rhythm sections `BGM_FireTemple_RhythmStart` / `RhythmEnd`
+  tied to events), Lon Lon Ranch (Adult / Close / Far copies, vocals). `BGM_Dungeon` (21 `BGM_Dungeon_*` layers, `Pad` and
+  `Other` are the 105 s beds) is the generic dungeon theme: **[game, 2026-12-21]** Dodongo's Cavern and the Gerudo Training Ground both play it (they changed together).
+- `ootrr/music.py` (`--music shuffle`): themes are sets of streams, drawn in a cycle; a stream plays the stream of the
+  same rank of the other set, or **silence** (a zeroed copy of `BGM_ReadRiddle_Small` and its header). One-file themes
+  **validated in game**; the sets **to validate in game**: that the layers and intros still start and stop as the game
+  asks, and the volume (the AMTA metadata is not swapped).
+
+### N64 music engine: how the console plays a sequence (2026-12-21)
+
+Read in the OoT decompilation's audio code (zeldaret/oot `src/audio/internal`, which Ship of Harkinian also runs) and
+checked against Ship (by ear, and by comparing spectrograms of a recording); used by `ootrr/n64synth.py`. **[game]** (custom songs played in Longshot).
+
+- A note's **velocity is squared** (`SQ(v / 127)`), and so is every **envelope level** (`SQ(level / 32767)`); the channel
+  volume (`0xDF`) is linear.
+- The audio frame (the unit of the decay table and, by quarters, of envelope delays) was fitted against a recording of
+  Ship of Harkinian playing the same song: about **1/30 s** (the fit is flat between 1/36 and 1/30; 1/30 is two video
+  frames and the physically plausible value). Not read in the code (`specUnk4` of the audio spec).
+- **The gate is the time left, not the time played**: a layer note is released when the delay left falls to
+  `gate * delay >> 8`, so it sounds for `delay - (gate * delay >> 8)` ticks (gate 0: until the next note). Reading it
+  the other way round made songs with a small gate (`botw-kass`: gate 8, 1.5 ticks sounded instead of 46) staccato.
+- When a note's gate ends the note **decays in a straight line** (not exponentially) at a fixed step per update, so the
+  time to reach silence from full level is, for the instrument's release byte `r`: `251 - r` frames for 128..250,
+  `4 * (143 - r)` for 16..127, `60 * (23 - r)` for 1..15, and 0.75 / 0.66 / 0.5 / 0.33 / 0.25 frames for 251..255
+  (`r = 0`: no decay). A note that ended while the level was lower fades in proportionally less time.
+- The key of a note (layer byte + transpositions) indexes the pitch table with 39 = middle C at tuning 1.0, 32 kHz; a
+  sample's own `tuning` float makes all the soundfont's instruments sound at the right pitch (measured: every instrument
+  of soundfont 3 plays within 1 % of the expected frequency).
+- **Commands other tools write.** The console runs commands it does not otherwise use: sequence level `0x00-0xBF` by high
+  nibble (`0x0n` test channel, `0x4n` stop channel, `0x5n/0x7n/0x8n` port access without argument, `0x6n` load resource
+  2 bytes, `0x9n` channel at an address, `0xAn` channel at an offset, `0xBn` load sequence 3 bytes), `0xF1` note list
+  (1 byte), `0xCC / 0xC8 / 0xC9` load / subtract / and on the script register, `0xC6` stop; channel level `0x7n..0x9n`
+  layers (`0x78` relative load, `0x80` test, `0x88` load, `0x90` free) and the table of argument sizes from `0xB0`
+  (`seqplayer.c`, `sSeqInstructionArgsTable`; a command the table does not list takes none). A command nobody knows
+  is skipped by its size, like the console does. **[files]** all 1938 files of the tested pack now parse.
+- **Banks a pack brings** (`.zbank` + `.bankmeta` + `.zsound`, 294 files of the tested pack): the `.zbank` is a soundfont
+  laid out like an Audiobank entry (drum / effect list offsets, instrument pointers); the 8-byte `.bankmeta` is the font
+  table's `medium, cache, sample banks (u16), instruments << 8 | drums, effects`. A sample points at the game's sample
+  bank (offset from the bank's start in the whole Audiotable, even past the bank's own size) or at a `.zsound`
+  (plain VADPCM frames) through a placeholder offset listed by `ZSOUND:file:offset` in the `.meta` (.ootrs) or ending
+  the file name (`Name_75727401.zsound`, .mmrs). A book's `order` field can read 4; its vectors are still 2 per predictor.
+  **[files]** 247 of 294 songs find all their instruments; the others use instruments >= 0x80 (synthetic waves) or
+  missing ones, which the synthesiser plays instead.
+- The OoT ROM's audio tables sit in the decompressed `code` file at +0x1026A0 (soundfonts), +0x1031C0 (sample banks).
+
+### BWAV layout and custom songs (2026-12-21)
+
+Verified on the 150 shuffled streams (all stereo, 48 kHz, DSP-ADPCM): file header `BWAV`, `0xFEFF`, version 1, a CRC32
+(not checked: a stream with zeroed data and the old CRC plays), channel count; then one 0x4C record per channel: codec 1,
+pan (0 / 1), rate, total samples, samples, 16 coefficients (s16, scaled by 2048), offset of its frames (twice, +0x30 /
++0x34), loop flag 1, loop end (`0xFFFFFFFF` + start 0 = the whole stream), loop start, and at +0x44 the decoder state to
+restart the loop from (frame header byte, two s16 of history). The frames of the first channel start at 0xC0, each channel
+on a multiple of 64 bytes. `ootrr/formats/bwav.py` writes the same layout (a vanilla stream decoded and encoded again has
+the same size and offsets, 45 dB SNR). A custom song is a stereo BWAV copied over the zone's first layer; its 168-byte
+header is copied into `BGM_Static.bars` like the others. **Not tested in game yet.** The AMTA metadata (volume, duration)
+is not rewritten, so a custom song may sound louder or quieter than the song it replaces.
+
 ## Link's colours (2026-12-14)
 
 - **[files]** Tunic, sword, shield, bomb and Bombchu colours are painted in the albedo textures, not set by material

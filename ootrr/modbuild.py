@@ -12,7 +12,7 @@ import re
 import shutil
 import struct
 from pathlib import Path
-from . import chests as chest_looks, child_ice, cosmetics, pot_tint, title_logo
+from . import chests as chest_looks, child_ice, cosmetics, music, pot_tint, title_logo
 
 from .formats.zs import ZsCodec, zstandard  # vérifie la présence de zstandard avec un message clair
 from .formats.byml import byml_version, read_byml, write_byml
@@ -3967,6 +3967,10 @@ class ModBuilder:
     # leur chemin d'origine) ; le module natif redirige le modèle du jeton vers celui de l'objet placé
     token_model_files: dict[str, bytes] | None = None
     colours: dict = {}  # cosmetic colours (cosmetics.parse)
+    music = "vanilla"  # cosmetic music (music.MODES); the draw follows music_seed
+    music_seed: int | str = ""
+    music_choices: dict = {}  # music.check_choices
+    music_folder: Path | None = None  # where the custom songs are, see music.custom_dir
     _ap_model = None  # ap_model.ApModel, built the first time another game's item needs it
 
     def _has_actor(self, actor: str) -> bool:
@@ -5016,6 +5020,8 @@ class ModBuilder:
         report += self._write_child_ice_walk(out_romfs)
         report += cosmetics.write(self.romfs, out_romfs, self.codec, self.restbl, self.colours)
         report += title_logo.write(self.romfs, out_romfs, self.codec)
+        report += music.write(self.romfs, out_romfs, self.codec, self.music, self.music_seed, self.music_choices,
+                              self.music_folder)
         for table, rows in boss_rooms.table_rows(self.boss_rooms).items():
             rsdb_all.setdefault(table, {}).update(rows)
         for table, rows in boss_rooms.arrival_rows(self._reward_arrivals()).items():

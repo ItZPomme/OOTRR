@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 from .. import ap_slot
-from .. import cosmetics
+from .. import cosmetics, music
 from .. import multiworld as mw
 
 
@@ -59,7 +59,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"multiworld {info['hash']}, player {args.slot} {info['players'][args.slot - 1]}: "
           f"{len(info['locations'])} locations reported; patch {patch_path}")
     build_mod(patch, Path(args.romfs), args.mod_name, args.install, Path(args.mod_out) if args.mod_out else None,
-              colours=colours)
+              colours=colours, music_choices=music.app_choices())
     return 0
 
 

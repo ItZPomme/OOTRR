@@ -178,8 +178,11 @@ def stamp(ap: ApSlot) -> str:
     from . import __version__
     digest = hashlib.sha256(json.dumps(ap.raw, sort_keys=True).encode("utf-8")).hexdigest()[:16]
     from .cosmetics import app_colours
-    colours = app_colours()  # changed colours: the mod is built again
+    from .music import app_choices
+    colours = app_colours()  # changed colours or songs: the mod is built again
     colours = " " + json.dumps(colours, sort_keys=True) if colours else ""
+    songs = app_choices()
+    colours += " music " + json.dumps(songs, sort_keys=True) if songs else ""
     return f"{__version__}/{MOD_FORMAT} {ap.seed_name} {ap.slot} {digest}{colours}"
 
 
@@ -243,13 +246,15 @@ def _colours(ap: ApSlot) -> dict:
 
 def install(ap: ApSlot, longshot: Path, log: Callable[[str], None] = print) -> None:
     from . import multiworld as mw
+    from . import music
     from .__main__ import build_mod
     from .tools.longshot_support import longshot_romfs
 
     _remember(longshot, None)  # a failed build leaves no stamp
     patch = mw.slot_patch(ap.data, report_own=True)
     with contextlib.redirect_stdout(_LogLines(log)):
-        build_mod(patch, longshot_romfs(longshot), MOD_NAME, False, longshot / "mods", colours=_colours(ap))
+        build_mod(patch, longshot_romfs(longshot), MOD_NAME, False, longshot / "mods", colours=_colours(ap),
+                  music_choices=music.app_choices())
     _remember(longshot, ap)
 
 
