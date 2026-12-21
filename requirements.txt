@@ -6,3 +6,5 @@ numpy>=1.26
 astc-encoder-py>=0.1.12
 # Title logo (RANDOMIZER under the title) and colour previews.
 pillow>=10
+# Custom songs: MP3 / OGG / FLAC / M4A import (the app's Music tab, tools.bwav_encode).
+av>=12

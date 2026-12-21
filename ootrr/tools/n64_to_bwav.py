@@ -130,6 +130,20 @@ def _font(roms: list[Path], source: Path) -> n64rom.Font | None:
         return None
 
 
+def games_needed(files: list[Path]) -> set[str]:
+    """Which game's ROM ("oot", "mm") the soundfonts of these songs come from."""
+    games = set()
+    for path in files:
+        wanted = font_number(path)
+        if wanted is not None:
+            games.add(wanted[0])
+        else:
+            own = _own_bank(path)
+            if own is not None:
+                games.add(own[0])
+    return games
+
+
 def to_pcm(sequence: bytes, max_seconds: float = 300.0,
            font: n64rom.Font | None = None) -> tuple[np.ndarray, int, int | None]:
     """(int16 stereo samples, loop start sample, loop end sample or None) of a sequence."""

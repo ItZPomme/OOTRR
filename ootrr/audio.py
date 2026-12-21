@@ -1,5 +1,5 @@
-"""Reading audio files for the music tools: WAV directly, anything else (MP3, OGG, FLAC...) through `ffmpeg` if it is
-installed. Everything comes out as int16 stereo at 48 kHz, the format of the game's streams."""
+"""Reading audio files for the music tools: WAV directly, anything else (MP3, OGG, FLAC...) through PyAV (ffmpeg's
+libraries, installed with the app) or, failing that, an `ffmpeg` program if there is one. Everything comes out as int16 stereo at 48 kHz, the format of the game's streams."""
 
 from __future__ import annotations
 
@@ -38,10 +38,40 @@ def _wav(path: Path) -> tuple[int, np.ndarray]:
     return rate, data.reshape(-1, channels).astype(np.float64)
 
 
+def _av(path: Path) -> tuple[int, np.ndarray] | None:
+    """MP3 / OGG / FLAC / M4A / Opus through PyAV, resampled to 48 kHz stereo; None if PyAV is not installed."""
+    try:
+        import av
+    except ImportError:
+        return None
+    try:
+        chunks = []
+        with av.open(str(path)) as container:
+            if not container.streams.audio:
+                raise AudioError(f"{path.name}: no audio in the file")
+            resampler = av.AudioResampler(format="s16", layout="stereo", rate=RATE)
+            for frame in container.decode(audio=0):
+                for out in resampler.resample(frame):
+                    chunks.append(out.to_ndarray().reshape(-1, 2))
+            for out in resampler.resample(None) or []:
+                chunks.append(out.to_ndarray().reshape(-1, 2))
+    except AudioError:
+        raise
+    except Exception as exc:  # av.error.FFmpegError and friends
+        raise AudioError(f"{path.name}: could not be read ({exc})") from exc
+    if not chunks:
+        raise AudioError(f"{path.name}: empty audio")
+    return RATE, np.concatenate(chunks).astype(np.float64)
+
+
 def _ffmpeg(path: Path) -> tuple[int, np.ndarray]:
+    done = _av(path)
+    if done is not None:
+        return done
     exe = shutil.which("ffmpeg")
     if exe is None:
-        raise AudioError(f"{path.name}: only WAV files can be read without ffmpeg (install it, or convert to WAV)")
+        raise AudioError(f"{path.name}: only WAV files can be read without PyAV or ffmpeg "
+                         "(pip install av, or convert to WAV)")
     run = subprocess.run([exe, "-v", "error", "-i", str(path), "-f", "s16le", "-ac", "2", "-ar", str(RATE), "-"],
                          capture_output=True)
     if run.returncode or not run.stdout:

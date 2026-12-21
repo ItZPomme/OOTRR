@@ -66,3 +66,28 @@ class BwavTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AudioReadTest(unittest.TestCase):
+    def test_mp3_is_read_as_48k_stereo(self):
+        try:
+            import av
+        except ImportError:
+            self.skipTest("PyAV is not installed")
+        import tempfile
+        from pathlib import Path
+        from ootrr import audio
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "tone.mp3"
+            out = av.open(str(path), "w")
+            stream = out.add_stream("mp3", rate=44100)
+            x = (np.sin(np.arange(44100) * 2 * np.pi * 440 / 44100) * 8000).astype("<i2")
+            frame = av.AudioFrame.from_ndarray(np.stack([x, x]).T.reshape(1, -1), format="s16", layout="stereo")
+            frame.sample_rate = 44100
+            for packet in stream.encode(frame) + stream.encode(None):
+                out.mux(packet)
+            out.close()
+            data = audio.load(path)
+        self.assertEqual(data.shape[1], 2)
+        self.assertAlmostEqual(len(data) / 48000, 1.0, delta=0.1)
+        self.assertGreater(int(abs(data).max()), 4000)

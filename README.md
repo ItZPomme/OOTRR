@@ -125,9 +125,11 @@ has fewer), so a rich theme given to a one-file place plays only its main layer.
 Not moved: jingles and cutscene music, the field, the Fire Temple, Lon Lon Ranch. The mod grows by about 250 MB. Command
 line, and in the app's **Music** tab (a list of zones: click one to pick Random, Original or another zone's song; the
 choices are saved with the app and also used by multiworld and Archipelago builds).
-**Custom songs**: the tab's *Import…* button takes a folder of `.bwav` files (the game's stream format: stereo
-DSP-ADPCM; WAV files are converted on the way) and adds them to the list; `python -m ootrr.tools.bwav_encode SONG.wav`
-converts a song yourself (loop points with `--loop-start` / `--loop-end`, MP3 / OGG / FLAC need `ffmpeg`). A custom
+**Custom songs**: the tab's *Files…* and *Folder…* buttons take `.bwav` files (the game's stream format: stereo
+DSP-ADPCM), audio files (WAV, **MP3**, OGG, FLAC, M4A, Opus: converted on the way, through PyAV, installed with the
+app) and N64 music packs (`.ootrs`, `.mmrs`, `.zseq`: the app asks once for your Ocarina of Time / Majora's Mask ROM,
+keeps its path and plays the notes with the game's instruments) and add them to the list; `python -m ootrr.tools.bwav_encode SONG.wav`
+converts a song yourself (loop points with `--loop-start` / `--loop-end`, MP3 / OGG / FLAC need PyAV or `ffmpeg`). A custom
 song plays on the zone's main layer (the zone's other layers are silent), so zones made of several layers (Deku Tree,
 dungeons) may be silent in some rooms. On the command line: `--music-theme kokiri_day=custom:Song.bwav`
 (`--music-folder` names the folder). No song is bundled: everyone imports their own.

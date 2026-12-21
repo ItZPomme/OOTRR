@@ -55,6 +55,11 @@ from ..modbuild import TITLE_ID, emulator_root
 
 APP_DIR = app_data_dir() / "OoTRR"
 CONFIG = APP_DIR / "longshot_app.json"
+
+
+def SONG_TYPES(bwav_encode, n64_to_bwav) -> tuple:
+    """File types the Music tab imports: BWAV, audio files, N64 music packs."""
+    return (".bwav", *bwav_encode.AUDIO, *n64_to_bwav.EXTENSIONS)
 SEEDS_DIR = APP_DIR / "seeds"
 MOD_NAME = "OoTRR"
 TARGETS = {"longshot": "Longshot", "eden": "Eden"}
@@ -630,10 +635,13 @@ class App:
                  self.music_page > 0, "The previous zones."),
                 ((298, 650, 354, 684), "\u25b6", "music_next", lambda: self.turn_music(1),
                  self.music_page < pages - 1, "The next zones."),
-                ((430, 650, 520, 684), "Import\u2026", "import_music", self.import_music, not self.busy,
-                 "Import your own songs: pick a folder of BWAV files (the game's stream format; WAV files are "
-                 "converted). They join the list you pick a zone's song from."),
-                ((526, 650, 620, 684), "Songs folder", "songs_folder", self.open_songs_folder, True,
+                ((430, 650, 496, 684), "Files\u2026", "import_music", lambda: self.import_music(False), not self.busy,
+                 "Import your own songs: pick files (BWAV, WAV, MP3, OGG, FLAC, M4A, or N64 music packs .ootrs / "
+                 ".mmrs / .zseq, which are played with your own Ocarina of Time / Majora's Mask ROM). They join the "
+                 "list you pick a zone's song from."),
+                ((502, 650, 568, 684), "Folder\u2026", "import_folder", lambda: self.import_music(True), not self.busy,
+                 "Import every song of a folder (and its sub-folders), same formats as Files."),
+                ((574, 650, 668, 684), "Songs folder", "songs_folder", self.open_songs_folder, True,
                  "Open the folder the imported songs are kept in.")):
             self._small_button(box, label, rid, fn, enabled, hint)
         self.text(385, 667, f"{self.music_page + 1} / {pages}", self.f_small, DIM, anchor="center")
@@ -650,39 +658,93 @@ class App:
         folder.mkdir(parents=True, exist_ok=True)
         open_path(folder)
 
-    def import_music(self):
-        """Copies the BWAV files of a folder (WAV files: converted to BWAV) into the app's songs folder."""
+    def import_music(self, folder: bool = False):
+        """Songs from files or a folder: BWAV copied, audio files (WAV, MP3...) encoded, N64 music packs played with
+        the player's own game ROM."""
         from tkinter import filedialog
+        from . import bwav_encode, n64_to_bwav
         if self.busy:
             return
-        picked = filedialog.askdirectory(parent=self.root, title="Import songs: a folder of BWAV (or WAV) files")
-        if not picked:
+        if folder:
+            picked = filedialog.askdirectory(parent=self.root, title="Import songs: a folder of songs")
+            if not picked:
+                return
+            source = Path(picked)
+            files = sorted(p for p in source.rglob("*") if p.suffix.lower() in SONG_TYPES(bwav_encode, n64_to_bwav))
+        else:
+            kinds = " ".join("*" + e for e in SONG_TYPES(bwav_encode, n64_to_bwav))
+            picked = filedialog.askopenfilenames(parent=self.root, title="Import songs",
+                                                 filetypes=[("Songs", kinds), ("All files", "*.*")])
+            if not picked:
+                return
+            files = [Path(p) for p in picked]
+            source = files[0].parent
+        files = [p for p in files if p.suffix.lower() in SONG_TYPES(bwav_encode, n64_to_bwav)]
+        if not files:
+            self.log_line("No song of a known type there.\n")
             return
+        roms = self._n64_roms(n64_to_bwav.games_needed([p for p in files if p.suffix.lower() in n64_to_bwav.EXTENSIONS]))
         self.busy = True
         self.status = ("Importing songs\u2026", AMBER_HI)
-        threading.Thread(target=self._import_music, args=(Path(picked),), daemon=True).start()
+        threading.Thread(target=self._import_music, args=(source, files, roms), daemon=True).start()
 
-    def _import_music(self, source: Path):
+    def _n64_roms(self, games: set) -> list[Path]:
+        """The ROMs the N64 packs need: the saved ones, else asked once (Cancel: the built-in synthesiser plays)."""
+        from tkinter import filedialog, messagebox
+        from .. import n64rom
+        roms = []
+        for game, label, key in (("oot", "Ocarina of Time (NTSC-U 1.0, .z64)", "rom_oot"),
+                                 ("mm", "Majora's Mask (NTSC-U 1.0, .z64)", "rom_mm")):
+            if game not in games:
+                continue
+            saved = Path(self.cfg[key]) if self.cfg.get(key) else None
+            if saved is None or not saved.is_file():
+                if not messagebox.askyesno(
+                        "Music packs", f"These songs are note sequences: they sound like the game with your own "
+                        f"{label} ROM (it stays on your computer, nothing is copied).\n\nPick the ROM now? "
+                        "No: a simple built-in synthesiser plays them.", parent=self.root):
+                    continue
+                picked = filedialog.askopenfilename(parent=self.root, title=f"{label} ROM",
+                                                    filetypes=[("N64 ROM", "*.z64 *.n64 *.v64"), ("All files", "*.*")])
+                if not picked:
+                    continue
+                try:
+                    if n64rom.Rom(Path(picked)).game != game:
+                        raise n64rom.RomError("that is another game's ROM")
+                except Exception as exc:
+                    messagebox.showerror("Music packs", f"{exc}", parent=self.root)
+                    continue
+                self.cfg[key] = picked
+                self._save_cfg()
+                saved = Path(picked)
+            roms.append(saved)
+        return roms
+
+    def _import_music(self, source: Path, files: list[Path], roms: list[Path]):
         from ..formats import bwav
-        from . import bwav_encode
+        from . import bwav_encode, n64_to_bwav
         target, done, bad = music.custom_dir(), 0, 0
-        files = sorted(p for p in source.rglob("*") if p.suffix.lower() in (".bwav", *bwav_encode.AUDIO))
         for index, path in enumerate(files, 1):
-            name = path.relative_to(source).with_suffix(".bwav")
+            name = (path.relative_to(source) if path.is_relative_to(source) else Path(path.name)).with_suffix(".bwav")
             try:
                 if path.suffix.lower() == ".bwav":
                     if len(bwav.parse(path.read_bytes()).channels) != 2:
                         raise ValueError("a stereo BWAV is needed")
                     (target / name).parent.mkdir(parents=True, exist_ok=True)
                     (target / name).write_bytes(path.read_bytes())
+                elif path.suffix.lower() in n64_to_bwav.EXTENSIONS:
+                    _, error = n64_to_bwav._convert((path, target / name, 300.0, False, roms, n64_to_bwav.n64synth.RELEASE_SCALE))
+                    if error:
+                        raise ValueError(error)
                 else:
                     bwav_encode.convert(path, target / name)
                 done += 1
             except Exception as exc:  # shown in the log, the import goes on
                 bad += 1
                 self.q.put(("log", f"{path.name}: not imported ({exc})\n"))
-            if index % 10 == 0 or index == len(files):
+            if index % 5 == 0 or index == len(files):
                 self.q.put(("log", f"Songs: {index} / {len(files)}\n"))
+                self.q.put(("status", f"Importing songs\u2026 {index} / {len(files)}"))
         self.q.put(("log", f"Imported {done} song(s) from {source}" + (f", {bad} skipped" if bad else "") + ".\n"))
         self.q.put(("imported", done))
 
@@ -1636,6 +1698,9 @@ class App:
                     self.draw()
                 elif kind == "log":
                     self.log_line(data)
+                elif kind == "status":
+                    self.status = (data, AMBER_HI)
+                    self.draw()
                 elif kind == "imported":
                     self.busy = False
                     self.status = (f"Imported {data} song(s)", CREAM)
