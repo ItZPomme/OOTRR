@@ -324,17 +324,22 @@ traps on, child Link can be frozen as well (the game never freezes him). In Arch
 trap is not a check. In game, a chest turned into a trap freezes Link, and a former
 trap chest of the Gerudo Training Ground opens.
 
-**Hidden in the app for now** (pots, crates, grass and rocks, until fully tested in game: too many shuffled breakables in a map stop the Gold Skulltulas' drops; command line only). Also PC-only: `shuffle_pots`: off / overworld / dungeons / all. A shuffled pot drops
+**Breakables** page (pots, crates, grass and rocks). **Warning: their logic is not finished yet; for now a seed
+with any of them on may be impossible to beat.** Also PC-only: `shuffle_pots`: off / overworld / dungeons / all. A shuffled pot drops
 an item of the seed instead of its usual drop (hearts, rupees...), and its vanilla drop joins the item pool. Only
 items that can lie on the ground go in a pot (rupees, songs, medallions, bags...). Pots of dungeons only hold junk,
-and the respawning pots, large pots and the Dream World are left alone. Verified in the files only: not yet tested
-in game.
+and the respawning pots, large pots and the Dream World are left alone. A broken pot (crate, grass, rock) comes back
+until you pick up its item; after that it stays gone. A rupee from one of these objects is picked up without
+stopping Link (and without a message).
 
 Also PC-only: `unchecked_tint` ("Yellow unchecked pots", needs `shuffle_pots`). A pot that still holds its seed item
-is tinted yellow. Every shuffled pot comes back when you reload the area: a rupee pot as it was; an item pot with its
-item until you pick it up, then as a standard pot (one saved flag per pot, also for progressive items such as the
-Golden Scale). Validated in game for those. Exceptions: a bow / slingshot step is tracked by the last step's flag, and a Piece of
+is tinted yellow. Every shuffled pot comes back when you reload the area, holding its item, until you pick the item
+up; then it stays gone (one saved flag per pot, also for progressive items such as the Golden Scale). Exceptions: a bow / slingshot step is tracked by the last step's flag, and a Piece of
 Heart or Heart Container pot keeps its item forever (it can be farmed).
+
+Also PC-only: `breakable_appearance` ("Breakable Looks (CSMC)"): with `contents`, a shuffled pot, crate, grass or
+rock shows what it holds: pink (Piece of Heart, Heart Container), silver (small key), purple (boss key), red (major
+item), blue (another player's item). Junk keeps its usual look (yellow with `unchecked_tint`).
 
 Also PC-only: `precompleted_dungeons` ("Pre-completed Dungeons" on the "Shuffle" page): None, 1 to 8, or Random (0 to
 8). The seed picks that many dungeons among the eight with a boss reward and treats them as already beaten:

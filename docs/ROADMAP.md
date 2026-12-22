@@ -330,11 +330,13 @@ chests). Another OoTRR player's dungeon key now shows a key (`Obj_Dungeon_SmallK
   hidden pots are not modelled: dungeon pots only hold junk (`no_progression`). To do: the native menu.
 - `unchecked_tint` (yellow pot while it holds its item, `pot_tint.py`, `ModBuilder._write_tinted_pots`): PC-built
   mod, **validated in game** (2026-12-02). Every shuffled pot is a respawning copy (`_Rup`, AlwaysRespawn with the
-  DeathParam files of `Obj_Pot_A_02_Respawn`). An item pot has two map actors, the item version (`Presence` = flag
-  not set) and a standard one (flag set). The flag: a unique item, its `IsGet` flag; a `Item_*` with several copies
-  or a non-weapon chain step, a saved flag `OoTRR_Pot_NNN` set by the pickup script (`Dm_SY_Get`, via a pickup named
-  after itself, `patch.OWN_PICKUP`, `ModBuilder._ground_pre_add`). To do: Piece of Heart / Heart Container pots (not
-  `Item_*`: they keep the item forever) and weapon chains (last step's flag).
+  DeathParam files of `Obj_Pot_A_02_Respawn`). It comes back with its item until the item is taken, then it is gone
+  (`Presence` = flag not set; 2026-12-21, **validated in game**, the 2026-12-02 version swapped in an empty pot).
+  The flag: a unique item, its `IsGet` flag; a rupee, `IsGet.<pickup actor>`, set by the game as Link takes it
+  without stopping (2026-12-21, validated in game in Link's house); anything else, a saved flag `OoTRR_Pot_NNN` set
+  by the pickup script (`Dm_SY_Get`, via a pickup named after itself, `patch.OWN_PICKUP`,
+  `ModBuilder._ground_pre_add`). To do: weapon chains
+  (last step's flag: the pot keeps coming back until that step is owned).
 - Moat ocarina with the three stones (`world.MOAT_OCARINA_*`): PC-built mod, validated in game (2026-11-29). The
   native menu still writes its own moat module (`ingame_menu.moat_module`, quest after Step03), while the logic now
   asks for the three stones: align the native menu (and check that the Song of Time opens the door from Step05).

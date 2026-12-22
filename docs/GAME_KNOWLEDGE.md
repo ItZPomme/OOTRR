@@ -915,6 +915,10 @@ The five bottles that exist in the game files (scan of every `Event/EventFlow` s
   `ContactCollectionSensorParam/SensorHitGetObject`). The pickups now take the rupee's physics too
   (`PhysicsRef` = `Component/Physics/Rupee`, its `Phive/*` files copied) **[files]**.
   Not yet validated in game.
+- **Fall of a dropped item [files]** (2026-12-21, reported in game: the items of broken pots did not fall like rupees):
+  the `GameParameterTable` sets it. `Obj_Heart_Container`'s holds a price only; `Obj_Rupee_*`'s inherits
+  `Obj_Item_Base`'s `DropBoundParam` (initial speed, bounce curves) and `GamePhysicsControllerParam`. The custom
+  pickups take the rupee's table (`ModBuilder.PICKUP_PARAMS`). **Validated in game** (2026-12-21).
 - Gold Skulltula: `Dynamic.Drop__DropActor` replaces the token **[game]**; it needs a collectable item (copy of
   `Obj_Token_Gold` or of the container). As long as the item is not picked up, the Skulltula reappears.
 - Shuffled Gold Skulltulas: the Skulltula drops its token `OoTRR_Lnnnn` (copy of `Obj_Token_Gold`), model, texts and
@@ -1945,11 +1949,14 @@ is not rewritten, so a custom song may sound louder or quieter than the song it 
   empty pot did not, near or far. The limit is on the number of **different** drops a map registers
   (`Drop__DropActor` / `Drop__DropTable`, Static + Dynamic), not on the actors holding one: test maps with the extra
   pickups turned into `Obj_Rupee_Green`, nothing broken: 32 and 40 different drops worked, 45 and 50 did not. Vanilla
-  never goes past 19 (Shadow Temple, Inside Ganon's Castle). No limit in `DropGlobalParam`, `WorldParam` or
+  never goes past 19 (Shadow Temple, Inside Ganon's Castle). No limit found in `DropGlobalParam`, `WorldParam` or
   `ActorSystemSetting`. A fixed drop and a drop table fail the same way.
-  **Now [files]**: `tools.drop_budget` writes `data/drop_budget.json`, the breakables left out of the shuffle so that
-  every map, worst case (one drop per breakable and Skulltula location, plus the other actors' different drops),
-  stays at 40; `World` skips them (131 left out: Shadow Temple 37, Bottom of the Well 24, Market child 21, ...).
+  **Cause and fix [game]** (2026-12-22, Longshot): the drop actors are preloaded into a fixed pool of 38 nodes (the
+  preload manager, pointer at main `+0x4e30420`: count `+0x650`, capacity `+0x654`; 16 used by our pickups around
+  Link's house). The game does not preload an actor with the RSDB tag `skipDropPreLoad` (41 actors: chest items,
+  `TBox_*`): it is created when it drops. Every custom pickup gets the tag (`ModBuilder.NO_PRELOAD_TAG`): the pool
+  stayed at 0, a shuffled pot broken in front of Link dropped its rupee, taken and marked. No breakable is left out
+  of the shuffle any more. The Market guard house Skulltula then dropped its token (reported by the user, 2026-12-22).
 - Their drops are custom pickups (copies of `Obj_Heart_Container`) or, for rupees and items with several copies,
   pickups of their own (`OWN%ITEM`, `patch.pot_own_pickups`). Picking one up runs `Dm_SY_Get`; the PC-built mod jumps
   over the get window: silent add, Navi balloon "You got X!", `RequestDeath` (`ModBuilder._pickup_shortcut`). Link
@@ -1959,10 +1966,21 @@ is not rewritten, so a custom song may sound louder or quieter than the song it 
   parameters without `GetType` / `PlayGetEventManyTimes`, and RSDB `PouchActorInfo.PouchGetType = Small` (the rupee's;
   items have `Large`, Heart Piece / Gold Token `Medium`, Heart Container `Heart`): Link still started the get
   animation. A real rupee (`Obj_Rupee_*`) is picked up without any script, so nothing could mark its pot as emptied.
-- The emptied object (a respawning clone) and the original swap on the pot's flag with `IsCheckLazy` on both, so the
-  swap waits for the area to reload. **Known issue, left as is**: once the item under a grass tuft is taken, the
-  original grass shows again under Link (still seen with the lazy presence; the drawing `Obj_Plant_Grass_A_04`, linked
-  by `Reference`, is the guess).
+- **Once its item is taken, the object is gone for good [files]** (2026-12-21, then validated in game): the shuffled
+  actor (a respawning copy, so it comes back when broken and not picked up) has a `Presence` on the pot's flag with
+  `IsCheckLazy` off. A grass tuft's drawing is its own actor (`Obj_Plant_Grass_A_04`, linked by `Reference`) and gets
+  the same `Presence`. Hearts have a pickup and flag of their own, like the other items without a unique `IsGet` flag.
+  Before: an empty respawning clone swapped in with a lazy `Presence`, and the object was seen coming back as its item
+  was picked up.
+
+- **No stop for rupees of shuffled objects [game]** (2026-12-21): the game starts the get event only for an actor
+  never picked up, noted in a Bool per actor (member `murmur3(actor name)` of the GameData struct `0x41f3e410`;
+  `Obj_Rupee_Green`: Bool `0x1984801f`). A pickup whose member is already True at the start of the game is taken on
+  contact with no event: Link does not stop, the game adds the item and sets `IsGet.<actor>` if that entry exists.
+  No pickup script runs, so `IsGet.<actor>` (False at the start) is the pot's flag (`patch.pickup_flag`,
+  `ModBuilder._silent_pickup_flags`). Presetting `IsGet.<actor>` to True does not remove the stop. Only rupees: the
+  other items need the script (flag, progressive step, Navi). Skulltula drops and freestanding pickups are unchanged.
+  A pickup lacking the source actor's AI file (`AI/PouchContent*.ainb`) for its `EventPerformerRef` does not appear.
 
 ## Small quest edits (2026-12-17) **[files]**, none validated in game yet
 
@@ -2249,3 +2267,24 @@ bosses are not tried.
   Both files are written without a zstd dictionary, like the originals (a dictionary frame is not read).
   The halo / shine textures do not know the new word. Other languages keep their logo.
 
+## Gold Skulltula token picked up like a rupee (game, 2026-12-22)
+
+Three changes, all needed (`ModBuilder._write_silent_token`, `World.start_flags`):
+
+- `Obj_Token_Gold` PouchContentParam `PlayGetEventManyTimes: False`.
+- The Bool the actor struct `0x41F3E410` gives `Item_Token_Gold` (`#3645371615`, no known name) is True from the
+  start. `IsGet.Item_Token_Gold` is another entry and does not remove the get event.
+- Its death rule becomes the dropped items' (`DeathParam/DropItem`). The token's own table has `IsWaitForSignal`
+  on `PickedUp`: without the get event the token was counted but stayed on the ground. A new table of our own made
+  the actor not appear at all.
+
+Result: no stop, the token icon and the count (no "/100") above Link, nothing left behind. Tested with two tokens
+placed in Link's house; the user then confirmed it on a Gold Skulltula (2026-12-22; its staying dead after a
+reload not reported). The pickup copies of the token (Skulltula drops holding another item) are unchanged. An existing save keeps the flag False.
+
+## Breakable looks by contents (`breakable_appearance`, game, 2026-12-22)
+
+Same copies as the yellow pot (`pot_tint.LOOKS`): one letter per colour in the model project and texture names
+(`Obj_Pot_H`, `Rock_Pot_H_02_Alb`...). The five colours seen on `Obj_Pot_A_02` pots in Link's house. Not checked in
+Also seen on crates, small rocks and grass tufts (a real grass pair: the tuft takes the colour, its leaves on the
+ground keep theirs). Not checked in game: the other pot shapes, and a real seed's looks against what they drop.

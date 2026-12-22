@@ -24,7 +24,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 import struct
 
-from . import chests
+from . import chests, pot_tint
 from .formats import bntx, vfx
 from .formats.nx_res import NxRes
 
@@ -61,6 +61,7 @@ class Part:
     ui: tuple[str, ...] = ()  # textures of UI_TEXTURES; the first one sets the reference shade
     regions: tuple[Region, ...] = ()  # in the textures these shapes use, only their texels (others: everywhere)
     chest: bool = False  # a colour of the chests (chests.py paints it, setting chest_appearance): nothing here
+    breakable: bool = False  # a colour of the breakables (pot_tint): nothing here either
 
 
 GREEN, BLUE = (50.0, 175.0), (195.0, 270.0)
@@ -157,6 +158,10 @@ for _look, _name in chests.COLOURED.items():
     for _surface in ("wood", "straps"):
         PARTS[chests.colour_part(_look, _surface)] = Part(f"{_name} {_surface}", f"{_name} chest: {_surface}", (), None,
                                                           chest=True)
+
+for _object, (_plural, _) in pot_tint.OBJECTS.items():
+    for _look, _name in pot_tint.COLOURED.items():
+        PARTS[pot_tint.colour_part(_object, _look)] = Part(_name, f"{_plural}: {_name}", (), None, breakable=True)
 
 # textures shared with other characters (Mido, Dark Link, the fairy ocarina's holder): Link gets copies under a
 # new name of the same length, and his models point to them

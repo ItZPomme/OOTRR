@@ -126,6 +126,28 @@ class ModBuilder:
                 found.append(path)
         return found
 
+    def _silent_pickup_flags(self, root: dict) -> int:
+        """The GameData entries of the pickups Link takes without stopping (patch.silent_item), per pickup actor:
+        a member of SEEN_STRUCT already True (the game shows its get event only for an actor never picked up) and
+        IsGet.<actor>, which the game sets itself on pickup (the pot's flag). Returns the entries added."""
+        import copy
+        from .formats.byml import U32
+        from .formats.gamedata import flag_hash, murmur3_32
+        from .ingame_menu import PROGRESS_SAVE
+
+        bools = root["Data"]["Bool"]
+        structs = {e["Hash"]: e for e in root["Data"]["Struct"]}
+        template = next(e for e in bools if e.get("SaveFileIndex") == PROGRESS_SAVE)
+        for actor, flag in sorted(self.silent_pickups.items()):
+            member = U32(murmur3_32(actor.encode()))
+            for struct, name, value in ((flag_hash("IsGet"), flag, False),
+                                        (self.SEEN_STRUCT, f"OoTRR_Seen_{actor}", True)):
+                entry = copy.deepcopy(template)
+                entry.update({"Hash": U32(flag_hash(name)), "ResetTypeValue": 0, "DefaultValue": value})
+                bools.append(entry)
+                structs[struct]["DefaultValue"].append({"Hash": member, "Value": U32(flag_hash(name))})
+        return 2 * len(self.silent_pickups)
+
     def _write_gamedata(self, flags: dict[str, object], out_romfs: Path,
                         bool_exps: dict[str, list] | None = None,
                         saved_ints: list[str] | None = None, saved_bools: list[str] | None = None) -> list[str]:
@@ -178,7 +200,7 @@ class ModBuilder:
             root["Data"]["BoolExp"].append({"Hash": U32(h), "ResetTypeValue": 0, "SaveFileIndex": -1,
                                             "Values": values})
             report.append(f"GameData : nouvelle expression {name}")
-        if saved_ints or saved_bools:
+        if saved_ints or saved_bools or self.silent_pickups:
             import copy
             from .ingame_menu import PROGRESS_SAVE, add_saved_entries
             for section, names in (("Int", saved_ints or []), ("Bool", saved_bools or [])):
@@ -200,7 +222,9 @@ class ModBuilder:
                     struct["DefaultValue"].append({"Hash": U32(murmur3_32(str(chest_hash).encode())),
                                                    "Value": U32(flag_hash(name))})
                     report.append(f"GameData: {TREASURE_OPEN_STRUCT} member for the former trap chest {chest_hash}")
-            report += add_saved_entries(root, PROGRESS_SAVE, len(saved_ints or []) + len(saved_bools or []))
+            added = self._silent_pickup_flags(root) if self.silent_pickups else 0
+            report += add_saved_entries(root, PROGRESS_SAVE,
+                                        len(saved_ints or []) + len(saved_bools or []) + added)
         new = write_byml(root, byml_version(raw))
         rel = path.relative_to(self.romfs).as_posix()
         self.restbl.resize_like(rel[:-3], len(raw), len(new))
@@ -3212,6 +3236,8 @@ class ModBuilder:
     merchant_variants: list = []
     extra_saved_bools: list = []
     trap_open_flags: dict = {}  # {former trap chest hash: its saved Bool} (_remove_ice_trap callers, _write_gamedata)
+    silent_pickups: dict = {}  # {pickup actor: IsGet flag}: rupees of shuffled objects, taken without stopping
+    SEEN_STRUCT = 0x41F3E410   # GameData struct (name unknown) of "picked up once", one Bool per actor [game]
     pot_own: dict = {}  # {pickup actor: (item, saved flag)}: pots tracked one by one (patch.pot_own_pickups)
     # multiworld, another player's item in a gift or on the ground (multiworld.slot_patch "mw_remote"):
     # {key (multiworld.remote_actor): {"owner", "item", "counter", "kind"}}, and {pickup actor: key}
@@ -3256,7 +3282,13 @@ class ModBuilder:
             rsdb["GameActorInfo"][name] = {"__new": True, "__copy_from": keeper}
         return rsdb
 
-    def _write_actor_tags(self, copies: dict[str, str], out_romfs: Path) -> list[str]:
+    # an actor with this tag is not preloaded when the object dropping it loads, only created when it drops (the game's
+    # own chest items have it). The preload pool holds 38 different drops; past it, later drops never came out, a Gold
+    # Skulltula's token included [game]
+    NO_PRELOAD_TAG = "skipDropPreLoad"
+
+    def _write_actor_tags(self, copies: dict[str, str], out_romfs: Path,
+                          no_preload: tuple[str, ...] = ()) -> list[str]:
         """Tags of new actors, copied from other ones ({new: source}) in the RSDB Tag table. A merchant copy
         without its keeper's `NpcThroughGround` fell through the floor when Link talked to it (Zora shop)."""
         from .formats.tagtable import copy_actor_tags
@@ -3264,14 +3296,14 @@ class ModBuilder:
         path = next((self.romfs / "RSDB").glob("Tag.Product.*.rstbl.byml.zs"))
         raw = self.codec.decompress(path)
         root = read_byml(raw)
-        copy_actor_tags(root, copies)
+        copy_actor_tags(root, copies, self.NO_PRELOAD_TAG, no_preload)
         new = write_byml(root, byml_version(raw))
         rel = path.relative_to(self.romfs).as_posix()
         self.restbl.resize_like(rel[:-3], len(raw), len(new))
         dest = out_romfs / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(self.codec.compress(path.name, new))
-        return [f"RSDB Tag: tags of {len(copies)} new actors copied"]
+        return [f"RSDB Tag: tags of {len(copies)} new actors copied, {len(no_preload)} drops not preloaded"]
 
     # course de Dampé : la sortie de la salle d'arrivée demande le Grappin, qui est dans le coffre de la course
     # (mélangé : on peut l'ouvrir sans recevoir le Grappin). Après ce coffre (état OpenedHookShot), parler à
@@ -3958,6 +3990,10 @@ class ModBuilder:
     # physics (Phive/ControllerSetParam/Heart) has no target sensor (CColSensorNamePathAry empty), the rupee's has one
     # ("Tgt": Item_Pouch_Tgt + SensorHitGetObject), which the Hookshot hits. The pickups take the rupee's physics.
     PICKUP_PHYSICS = "Component/Physics/Rupee.engine__component__PhysicsParam.bgyml"
+    # The fall of a dropped item is not in its physics but in its GameParameterTable: the Heart Container's has only a
+    # price, the rupee's inherits Obj_Item_Base's DropBoundParam (initial speed and bounce curves). The pickups take
+    # the rupee's table, so a broken pot's item drops and bounces as a rupee [files]
+    PICKUP_PARAMS = "GameParameter/GameParameterTable/Obj_Rupee_Red.engine__actor__GameParameterTable.bgyml"
     SHOP_ONCE = "?Component/ActorGameDataSetting/NoRespawn.game__component__ActorGameDataSetting.bgyml"
     pickup_models = True  # l'objet ramassable prend le modèle 3D de l'objet donné
     SONG_MODEL = "Item_Ocarina_Fairy"  # look of a song on the ground or in a shop
@@ -4426,8 +4462,8 @@ class ModBuilder:
         from .formats.sarc import Sarc
 
         rsdb: dict[str, dict[str, dict]] = {"ActorInfo": {}, "GameActorInfo": {}}
-        textures: set[str] = set()
-        models: set[str] = set()
+        textures: set[tuple[str, bool | str, str]] = set()  # (vanilla albedo, tint, object)
+        models: set[tuple[str, bool | str]] = set()
         anim_copied: set[str] = set()
         death_files: dict[str, bytes] | None = None
         for pot, tint, respawn in variants:
@@ -4455,7 +4491,7 @@ class ModBuilder:
                 project, model_name, albedo = pot_tint.model_info(pot)
                 old_model = param["Components"]["ModelInfoRef"].lstrip("?")
                 info = read_byml(sarc.files[old_model])
-                info["ModelProjectName"] = pot_tint.tinted_project(project)
+                info["ModelProjectName"] = pot_tint.tinted_project(project, tint)
                 new_model = f"Component/ModelInfo/{name}.engine__component__ModelInfo.bgyml"
                 sarc.files[new_model] = write_byml(info, version)
                 sarc.align[new_model] = sarc.align.get(old_model, 8)
@@ -4474,30 +4510,31 @@ class ModBuilder:
             if respawn:  # like the game's own *_Respawn pots: more instance heap (168 to 224 bytes), no IsRespawn
                 rsdb["ActorInfo"][name]["InstanceHeapSize"] = {"add": 224}
                 rsdb["GameActorInfo"][name]["IsRespawn"] = None
-            if not tint or pot in models:
+            if not tint or (pot, tint) in models:
                 continue
-            models.add(pot)
+            models.add((pot, tint))
             src = self.romfs / "Model" / f"{project}.{model_name}.bfres.zs"
-            model = pot_tint.tint_model(self.codec.decompress(src), pot)
-            new_project = pot_tint.tinted_project(project)
+            model = pot_tint.tint_model(self.codec.decompress(src), pot, tint)
+            new_project = pot_tint.tinted_project(project, tint)
             dest = out_romfs / "Model" / f"{new_project}.{model_name}.bfres.zs"
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(self.codec.compress(dest.name, model))
             self.restbl.set(pot_tint.model_file(new_project, model_name), self.restbl.get(
                 pot_tint.model_file(project, model_name)))
-            textures.update(pot_tint.albedos(pot))
+            textures.update((a, tint, pot_tint.object_of(pot)) for a in pot_tint.albedos(pot))
             anim = self.romfs / "Model" / f"{project}.anim.bfres.zs"  # the project's shared animations
             if anim.exists() and new_project not in anim_copied:
                 anim_copied.add(new_project)
                 dest = out_romfs / "Model" / f"{new_project}.anim.bfres.zs"
                 dest.write_bytes(anim.read_bytes())
                 self.restbl.set(f"Model/{new_project}.anim.bfres", self.restbl.get(f"Model/{project}.anim.bfres"))
-        for tex in sorted(textures):
+        for tex, tint, obj in sorted(textures, key=str):
             src = self.romfs / "Tex" / f"{tex}.bntx.zs"
-            new_tex = pot_tint.tinted_texture(tex)
+            new_tex = pot_tint.tinted_texture(tex, tint)
             dest = out_romfs / "Tex" / f"{new_tex}.bntx.zs"
             dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_bytes(self.codec.compress(dest.name, pot_tint.tint_bntx(self.codec.decompress(src))))
+            dest.write_bytes(self.codec.compress(dest.name, pot_tint.tint_bntx(self.codec.decompress(src),
+                                                                         pot_tint.colour(tint, self.colours, obj))))
             self.restbl.set(f"Tex/{new_tex}.bntx", self.restbl.get(f"Tex/{tex}.bntx"))
         return rsdb
 
@@ -4576,13 +4613,14 @@ class ModBuilder:
                         self.romfs / "Pack" / "Actor" / f"{self.PICKUP_LIFTABLE_SOURCE}.pack.zs"))
                     liftable = {f: src.files[f] for f in self.PICKUP_LIFTABLE_FILES}
                     liftable.update({f: d for f, d in src.files.items()
-                                     if f.startswith("Phive/") or f == self.PICKUP_PHYSICS})
+                                     if f.startswith(("Phive/", "GameParameter/")) or f == self.PICKUP_PHYSICS})
                 for path, data in liftable.items():
                     sarc.files[path] = data
                     sarc.align.setdefault(path, 8)
                 param = read_byml(sarc.files[new_param])
                 param["Components"]["LiftableRef"] = "?" + self.PICKUP_LIFTABLE_FILES[0]
                 param["Components"]["PhysicsRef"] = "?" + self.PICKUP_PHYSICS
+                param["Components"]["GameParameterTableRef"] = "?" + self.PICKUP_PARAMS
                 sarc.files[new_param] = write_byml(param, byml_version(sarc.files[new_param]))
             if base.startswith("Shop_"):
                 # article de boutique : vendu une seule fois (le bouclier Mojo d'origine réapparaît toujours)
@@ -4601,6 +4639,36 @@ class ModBuilder:
             if name in self.pickup_prices:  # shop article of a PC-built mod: the shop reads this row's price
                 rsdb["PouchActorInfo"][name]["BuyingPrice"] = self.pickup_prices[name]
         return rsdb
+
+    def _write_silent_token(self, out_romfs: Path) -> list[str]:
+        """The Gold Skulltula token is picked up like a rupee: no item-get stop, its count shown above Link. Needs
+        the start flag IsGet.Item_Token_Gold (World.start_flags). The token's own death rule waits for a signal from
+        the get event, so without the event it stayed on the ground: it takes the dropped items' rule. The pickup
+        copies of the token (_write_pickups, built from the RomFS) keep theirs."""
+        from .formats.sarc import Sarc
+        from .patch import TOKEN_BASE
+
+        rel = f"Pack/Actor/{TOKEN_BASE}.pack"
+        dest = out_romfs / (rel + ".zs")
+        raw = self.codec.decompress(dest if dest.exists() else self.romfs / (rel + ".zs"))
+        sarc = Sarc(raw)
+        donor = Sarc(self.codec.decompress(self.romfs / "Pack" / "Actor" / "Obj_Rupee_Green.pack.zs"))
+        death = "Component/DeathParam/DropItem.game__component__DeathParam.bgyml"
+        sarc.files[death] = donor.files[death]
+        sarc.align[death] = donor.align.get(death, 8)
+        param_path = f"Actor/{TOKEN_BASE}.engine__actor__ActorParam.bgyml"
+        param = read_byml(sarc.files[param_path])
+        param["Components"]["DeathRef"] = "?" + death
+        sarc.files[param_path] = write_byml(param, byml_version(sarc.files[param_path]))
+        pouch_path = f"Component/PouchContentParam/{TOKEN_BASE}.game__component__PouchContentParam.bgyml"
+        pouch = read_byml(sarc.files[pouch_path])
+        pouch["PlayGetEventManyTimes"] = False
+        sarc.files[pouch_path] = write_byml(pouch, byml_version(sarc.files[pouch_path]))
+        data = sarc.to_bytes()
+        self.restbl.set(rel, self.restbl.get(rel) + max(len(data) - len(raw), 0) + 0x8000)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(self.codec.compress(dest.name, data))
+        return [f"{TOKEN_BASE}: picked up like a rupee"]
 
     def _write_pouch_table(self, out_romfs: Path) -> list[str]:
         """See open_key_items_with_medals. The file is not compressed in the RomFS."""
@@ -4671,11 +4739,15 @@ class ModBuilder:
         self.short_scenes = bool(timeline_skips)  # skip_cutscenes=safe (boss_rooms: a fight starts without its scene)
         self.boss_skips = event_skips  # steps of the exit script a replaced boss scene must not bring back
         from .patch import pot_own_pickups
-        self.pot_own = pot_own_pickups(pickups or {})
+        # rupees of shuffled objects (patch.pickup_flag): no pickup script, their flag is set by the game
+        self.silent_pickups = {c["Drop__DropActor"]: c["__pot"]["flag"] for c in changes.values()
+                               if "__pot" in c and c["__pot"].get("flag") == f"IsGet.{c.get('Drop__DropActor')}"
+                               and c["Drop__DropActor"] in (pickups or {})}
+        self.pot_own = {a: v for a, v in pot_own_pickups(pickups or {}).items() if a not in self.silent_pickups}
         report = self._write_collision(self.collision_removals, out_romfs)
         applied: set[int] = set()
         conditional_chests: dict[str, tuple[str, object]] = {}  # {new chest actor: (chest's own type, marker)}
-        pot_variants: set[tuple[str, bool, bool]] = set()  # (pot actor, yellow, respawning) copies (pot_tint)
+        pot_variants: set[tuple[str, bool | str, bool]] = set()  # (pot actor, tint, respawning) copies (pot_tint)
         chest_skins: dict[str, tuple[str, str, str]] = {}  # {painted chest actor: (its chest, RSDB row, look)}
         unpainted = chest_looks.missing_library()
         for path in self.find_files_with(set(changes)):
@@ -4712,7 +4784,6 @@ class ModBuilder:
                     # nouvel acteur : copie de celui-ci (après modification), décalée et renommée
                     added.append((actor, clone))
                 dyn = actor.setdefault("Dynamic", {})
-                original_drop = dyn.get("Drop__DropActor")
                 was_trap = actor.get("Gyaml") == ICE_TRAP_ACTOR
                 # setting chest_appearance: first the chest of the look's size, so the keys below (a progressive
                 # chest is built on it) apply to it
@@ -4733,26 +4804,29 @@ class ModBuilder:
                         if not pot_tint.BREAKABLE_ACTOR.match(old):
                             raise ValueError(f"{actor['Hash']}: {old} is not a pot, crate, grass or rock that can be "
                                              "copied")
-                        tint, respawn = bool(value.get("tint")), bool(value.get("respawn"))
+                        tint, respawn = value.get("tint") or False, bool(value.get("respawn"))
+                        if value.get("look") and pot_tint.can_tint(old):  # setting breakable_appearance
+                            tint = value["look"]
+                        elif pot_tint.can_tint(old) and self.colours.get(
+                                pot_tint.colour_part(pot_tint.object_of(old), pot_tint.JUNK_LOOK)):
+                            tint = pot_tint.JUNK_LOOK
                         flag = value.get("flag")  # respawns holding its item until this flag says it was taken
                         if flag and self._game_flags().get(flag_hash(flag)) is None \
-                                and flag not in {f for _, f in self.pot_own.values()}:
+                                and flag not in {f for _, f in self.pot_own.values()} \
+                                and flag not in self.silent_pickups.values():
                             flag = None
                         pot_variants.add((old, tint, respawn))
                         actor["Gyaml"] = pot_tint.variant_actor(old, tint, respawn)
                         if flag:
-                            pot_variants.add((old, False, True))
-                            # lazy as the copy's: a live change of this actor's presence once the item is taken made the grass's
-                            # drawing (Obj_Plant_Grass_A_04, Reference link) show again right under Link (reported in game, the cause is
-                            # a guess)
-                            actor["Presence"] = pot_tint.presence(flag, True, lazy=True)
-                            clone_hash = (actor["Hash"] * 0x9E3779B1 + 777) & 0xFFFFFFFFFFFFFFFF
-                            clone = {"Hash": clone_hash, "Gyaml": pot_tint.variant_actor(old, False, True),
-                                     "Presence": pot_tint.presence(flag, False, lazy=True),
-                                     "DropActor": original_drop}
-                            if actor.get("Links"):  # grass: its Reference link to the tuft drawing, from the copy
-                                clone["Links"] = [dict(l, Src=type(l["Src"])(clone_hash)) for l in actor["Links"]]
-                            added.append((actor, clone))
+                            # gone for good once the item is taken. Not lazy: a flag only read when the area loads let
+                            # the broken object come back as the item was picked up. A grass tuft's drawing is its own
+                            # actor (Reference link) and goes with it, or it would stay under Link
+                            gone = pot_tint.presence(flag, True)
+                            actor["Presence"] = gone
+                            linked = {l.get("Dst") for l in actor.get("Links", [])}
+                            for drawing in root["Actors"]:
+                                if drawing.get("Hash") in linked and drawing.get("Gyaml") == pot_tint.GRASS_DRAWING:
+                                    drawing["Presence"] = dict(gone)
                         report.append(f"{path.parent.name}/{path.name}: {actor['Hash']} Gyaml: {old} -> "
                                       f"{actor['Gyaml']} (unchecked tint / respawn{' until ' + flag if flag else ''})")
                         continue
@@ -4924,7 +4998,7 @@ class ModBuilder:
         if self.boss_rooms:
             bool_exps = {**(bool_exps or {}), **boss_rooms.bool_exps(self.boss_rooms)}
             logic_patches = {**(logic_patches or {}), **boss_rooms.logic_patches(self.boss_rooms)}
-        if start_flags or bool_exps or saved_ints or saved_bools:
+        if start_flags or bool_exps or saved_ints or saved_bools or self.silent_pickups:
             report += self._write_gamedata(start_flags or {}, out_romfs, bool_exps, saved_ints, saved_bools)
         if True:  # ERA_FLOW (épée Kokiri au changement d'époque) est toujours modifié
             report += self._write_events(event_changes or {}, out_romfs, event_skips, start_items, moat_gate,
@@ -4991,15 +5065,17 @@ class ModBuilder:
             report.append(f"shop merchant copies: {len(self.merchant_variants)}")
         tag_copies = {v["name"]: v["keeper"] for v in self.merchant_variants}
         if pot_variants:
-            variants = sorted(pot_variants)
+            variants = sorted(pot_variants, key=str)
             for table, rows in self._write_tinted_pots(variants, out_romfs).items():
                 rsdb_all.setdefault(table, {}).update(rows)
             names = {pot_tint.variant_actor(*v): v[0] for v in variants}
             tag_copies.update(names)
             report.append(f"pot copies: {', '.join(sorted(names))}")
         tag_copies.update({name: row for name, (_, row, _) in chest_skins.items()})
-        if tag_copies:  # one write: the Tag table is read from the game's RomFS each time
-            report += self._write_actor_tags(tag_copies, out_romfs)
+        no_preload = tuple(sorted(name for name, spec in (pickups or {}).items()
+                                  if not spec.partition("@")[2].startswith("Shop_")))
+        if tag_copies or no_preload:  # one write: the Tag table is read from the game's RomFS each time
+            report += self._write_actor_tags(tag_copies, out_romfs, no_preload)
         if conditional_chests:
             for table, rows in self._write_conditional_chests(conditional_chests, out_romfs).items():
                 rsdb_all.setdefault(table, {}).update(rows)
@@ -5035,6 +5111,7 @@ class ModBuilder:
         if rsdb_all:
             report += self._write_rsdb(rsdb_all, out_romfs)
         report += self._write_pouch_table(out_romfs)
+        report += self._write_silent_token(out_romfs)
         if self.ignore_b_on_choices:  # last: every script is written by now
             report += self._write_no_choice_cancel(out_romfs)
         if self.boss_rooms:  # after every map and script edit: it edits what the mod already holds

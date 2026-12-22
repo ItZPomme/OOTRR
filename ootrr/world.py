@@ -556,6 +556,9 @@ CHALLENGE_MENU_FLAG = "UI_IsFinishChallengeMenuOpenEvent"
 # "Navi" has been opened, i.e. Navi's "Talk to Navi" tutorial at the Deku Tree (InsideTheDekuTree_Arrive). Opened
 # guides are the Bools of GameData struct 0x57f52eb8 (member = guide name); "Navi" -> entry 2078637232 (name
 # unknown). Set from the start so the D-pad shows from the beginning of the seed.
+# "a token was already picked up" (not IsGet.Item_Token_Gold: the Bool the actor struct 0x41F3E410 gives
+# Item_Token_Gold, no known name) [files, game 2026-12-22]
+TOKEN_SEEN_FLAG = "#3645371615"
 NAVI_GUIDE_FLAG = "#2078637232"
 # La scène de Saria au pont (Dm_Kokiri_0155) n'est plus passée : Saria donne son objet au pont (l'Ocarina
 # des fées, ou l'objet de la seed avec shuffle_ocarinas), comme dans le jeu d'origine.
@@ -1159,12 +1162,8 @@ class World:
         for setting, filename in BREAKABLE_FILES.items():
             if settings.get(setting, "off") != "off" and (data_dir / filename).exists():
                 paths.append(data_dir / filename)  # PC-built mod only: not exported to the native module
-        # breakables left out so that no map holds more drops than the game handles (tools.drop_budget)
-        budget_path = data_dir / "drop_budget.json"
-        over_budget = set(_read_json(budget_path)["excluded"]) if budget_path.exists() else set()
         for path in paths:
             content = _read_json(path)
-            breakable_file = path.name in BREAKABLE_FILES.values()
             for name, body in content.get("regions", {}).items():
                 if name in regions_raw:
                     raise DataError(f"{path.name} : région « {name} » définie deux fois")
@@ -1172,8 +1171,6 @@ class World:
             for name, body in content.get("locations", {}).items():
                 if name.startswith("_"):
                     continue  # commentaire
-                if breakable_file and name in over_budget:
-                    continue
                 if name in extra_locations:
                     raise DataError(f"{path.name} : lieu « {name} » défini deux fois")
                 extra_locations[name] = body
@@ -1807,6 +1804,8 @@ class World:
         # Hyrule Field music: see FIELD_BGM_RANGE_END (always, whatever the settings)
         flags[FIELD_BGM_RANGE_END] = True
         flags[NIGHT_FLAG] = True
+        # Gold Skulltula tokens count as already obtained once: no item-get stop (ModBuilder._write_silent_token)
+        flags[TOKEN_SEEN_FLAG] = True
         flags[ADULT_MAP_FLAG] = True
         flags[CHILD_BRIDGE_FLAG] = False
         # adult Goron City: the rolling Goron is there whatever the entrance, see ROLLING_GORON_FLAGS

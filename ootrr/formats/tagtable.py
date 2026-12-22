@@ -9,8 +9,9 @@ from __future__ import annotations
 ACTOR_ROW = ("Work/Actor/", ".engine__actor__ActorParam.gyml")
 
 
-def copy_actor_tags(table: dict, copies: dict[str, str]) -> None:
-    """Gives each new actor the tags of another one, in place. copies: {new actor: source actor}."""
+def copy_actor_tags(table: dict, copies: dict[str, str], tag: str = "", tagged: tuple[str, ...] = ()) -> None:
+    """Gives each new actor the tags of another one, in place. copies: {new actor: source actor}. `tag`, one of
+    `TagList`, is then set on every actor of `tagged` (which gets a row if it has none)."""
     paths, count = table["PathList"], len(table["TagList"])
     bits = int.from_bytes(bytes(table["BitTable"]), "little")
     mask = (1 << count) - 1
@@ -21,6 +22,11 @@ def copy_actor_tags(table: dict, copies: dict[str, str]) -> None:
         if key not in rows:
             raise KeyError(f"Tag table: no row for {source}")
         rows[(folder, name, extension)] = rows[key]
+    if tagged:
+        bit = 1 << list(table["TagList"]).index(tag)
+        for name in tagged:
+            key = (folder, name, extension)
+            rows[key] = rows.get(key, 0) | bit
     out = 0
     for index, key in enumerate(sorted(rows)):
         out |= rows[key] << (index * count)

@@ -82,6 +82,9 @@ def build_patch(world: World, result: Result, seed_hash: str, remote_chains: boo
             "start": loc.name in start_names,  # given by the intro (skip_child_zelda, Link's pocket...)
             "key_dungeon": world.location_game_dungeon(loc),
         })
+        if world.settings.get("breakable_appearance") == "contents" and loc.breakable:
+            key = keys_mod.parse_item(item)
+            chests[-1]["pot_look"] = chests_mod.look_of(item, world.is_progression(item), key and key[0])
         if world.settings.get("chest_appearance") == "contents":
             key = keys_mod.parse_item(item)
             chests[-1]["look"] = chests_mod.look_of(item, world.is_progression(item), key and key[0])
@@ -523,6 +526,17 @@ def pot_flag(actor: str) -> str:
     return "OoTRR_Pot_" + actor.rsplit("_", 1)[1]
 
 
+def silent_item(item: str) -> bool:
+    """Rupees from a shuffled object are picked up without the get event, so Link does not stop: the game adds them
+    itself and sets IsGet.<pickup> (ModBuilder.silent_pickups)."""
+    return item.startswith("TBox_Rupee_")
+
+
+def pickup_flag(actor: str, item: str) -> str:
+    """Saved flag saying the item of the pot holding the pickup `actor` was taken."""
+    return f"IsGet.{actor}" if silent_item(item) else pot_flag(actor)
+
+
 def pot_own_pickups(pickups: dict[str, str]) -> dict[str, tuple[str, str]]:
     """{pickup actor: (item, saved flag)} of the pickups tracked one by one (pots, and the multiworld's remote
     pickups, whose spec is OWN%PLACEHOLDER%MODEL: `remote_pickup`)."""
@@ -561,7 +575,6 @@ def own_pickup(patch: dict[str, Any], pickups: dict[str, str], loc: dict[str, An
 def pot_changes(patch: dict[str, Any], pickups: dict[str, str]) -> dict[int, dict]:
     """Shuffled pots, crates, grass and rocks: {hash: {"Drop__DropActor": dropped actor}}, like skulltula_changes.
     Always written, even for the vanilla item: a vanilla one drops from its table."""
-    native = patch.get("ground_native", {})
     changes: dict[int, dict] = {}
     made: dict[str, str] = {v: k for k, v in pickups.items()}
     generic = patch["pot_generic"] = {}  # {pickup actor: item} of the pots' pickups that are not tracked one by one
@@ -571,57 +584,47 @@ def pot_changes(patch: dict[str, Any], pickups: dict[str, str]) -> dict[int, dic
     # the steps of the chains without a weapon (a weapon chain's pickup has its own small bag, see WEAPON_DROPS)
     tracked_chain = {step for chain in patch.get("ground_chains") or []
                      if not chain[0][1].startswith("Weapon_") for step, _ in chain}
+    def pot(loc: dict[str, Any], flag: str) -> dict:
+        # respawn: the pot comes back, holding its item, until the flag says it was taken; then it is gone.
+        value = {"tint": tint, "respawn": True, "flag": flag}
+        look = loc.get("pot_look")
+        if look:  # setting breakable_appearance; junk keeps its look (yellow with unchecked_tint)
+            look = chests_mod.AP if loc.get("remote") else look
+            if look != chests_mod.JUNK:
+                value["look"] = look
+        return value
+
     for loc in patch["chests"]:
         if not loc.get("pot"):
             continue
         if loc.get("remote") or loc.get("own_pickup"):  # its own pickup and flag, as a pot tracked one by one
             actor = (remote_pickup if loc.get("remote") else own_pickup)(patch, pickups, loc)
+            flag = pot_flag(actor) if loc.get("remote") else pickup_flag(actor, ground_item(loc, patch))
             for h in loc["hashes"]:
-                changes[int(h)] = {"Drop__DropActor": actor,
-                                   "__pot": {"tint": tint, "respawn": True, "flag": pot_flag(actor)}}
+                changes[int(h)] = {"Drop__DropActor": actor, "__pot": pot(loc, flag)}
             continue
         item = ground_item(loc, patch)
-        # Only rupees have the rupee physics natively; the other items are custom pickups, which get it
-        # (ModBuilder.PICKUP_PHYSICS) so a pot's drop cannot stay stuck in a wall
-        own_flag = None
-        if item in native and native[item].startswith("Obj_Rupee_"):
-            # a rupee is tracked like the other items (a pickup of its own, its pot's flag), so the pot loses its
-            # tint once the rupee is taken
+        # A unique item (or a weapon chain): its IsGet flag tells it was taken (a weapon chain: the last step's, so the
+        # pot keeps the item until that step is owned). Everything else (rupees, hearts, keys, several copies, a step of
+        # a progressive chain, whose copies cannot be told apart) gets a pickup of its own, whose name the pickup script
+        # reads to set this pot's saved flag (ModBuilder.pot_own, OWN_PICKUP). Only rupees have the rupee physics
+        # natively; the other items are custom pickups, which get it (ModBuilder.PICKUP_PHYSICS) so a pot's drop
+        # cannot stay stuck in a wall
+        by_flag = item.startswith("Item_") and item not in tracked_chain and (
+            loc["item"] in chained or (loc["item"] == item and once.get(item) == 1))
+        if not by_flag:
             actor = f"{PICKUP_PREFIX}{len(pickups):03d}"
             pickups[actor] = f"{OWN_PICKUP}{item}"
-            own_flag = pot_flag(actor)
-        elif item.startswith("Item_") and (
-                (loc["item"] == item and loc["item"] not in chained and once.get(loc["item"]) > 1)
-                or loc["item"] in tracked_chain):
-            # several copies of the item (or a step of a progressive chain, whose last step's IsGet flag cannot tell
-            # which copy was taken): a pickup of its own, whose name the pickup script reads to set this pot's saved
-            # flag (ModBuilder.pot_own, OWN_PICKUP)
-            actor = f"{PICKUP_PREFIX}{len(pickups):03d}"
-            pickups[actor] = f"{OWN_PICKUP}{item}"
-            own_flag = pot_flag(actor)
-        elif item in made:
-            actor = made[item]
-        else:
-            actor = f"{PICKUP_PREFIX}{len(pickups):03d}"
-            pickups[actor] = item
-            made[item] = actor
-        if not own_flag:  # a pickup shared by every pot holding this item: ModBuilder.pot_generic
+            flag = pickup_flag(actor, item)
+        else:  # a pickup shared by every pot holding this item: ModBuilder.pot_generic
+            actor = made.get(item)
+            if actor is None:
+                actor = made[item] = f"{PICKUP_PREFIX}{len(pickups):03d}"
+                pickups[actor] = item
             generic[actor] = item
+            flag = f"IsGet.{item}"
         for h in loc["hashes"]:
-            changes[int(h)] = {"Drop__DropActor": actor}
-            respawn = True  # every pot comes back: a rupee pot is farmable without harm, an item pot never loses it
-            flag = own_flag
-            if flag:
-                pass
-            elif item.startswith("Item_") and (once.get(loc["item"]) == 1 or loc["item"] in chained):
-                # a unique item: the pot comes back holding it until its IsGet flag is set (ModBuilder, `__pot`),
-                # then as a standard pot. A progressive item: until the chain's last step is owned (the copies
-                # cannot be told apart, so the pot can be farmed up to that step). Any other item (several copies,
-                # no flag of its own): the pot keeps the item for good, so it can be farmed
-                flag = f"IsGet.{item}"
-            # only the pots have a yellow copy: a crate, grass or rock keeps its look
-            changes[int(h)]["__pot"] = {"tint": tint,
-                                        "respawn": respawn, "flag": flag}
+            changes[int(h)] = {"Drop__DropActor": actor, "__pot": pot(loc, flag)}
     return changes
 
 

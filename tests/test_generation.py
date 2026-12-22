@@ -337,6 +337,8 @@ class GenerationTests(unittest.TestCase):
             changes = pot_changes(patch, {})
             self.assertEqual(len(changes), len(spots))
             self.assertTrue(any(c["__pot"]["tint"] for c in changes.values()))
+            # every object has a flag saying its item was taken, hearts included: without one it would come back full
+            self.assertTrue(all(c["__pot"]["flag"] for c in changes.values()), setting)
 
     def test_skulltula_rewards(self):
         """House of Skulltula: each reward asks its number of Gold Skulltula tokens (one logic item per token,

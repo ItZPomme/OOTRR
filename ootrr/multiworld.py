@@ -657,7 +657,7 @@ def _report_own(patch: dict[str, Any], world: World, remote: Mapping[str, Placed
       checks holding their vanilla item.
     Not reported: the start items, the boss rewards and the other scenes."""
     from . import keys as keys_mod
-    from .patch import pot_flag
+    from .patch import pickup_flag, pot_flag
     from .shop_levels import SOLD_FLAG
     from .world import SONG_SCENES
 
@@ -696,7 +696,9 @@ def _report_own(patch: dict[str, Any], world: World, remote: Mapping[str, Placed
             scrubs.setdefault(chest["item"], []).append(name)
         elif chest.get("pickup") or chest.get("skulltula") or chest.get("pot"):
             chest["own_pickup"] = True
-            watch[pot_flag(remote_pickup_actor(rank))] = name
+            actor = remote_pickup_actor(rank)
+            # only the shuffled objects' rupees are picked up silently (patch.pickup_flag)
+            watch[pickup_flag(actor, chest["item"]) if chest.get("pot") else pot_flag(actor)] = name
         elif loc.is_chest and loc.event == "keep" and name in KEEP_EVENTS and chest.get("hashes"):
             row, flow, entry = KEEP_EVENTS[name]
             watch[counter] = name

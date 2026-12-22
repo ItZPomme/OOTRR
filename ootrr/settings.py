@@ -210,6 +210,11 @@ SETTINGS: dict[str, tuple[Any, Any, str]] = {
     "unchecked_tint": (False, bool,
                        "Shuffled pots are yellow until you break them (a pot is gone once checked); off: vanilla "
                        "look. Needs shuffle_pots"),
+    # PC-built mod only (coloured copies of the breakables, ootrr/pot_tint.py); added last
+    "breakable_appearance": ("vanilla", ("vanilla", "contents"),
+                       "contents = a shuffled pot, crate, grass or rock shows what it holds (CSMC): pink (Piece of "
+                       "Heart, Heart Container), silver (small key), purple (boss key), red (major item), blue (another "
+                       "player's item), its usual look for the rest. Needs the matching shuffle"),
     # PC-built mod only (same mechanism as the pots: data/crates.json, grass.json, rocks.json); added last
     "shuffle_crates": ("off", ("off", "overworld", "dungeons", "all"),
                        "Wooden crates that drop the item placed instead of their usual drop (same values as "

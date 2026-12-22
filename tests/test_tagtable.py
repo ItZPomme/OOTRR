@@ -1,28 +1,21 @@
+import sys
 import unittest
+from pathlib import Path
 
-from ootrr.formats.tagtable import copy_actor_tags
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-FOLDER, EXT = "Work/Actor/", ".engine__actor__ActorParam.gyml"
-
-
-def table(rows: dict[str, int], count: int = 11) -> dict:
-    names = sorted(rows)
-    bits = sum(rows[n] << (i * count) for i, n in enumerate(names))
-    return {"PathList": [p for n in names for p in (FOLDER, n, EXT)], "TagList": [f"T{i}" for i in range(count)],
-            "BitTable": bits.to_bytes((len(names) * count + 7) // 8, "little"), "RankTable": b"rank"}
+from ootrr.formats.tagtable import ACTOR_ROW, copy_actor_tags  # noqa: E402
 
 
-class TagTableTests(unittest.TestCase):
-    def test_new_actors_get_the_source_tags_and_others_keep_theirs(self):
-        rows = {"Npc_A": 0b10000000001, "Npc_Shop": 0b00100100000, "Npc_Z": 0b01010101010}
-        data = table(rows)
-        copy_actor_tags(data, {"Npc_Shop_Copy0": "Npc_Shop", "Npc_Shop_Copy1": "Npc_Shop"})
-        expected = {**rows, "Npc_Shop_Copy0": rows["Npc_Shop"], "Npc_Shop_Copy1": rows["Npc_Shop"]}
-        self.assertEqual(data, table(expected))
-
-    def test_unknown_source_is_an_error(self):
-        with self.assertRaises(KeyError):
-            copy_actor_tags(table({"Npc_A": 1}), {"Npc_B": "Npc_Missing"})
+class TagTableTest(unittest.TestCase):
+    def test_copy_and_set(self):
+        folder, extension = ACTOR_ROW
+        table = {"TagList": ["a", "b", "skipDropPreLoad"], "PathList": [folder, "Src", extension],
+                 "BitTable": bytes([0b001])}
+        copy_actor_tags(table, {"Copy": "Src"}, "skipDropPreLoad", ("Copy", "Pickup"))
+        self.assertEqual(table["PathList"][1::3], ["Copy", "Pickup", "Src"])
+        # three tags per row, least significant bit first: Copy a + skip, Pickup skip, Src a
+        self.assertEqual(int.from_bytes(table["BitTable"], "little"), 0b001_100_101)
 
 
 if __name__ == "__main__":

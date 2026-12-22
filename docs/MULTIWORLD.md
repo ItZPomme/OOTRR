@@ -231,8 +231,8 @@ The **PC bridge** (`ootrr/tools/mw_longshot.py`): Longshot pipe <-> multiworld s
   a PouchContentParam of their own: they float as a token and are taken on contact, and Navi names the owner
   **[game]** (Longshot v4.0.0, 2026-12-07, HC GS 2). Before: a Heart Container's copy fell like a recovery heart and
   needed the action button (Navi silent then); the token's physics alone made the drop fall through the floor. The
-  Market guard house Skulltula dropped nothing with shuffled pots: a map handles at most about 40 different drops
-  (GAME_KNOWLEDGE, "Drop limit per map"; breakables are hidden in the app until fully tested).
+  Market guard house Skulltula dropped nothing with shuffled pots: the game's preload pool for drops was full
+  (GAME_KNOWLEDGE; fixed by not preloading the pickups).
   A small key dropped by a Skulltula (`key_locations = ground`) now also comes from the token copy: not tested.
 - **Navi's balloons for these**: one per (owner, item), not per location (`ModBuilder._balloon_key`): with shuffled
   pots, hundreds of locations may hold the others' items, more than the 271 free balloon numbers (test seed: 43

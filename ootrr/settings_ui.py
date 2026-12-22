@@ -20,6 +20,8 @@ PAGES: list[tuple[str, list[str]]] = [
     ("Shuffle", ["shuffle_rewards", "shuffle_songs", "shuffle_ocarinas", "shuffle_skulltulas",
                  "adult_trade_sequence", "gerudo_card", "precompleted_dungeons",
                  "ice_traps"]),
+    ("Breakables", ["shuffle_pots", "shuffle_crates", "shuffle_grass", "shuffle_rocks", "unchecked_tint",
+                    "breakable_appearance"]),
     ("Shops", ["shuffle_shops", "shop_prices", "shuffle_scrubs", "scrub_prices", "cheap_great_fairies"]),
     ("Dungeons", ["shuffle_dungeon_entrances", "shuffle_bosses", "maps_compasses", "small_keys", "boss_keys", "ganon_boss_key",
                   "ganon_boss_key_count", "skip_tower_collapse"]),
@@ -41,22 +43,12 @@ HIDDEN: dict[str, str] = {
     "open_kakariko": "not supported by the patcher (settings.GAME_LOCKED)",
     "spawn_point": "internal, set by the adult start",
     "precompleted_mask": "internal, drawn by the seed from precompleted_dungeons",
-    # hidden until fully tested in game: too many different drops in a map stop the Gold Skulltulas' (and maybe other)
-    # drops (docs/GAME_KNOWLEDGE.md, "Drop limit per map"; tools.drop_budget). Still usable from the command line
-    "shuffle_pots": "off until breakables are fully tested in game",
-    "shuffle_crates": "off until breakables are fully tested in game",
-    "shuffle_grass": "off until breakables are fully tested in game",
-    "shuffle_rocks": "off until breakables are fully tested in game",
-    "unchecked_tint": "only with shuffled breakables (hidden with them)",
     "key_locations": "always Chests + Ground (FORCED)",
     "skip_cutscenes": "always safe (FORCED)",
 }
 # hidden settings the front-ends always set to this value instead of the generator's default (app, plandomizer,
 # multiworld and Archipelago; the command line keeps the generator's defaults)
 FORCED: dict[str, Any] = {"key_locations": "ground", "skip_cutscenes": "safe"}
-
-# hidden for now but still in the race string (race.FIELDS, so its format stays): the app sends their default
-BREAKABLES_HIDDEN = ("shuffle_pots", "shuffle_crates", "shuffle_grass", "shuffle_rocks", "unchecked_tint")
 
 # texts of the settings without a row in the native menu, in the menu's format (title, caption, {value: label})
 APP_TEXTS: dict[str, tuple[str, str, dict[str, str]]] = {
@@ -72,7 +64,7 @@ APP_TEXTS: dict[str, tuple[str, str, dict[str, str]]] = {
                      {"off": "Off", "overworld": "Overworld", "dungeons": "Dungeons", "all": "All"}),
     # PC-only: a yellow copy of the shuffled pots' actor and model (the native menu's mod is built once)
     "unchecked_tint": ("Yellow Unchecked Pots", "Pots that still hold an item of the seed are yellow; breaking one "
-                       "removes it. Needs the Pots shuffle. Crates, grass and rocks keep their look.", {}),
+                       "removes it. Needs the Pots shuffle. Crates, grass and rocks are tinted too.", {}),
     # PC-only: same mechanism as the pots (the PC-built mod sets Drop__DropActor and makes them respawn)
     "shuffle_crates": ("Crates", "Off: vanilla wooden crates. Overworld: crates outside dungeons drop an item of the "
                        "seed. Dungeons: crates in dungeons (junk only). All: both. Only items that can lie on the "
@@ -163,6 +155,10 @@ APP_TEXTS: dict[str, tuple[str, str, dict[str, str]]] = {
     # PC-only: the fountains' scripts and price variables (the native menu's mod is built once and has no row)
     "cheap_great_fairies": ("Cheap Great Fairies", "Every Great Fairy asks 25 rupees for her reward, instead of 25, 50, "
                             "100, 200, 300 or 500.", {}),
+    "breakable_appearance": ("Breakable Looks (CSMC)", "Shuffled pots, crates, grass and rocks can show what they "
+                       "hold: pink for hearts, silver for small keys, purple for boss keys, red for major items, blue "
+                       "for other players' items. Junk keeps its usual look (yellow with Yellow Unchecked Pots).",
+                       {"vanilla": "Vanilla", "contents": "Contents"}),
     # PC-only: chest models and actors (chests.py)
     "chest_appearance": ("Chest Looks (CSMC)", "Chests can show what they hold: hearts, small keys, boss keys, major items and "
                          "other players' items each have their own chest.",

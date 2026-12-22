@@ -18,6 +18,55 @@ SUFFIX = "_Tint"
 PROJECT = ("Obj_Pot_A", "Obj_Pot_Y")
 YELLOW = (0xFFFF, 0xDC00, 0x2000)  # R, G, B on 16 bits (sRGB texture)
 
+# setting breakable_appearance = contents ("CSMC" of the breakables): look of a pot, crate, grass or rock (chests.look_of) -> (letter of its copy, colour
+# on 16 bits). Letters no vanilla model or texture of these uses; colours apart from the yellow of the unchecked pots
+LOOKS = {
+    "heart": ("H", (0xFFFF, 0x8800, 0xBB00)),  # pink
+    "key": ("K", (0xC800, 0xCC00, 0xD600)),  # silver
+    "boss": ("B", (0x6600, 0x1800, 0x9000)),  # purple
+    "major": ("R", (0xE000, 0x1800, 0x1400)),  # red
+    "ap": ("P", (0x3000, 0x6000, 0xE000)),  # blue: another player's item
+    "junk": ("J", YELLOW),  # only with a colour of the player's
+}
+
+
+def letter(tint: bool | str) -> str:
+    """Letter of a tinted copy: `tint` is True (yellow) or a look of LOOKS."""
+    return LOOKS[tint][0] if isinstance(tint, str) else "Y"
+
+
+# the colours the player may change (cosmetics.PARTS), as the app names them. "junk": the other shuffled objects, their
+# usual look unless a colour is chosen (yellow with the setting unchecked_tint)
+COLOURED = {"junk": "Junk", "heart": "Heart", "key": "Small key", "boss": "Boss key", "major": "Major",
+            "ap": "Archipelago"}
+JUNK_LOOK = "junk"
+# the breakable objects, each with colours of its own, as the app names them: key -> (name, actor the preview shows)
+OBJECTS = {"pot": ("Pots", "Obj_Pot_A_02"), "crate": ("Crates", "Obj_BrokenBox_A_01"),
+           "grass": ("Grass", "Obj_Plant_Grass_A_01"), "rock": ("Small Rocks", "Obj_LiftRock_A_01")}
+
+
+def object_of(actor: str) -> str:
+    """Key of OBJECTS of a tintable actor."""
+    return next((key for key, (_, shown) in OBJECTS.items() if shown == actor), "pot")
+
+
+def colour_part(obj: str, look: str) -> str:
+    return f"breakable_{obj}_{look}"
+
+
+def default_colour(look: str) -> tuple[int, int, int] | None:
+    """8-bit (r, g, b) of a key of COLOURED; None: the object's own look."""
+    return None if look == JUNK_LOOK else tuple(c >> 8 for c in LOOKS[look][1])
+
+
+def colour(tint: bool | str, colours: dict | None = None, obj: str = "pot") -> tuple[int, int, int]:
+    """16-bit colour of a tinted copy (`tint`: True = yellow, or a look), the player's choice (8-bit, `colours` by
+    cosmetics part) over a look's default."""
+    if not isinstance(tint, str):
+        return YELLOW
+    chosen = (colours or {}).get(colour_part(obj, tint))
+    return tuple(c * 257 for c in chosen) if chosen else LOOKS[tint][1]
+
 
 RESPAWN_SUFFIX = "_Rup"  # a pot whose rupee drop comes back each time the area is entered (AlwaysRespawn)
 RESPAWN_PACK = "Obj_Pot_A_02_Respawn"
@@ -30,14 +79,16 @@ def tinted_actor(actor: str) -> str:
     return actor + SUFFIX
 
 
-def variant_actor(actor: str, tint: bool, respawn: bool) -> str:
-    return actor + (SUFFIX if tint else "") + (RESPAWN_SUFFIX if respawn else "")
+def variant_actor(actor: str, tint: bool | str, respawn: bool) -> str:
+    look = letter(tint) if isinstance(tint, str) else ""
+    return actor + (SUFFIX + look if tint else "") + (RESPAWN_SUFFIX if respawn else "")
 
 
-def presence(flag: str, negation: bool, lazy: bool = False) -> dict:
-    """lazy: the flag is only read when the area loads (the empty object that comes back once the item is taken must
-    not appear at once, while Link is still next to the pickup)."""
-    return {"FlagName": flag, "IsCheckLazy": lazy, "IsNegation": negation}
+GRASS_DRAWING = "Obj_Plant_Grass_A_04"  # the tuft drawn for a cuttable grass actor, linked from it
+
+
+def presence(flag: str, negation: bool) -> dict:
+    return {"FlagName": flag, "IsCheckLazy": False, "IsNegation": negation}
 
 
 # non-pot actors that can be tinted: (model project, model name, albedo texture). Every name changes by one letter
@@ -66,8 +117,8 @@ def model_info(actor: str) -> tuple[str, str, str]:
     return PROJECT[0], actor, albedo_name(actor)
 
 
-def tinted_project(project: str) -> str:
-    return project[:-1] + "Y"
+def tinted_project(project: str, tint: bool | str = True) -> str:
+    return project[:-1] + letter(tint)
 
 
 def albedo_name(actor: str) -> str:
@@ -76,9 +127,9 @@ def albedo_name(actor: str) -> str:
     return "Rock_Pot_A_Alb" if number == "01" else f"Rock_Pot_A_{number}_Alb"
 
 
-def tinted_texture(name: str) -> str:
-    """Same name, one letter changed: the first `_A` (or `_A_`) of the name becomes `_Y`."""
-    return re.sub(r"_A(?=_|$)", "_Y", name, count=1)
+def tinted_texture(name: str, tint: bool | str = True) -> str:
+    """Same name, one letter changed: the first `_A` (or `_A_`) of the name becomes `_Y` (or the look's letter)."""
+    return re.sub(r"_A(?=_|$)", "_" + letter(tint), name, count=1)
 
 
 def model_file(project: str, model: str) -> str:
@@ -111,15 +162,103 @@ def tint_bntx(raw: bytes, rgb: tuple[int, int, int] = YELLOW) -> bytes:
     return raw[:start] + block * ((end - start) // len(block)) + raw[end:]
 
 
-def tint_model(raw: bytes, actor: str) -> bytes:
+def tint_model(raw: bytes, actor: str, tint: bool | str = True) -> bytes:
     """The actor's BFRES pointing to the tinted textures and named after the new model project."""
     project, model, _ = model_info(actor)
     old_name = f"{project}.{model}".encode()
-    new_name = f"{tinted_project(project)}.{model}".encode()
+    new_name = f"{tinted_project(project, tint)}.{model}".encode()
     for albedo in albedos(actor):
         if albedo.encode() not in raw:
             raise ValueError(f"{actor}: unexpected model (texture {albedo} not found)")
-        raw = raw.replace(albedo.encode(), tinted_texture(albedo).encode())
+        raw = raw.replace(albedo.encode(), tinted_texture(albedo, tint).encode())
     if old_name not in raw:
         raise ValueError(f"{actor}: unexpected model (name {old_name.decode()} not found)")
     return raw.replace(old_name, new_name)
+
+
+# ---- preview --------------------------------------------------------------------------------------------------------
+
+def _drawn_crate():
+    """(draws, textures) of a plank box: the crate's model file holds no vertex buffer (its mesh is elsewhere)."""
+    import numpy as np
+
+    from . import preview3d
+
+    positions, normals, uvs, triangles = [], [], [], []
+    for axis in range(3):
+        for side in (-1.0, 1.0):
+            u, v = [a for a in range(3) if a != axis]
+            if axis == 0:
+                u, v = v, u  # planks lie flat on the four sides
+            start = len(positions)
+            for du, dv in ((0, 0), (1, 0), (1, 1), (0, 1)):
+                point = [0.0, 0.0, 0.0]
+                point[axis], point[u], point[v] = side * 0.5, du - 0.5, 0.5 - dv
+                point[1] += 0.5  # standing on the ground, as the models
+                positions.append(point)
+                normals.append([side if a == axis else 0.0 for a in range(3)])
+                uvs.append([du, dv])
+            triangles += [[start, start + 1, start + 2], [start, start + 2, start + 3]]
+    draw = preview3d.Draw(np.array(positions, np.float32), np.array(normals, np.float32), np.array(uvs, np.float32),
+                          np.array(triangles, np.int64), "crate", "crate")
+    wood = np.full((64, 64, 4), (176, 124, 70, 255), np.float32)
+    return [draw], {"crate": wood}
+
+
+def _planks(texture):
+    """The crate's texture with its frame and the gaps between planks darker."""
+    import numpy as np
+    out = np.resize(texture, (64, 64, 4)).copy() if texture.shape[0] < 64 else texture.copy()
+    for rows in (slice(0, 6), slice(58, 64), slice(21, 23), slice(41, 43)):
+        out[rows, :, :3] *= 0.6
+    out[:, :6, :3] *= 0.6
+    out[:, 58:, :3] *= 0.6
+    return out
+
+
+class Preview:
+    """An object in each colour, side by side (the app's Breakables pages). Models and textures are read once."""
+
+    def __init__(self, romfs, codec) -> None:
+        self.romfs, self.codec = romfs, codec
+        self._loaded: dict = {}
+
+    def _load(self, actor: str):
+        if actor == OBJECTS["crate"][1]:
+            return _drawn_crate()
+        if actor not in self._loaded:
+            from . import preview3d
+            project, model, _ = model_info(actor)
+            draws = preview3d.load_model(self.codec.decompress(self.romfs / f"{model_file(project, model)}.zs"))
+            vanilla = {}
+            for name in {d.texture for d in draws}:
+                path = self.romfs / "Tex" / f"{name}.bntx.zs"
+                vanilla[name] = preview3d.texture_pixels(self.codec.decompress(path)) if path.is_file() else None
+            self._loaded[actor] = draws, vanilla
+        return self._loaded[actor]
+
+    def render(self, obj: str, colours: dict, yellow: bool, width: int, height: int):
+        """(height, width, 4) uint8: the object `obj` in the colours of COLOURED, left to right. yellow: setting
+        unchecked_tint."""
+        import numpy as np
+
+        from . import preview3d
+
+        actor = OBJECTS[obj][1]
+        draws, vanilla = self._load(actor)
+        out = np.zeros((height, width, 4), np.uint8)
+        each = width // len(COLOURED)
+        for i, look in enumerate(COLOURED):
+            rgb = colours.get(colour_part(obj, look)) or default_colour(look)
+            if rgb is None and yellow:
+                rgb = tuple(c >> 8 for c in YELLOW)
+            textures = dict(vanilla)
+            if rgb:
+                solid = np.full((4, 4, 4), (*rgb, 255), np.float32)
+                textures.update({name: solid for name in textures if obj == "crate" or name in albedos(actor)})
+            if obj == "crate":
+                textures = {name: _planks(np.resize(t, (64, 64, 4)) if t.shape[0] < 64 else t)
+                            for name, t in textures.items()}
+            picture = preview3d.rasterise(draws, textures, 22, each * 2, height * 2, 1)
+            out[:, i * each:(i + 1) * each] = preview3d.shrink(picture, 2)
+        return out

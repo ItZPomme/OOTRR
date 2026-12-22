@@ -47,6 +47,7 @@ from tkinter import font as tkfont
 from tkinter import ttk
 
 from .. import __version__, apworld_update, chests, cosmetics, music, race, sounds, updates
+from .. import pot_tint
 from .. import settings as settings_mod
 from .. import settings_ui
 from . import seed_icons, start_items
@@ -112,6 +113,12 @@ TRICKS_HINT = ("Tricks the logic may require: add only those you can do. Double-
                "select one to read what it does.")
 CHESTS_HINT = ("With Chest Looks on, a chest shows what it holds. Click a colour to change it (your game only, like "
                "the Colours tab); right-click: Random, then the default. Boss key chests are the game's own.")
+BREAKABLES_HINT = ("Click a colour to change it (your game only); right-click: Random, then the default. Junk: the "
+                   "other shuffled objects (yellow with Yellow Unchecked Pots); the others: Breakable Looks.")
+BREAKABLE_PREVIEW = (60, 488, 630, 640)  # the picture of the pots
+# shown under the shuffle settings of the Breakables page until their logic is finished
+BREAKABLES_WARNING = ("Warning: the logic of Pots, Crates, Grass and Small Rocks is not finished. For now, a seed with "
+                      "any of them on may be impossible to beat.")
 CHEST_PREVIEW = (60, 490, 630, 630)  # the picture of the five chests
 MUSIC_HINT = ("The song of each zone, for your game only: it changes neither the seed nor the race hash. Click a zone to pick "
               "its song (Random, Original or another zone's); right-click: Random, then Original. Zones left at Random "
@@ -219,6 +226,9 @@ class App:
         self.items_shown: list[str] = []  # items of the rows of the available list
         # Chests tab picture: colours asked for / drawn, the renderer (romfs, chests.Preview), the Tk image
         self._chest_wanted = self._chest_shown = None
+        self.breakable_page = 0  # Breakables: 0 its settings, then the colours of each object (pot_tint.OBJECTS)
+        self._pots_working, self._pots_shown, self._pots_image, self._pots_preview = False, None, None, None
+        self._pots_message = ""
         self._chest_working = False
         self._chest_preview = None
         self._chest_image = None
@@ -324,6 +334,7 @@ class App:
         with contextlib.suppress(Exception):
             ttk.Style(self.root).configure("Rune.Vertical.TScrollbar", width=int(10 * self.S))
         self._chest_shown = None  # the picture of the chests is drawn again at the new size
+        self._pots_shown = None
         return ratio
 
     def _on_resize(self, event):
@@ -629,7 +640,7 @@ class App:
     # ---- colours tab ----------------------------------------------------------------------------------------
     def _colours_page(self):
         """One row per part, two columns: its name, then its colour (or "Original")."""
-        parts = [(part, info) for part, info in cosmetics.PARTS.items() if not info.chest]
+        parts = [(part, info) for part, info in cosmetics.PARTS.items() if not (info.chest or info.breakable)]
         rows = (len(parts) + 1) // 2
         step = min(36, (640 - 27 - (ROW_Y - 4)) // max(rows - 1, 1))  # every row above the buttons
         h = min(31, step - 4)  # row height
@@ -1078,6 +1089,90 @@ class App:
         self.add_region((x, y, x + 120, y + 30), rid, lambda: self.pick_colour(part),
                         lambda: self.clear_colour(part), f"{cosmetics.PARTS[part].label}. {CHESTS_HINT}")
 
+    # ---- Breakables pages: the settings, then the colours of each object ----------------------------------------
+    def turn_breakables(self, d: int):
+        self.breakable_page = max(0, min(len(pot_tint.OBJECTS), self.breakable_page + d))
+
+    def _breakable_pager(self):
+        for box, label, rid, d, enabled, hint in (
+                ((330, 650, 386, 684), "\u25c0", "breakable_prev", -1, self.breakable_page > 0, "The previous page."),
+                ((452, 650, 508, 684), "\u25b6", "breakable_next", 1, self.breakable_page < len(pot_tint.OBJECTS),
+                 "The next page: the colours of each object.")):
+            self._small_button(box, label, rid, lambda d=d: self.turn_breakables(d), enabled, hint)
+        self.text(419, 667, f"{self.breakable_page + 1} / {len(pot_tint.OBJECTS) + 1}", self.f_small, DIM,
+                  anchor="center")
+
+    def _breakable_colours(self):
+        obj = list(pot_tint.OBJECTS)[self.breakable_page - 1]
+        yellow = bool(self.values["unchecked_tint"])
+        self._cell_row(244, "Colours", "breakable_object", h=36)
+        self.text(460, 262, pot_tint.OBJECTS[obj][0], self.f_row, CREAM, anchor="center")
+        for i, (look, name) in enumerate(pot_tint.COLOURED.items()):
+            y = 292 + i * 32
+            part = pot_tint.colour_part(obj, look)
+            rid = f"colour:{part}"
+            value = self.colours.get(part)
+            self.rect(70, y, 320, y + 28, fill=CELL, outline=CELL_EDGE)
+            self.text(82, y + 14, name, self.f_small, CREAM)
+            self.rect(325, y, 580, y + 28, fill=TRACK, outline=TRACK_EDGE)
+            default = pot_tint.default_colour(look)
+            if default is None and yellow:
+                default = tuple(c >> 8 for c in pot_tint.YELLOW)
+            shown = value or ("#%02x%02x%02x" % default if default else None)
+            if value == cosmetics.RANDOM:
+                self.text(452, y + 14, "Random", self.f_small, AMBER_HI, anchor="center")
+            elif shown:
+                self.rect(331, y + 4, 574, y + 24, fill=shown, outline=CELL_EDGE)
+            else:
+                self.text(452, y + 14, "Original", self.f_small, DIM, anchor="center")
+            if self.hover == rid:
+                self.focus_ring(325, y, 580, y + 28)
+            self.add_region((70, y, 580, y + 28), rid, lambda p=part: self.pick_colour(p),
+                            lambda p=part: self.clear_colour(p), f"{cosmetics.PARTS[part].label}. {BREAKABLES_HINT}")
+        self.rect(*BREAKABLE_PREVIEW, fill=TRACK, outline=TRACK_EDGE)
+        self._breakable_picture(obj)
+        self._small_button((70, 650, 250, 684), "Default colours", "breakable_colours",
+                           lambda: self.reset_breakable_colours(obj), not self.busy,
+                           f"Give the {pot_tint.OBJECTS[obj][0].lower()} their default colours back.")
+
+    def _breakable_picture(self, obj: str):
+        """The picture of the object in the chosen colours, rendered in a thread when they change."""
+        x0, y0, x1, y1 = BREAKABLE_PREVIEW
+        key = (obj, bool(self.values["unchecked_tint"]), tuple(sorted(
+            (part, v) for part, v in self.colours.items()
+            if part.startswith(f"breakable_{obj}_") and v != cosmetics.RANDOM)))
+        if not self._pots_working and key != self._pots_shown:
+            self._pots_working = True
+            size = (int((x1 - x0) * self.S), int((y1 - y0) * self.S))
+            threading.Thread(target=self._render_pots, args=(self._romfs(), key, size), daemon=True).start()
+        if self._pots_image is not None and self._pots_shown and self._pots_shown[0] == obj:
+            self.c.create_image(*self.p(x0, y0), image=self._pots_image, anchor="nw", tags="dyn")
+        else:
+            message = self._pots_message if self._pots_shown and self._pots_shown[0] == obj else "Drawing\u2026"
+            self.text((x0 + x1) / 2, (y0 + y1) / 2, message, self.f_small, DIM, anchor="center", width=x1 - x0 - 20)
+
+    def _render_pots(self, romfs, key, size):
+        try:
+            if romfs is None:
+                raise FileNotFoundError("Pick Longshot (or a RomFS) to see the preview.")
+            from ..formats.zs import ZsCodec
+            from ..longshot_profile import resolve_romfs
+            from ..preview3d import ppm
+            if self._pots_preview is None or self._pots_preview[0] != romfs:
+                folder = resolve_romfs(romfs, log=lambda _line: None)
+                self._pots_preview = (romfs, pot_tint.Preview(folder, ZsCodec(folder)))
+            obj, yellow, chosen = key
+            colours = cosmetics.parse([f"{part}={value}" for part, value in chosen])
+            image = self._pots_preview[1].render(obj, colours, yellow, *size)
+            background = tuple(int(TRACK[i:i + 2], 16) for i in (1, 3, 5))
+            self.q.put(("pots", (key, ppm(image, background), None)))
+        except Exception as error:  # shown in place of the picture: the app keeps working
+            self.q.put(("pots", (key, None, f"No preview: {error}")))
+
+    def reset_breakable_colours(self, obj: str):
+        self.colours = {part: v for part, v in self.colours.items() if not part.startswith(f"breakable_{obj}_")}
+        self._save_cfg()
+
     def set_chest_looks(self, value: str):
         if self.busy:
             return
@@ -1145,7 +1240,8 @@ class App:
         self._save_cfg()
 
     def random_colours(self):
-        self.colours.update({part: cosmetics.RANDOM for part, info in cosmetics.PARTS.items() if not info.chest})
+        self.colours.update({part: cosmetics.RANDOM for part, info in cosmetics.PARTS.items()
+                             if not (info.chest or info.breakable)})
         self._save_cfg()
 
     def save_colours(self):
@@ -1312,9 +1408,18 @@ class App:
             self._sounds_page()
             return
         defaults = settings_ui.defaults()
+        if PAGES[self.page][0] == "Breakables":
+            self._breakable_pager()
+            if self.breakable_page:
+                self._breakable_colours()
+                return
         for i, name in enumerate(PAGES[self.page][1]):
             self._rune_row(ROW_Y + i * ROW_STEP, name, defaults)
-        self.swirl(345, 660)
+        if PAGES[self.page][0] == "Breakables":  # its pager takes the swirl's place
+            self.text(345, ROW_Y + len(PAGES[self.page][1]) * ROW_STEP + 30, BREAKABLES_WARNING, self.f_small, RED,
+                      anchor="center", width=540)
+        else:
+            self.swirl(345, 660)
 
     def _eye_button(self, x0, y):
         """Hides the seed like a password."""
@@ -1669,8 +1774,8 @@ class App:
             self.log_line(f"Paste Settings: {exc}.\n")
             return
         defaults = settings_ui.defaults()
-        # hidden settings, whatever the string says: breakables off for now, and the forced values
-        values.update({k: defaults[k] for k in (*settings_ui.BREAKABLES_HIDDEN, *settings_ui.FORCED)})
+        # hidden settings, whatever the string says: the forced values
+        values.update({k: defaults[k] for k in settings_ui.FORCED})
         self.values = values
         self.preset = next((n for n, over in PRESETS.items() if {**defaults, **over} == values), "Custom")
         if seed is not None:
@@ -1955,7 +2060,13 @@ class App:
         try:
             while True:
                 kind, data = self.q.get_nowait()
-                if kind == "chests":
+                if kind == "pots":
+                    key, picture, message = data
+                    self._pots_working, self._pots_shown = False, key
+                    self._pots_image = tk.PhotoImage(data=picture, format="ppm") if picture else None
+                    self._pots_message = message or ""
+                    self.draw()
+                elif kind == "chests":
                     key, picture, message = data
                     self._chest_working, self._chest_shown = False, key
                     self._chest_image = tk.PhotoImage(data=picture, format="ppm") if picture else None
