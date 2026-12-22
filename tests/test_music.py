@@ -87,7 +87,7 @@ class MusicTest(unittest.TestCase):
         self.assertEqual(streams[day.intro[0]], spirit.intro[0])  # intro to intro
         self.assertEqual(streams[day.body[0]], spirit.body[0])  # main layer to main layer
         self.assertIsNone(streams[day.body[1]])  # no second layer to play: silence
-        self.assertEqual(streams[spirit.intro[0]], deku.intro[0] if deku.intro else None)  # no intro: silence
+        self.assertEqual(streams[spirit.intro[0]], deku.intro[0] if deku.intro else deku.body[0])  # no intro: the song (silence would delay it)
         self.assertEqual([streams[n] for n in spirit.body], [deku.body[0]])
         self.assertEqual([streams[n] for n in deku.body], [*day.body, *[None] * (len(deku.body) - len(day.body))])
         self.assertEqual(set(streams), {s for n in mapping for s in music.THEMES[n].streams})
@@ -237,16 +237,56 @@ class RandomCustomTest(unittest.TestCase):
 
 
 class GraphThemeTest(unittest.TestCase):
-    def test_a_graph_keeps_its_nodes_and_plays_one_stream(self):
-        entry = {"Node": [{"Type": "Start"}, {"Type": "Asset", "Key": "A", "IsDurationAuto": False,
-                                              "Duration": {"Type": "Second", "Value": 13.2}},
-                          {"Type": "Asset", "Key": "B", "IsDurationAuto": True}], "SLinkUserName": "BGM_X"}
-        out = music.keep_graph(entry, "BGM_SEQ_FIELDRM0", 80.0)
-        self.assertEqual([n.get("Key") for n in out["Node"]], [None, "BGM_SEQ_FIELDRM0", "BGM_SEQ_FIELDRM0"])
-        self.assertEqual(out["Node"][1]["Duration"], {"Type": "Second", "Value": 80.0})
-        self.assertNotIn("Duration", out["Node"][2])  # automatic: the stream's own length
-        self.assertEqual(entry["Node"][1]["Key"], "A")  # the original is untouched
-        self.assertEqual(out["Node"][1]["FadeOutTime"], {"Type": "Second", "Value": 0.0})  # no overlap with the next node
+    @staticmethod
+    def _file(big: bool):
+        from ootrr.formats import byml
+        shared = {"Type": "Second", "Value": 0.0}
+        node = {"Type": "Asset", "Key": "A", "IsDurationAuto": False, "Duration": {"Type": "Beat", "Value": 13.2},
+                "FadeInTime": shared, "FadeOutTime": {"Type": "Beat", "Value": -1.6}}
+        auto = {"Type": "Asset", "Key": "A", "IsDurationAuto": True, "FadeInTime": shared}
+        other = {"Type": "Asset", "Key": "B", "IsDurationAuto": False, "Duration": {"Type": "Second", "Value": 5.0}}
+        root = {"BGM": {"Field": {"Node": [{"Type": "Start"}, node, auto]}, "Other": {"Node": [other]}},
+                "Spare": ["BGM_SEQ_FIELDRM0", "Second"]}
+        return byml.write_byml(root, 7, ">" if big else "<")
+
+    def test_leaves_are_patched_in_place(self):
+        from ootrr.formats import byml
+        for big in (True, False):
+            raw = self._file(big)
+            patch = music._BymlPatch(raw)
+            self.assertEqual(music.patch_graphs(patch, {"Field": "BGM_SEQ_FIELDRM0"}, {"BGM_SEQ_FIELDRM0": 113.0}), ["Field"])
+            self.assertEqual(len(patch.b), len(raw))
+            tree = byml.read_byml(bytes(patch.b))["BGM"]
+            first, auto = tree["Field"]["Node"][1], tree["Field"]["Node"][2]
+            self.assertEqual((first["Key"], auto["Key"]), ("BGM_SEQ_FIELDRM0", "BGM_SEQ_FIELDRM0"))
+            self.assertEqual(first["Duration"], {"Type": "Second", "Value": 113.0})
+            self.assertEqual(first["FadeOutTime"], {"Type": "Second", "Value": 0.0})  # no overlap with the next node
+            self.assertNotIn("Duration", auto)  # automatic: the stream's own length
+            self.assertEqual(tree["Other"], byml.read_byml(raw)["BGM"]["Other"])  # the rest is the game's own
+
+    def test_only_the_wanted_nodes_and_unshared_containers_change(self):
+        from ootrr.formats import byml
+        shared = {"Type": "Second", "Value": 17.9}
+        main = {"Type": "Asset", "Key": "Main", "IsDurationAuto": False, "Duration": shared}
+        voice = {"Type": "Asset", "Key": "Voice", "IsDurationAuto": False, "Duration": {"Type": "Second", "Value": 20.0}}
+        wait = {"Type": "Wait", "WaitTime": shared}  # the entry's own wait shares the duration
+        elsewhere = {"Type": "Asset", "Key": "X", "IsDurationAuto": False, "Duration": {"Type": "Second", "Value": 3.0}}
+        root = {"BGM": {"Fire": {"Node": [main, voice, wait]}, "Other": {"Node": [elsewhere]}},
+                "Spare": ["BGM_SEQ_FIELDRM0", "Second", "Main"]}
+        patch = music._BymlPatch(byml.write_byml(root, 7, ">"))
+        music.patch_graphs(patch, {"Fire": "Main"}, {"Main": 90.0}, {"Fire": ("Main",)})
+        tree = byml.read_byml(bytes(patch.b))["BGM"]["Fire"]["Node"]
+        self.assertEqual((tree[0]["Duration"]["Value"], tree[2]["WaitTime"]["Value"]), (90.0, 90.0))
+        self.assertEqual((tree[1]["Key"], tree[1]["Duration"]["Value"]), ("Voice", 20.0))
+
+    def test_the_fire_temple_is_a_layered_theme_with_a_graph(self):
+        theme = music.THEMES["fire_temple"]
+        self.assertEqual(theme.body[0], "BGM_FireTemple_Main")
+        self.assertIn("BGM_FireTemple_Gong", theme.graph_keys)
+        self.assertIn("BGM_FireTemple_Intro", theme.graph_keys)  # else 13 s of silence before the song
+        streams = music.streams_of({"fire_temple": "BGM_House"})
+        self.assertEqual(streams["BGM_FireTemple_Main"], "BGM_House")
+        self.assertIsNone(streams["BGM_FireTemple_Noise"])  # a one-file song has no second layer: silence
 
     def test_the_field_plays_its_carrier(self):
         theme = music.THEMES["hyrule_field"]

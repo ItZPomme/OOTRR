@@ -43,6 +43,7 @@ class Theme:
     body: tuple[str, ...] = ()  # the looping layers, the main one first
     same: tuple[str, ...] = ()  # other files with the very same content as body[0] (shops that share a song)
     entries: tuple[str, ...] = ()  # BGM entries of bgm.Product.111.byml driven by a graph of sections (see GRAPH_BGM)
+    graph_keys: tuple[str, ...] = ()  # the graph's Asset nodes that play body[0] (none given: all of them)
 
     @property
     def streams(self) -> tuple[str, ...]:
@@ -136,6 +137,13 @@ THEMES: dict[str, Theme] = {
     # Ganon's Tower, whose graphs run layers together, are not shuffled)
     **_graph("places", "hyrule_field", "BGM_SEQ_FIELDRM0", "BGM_HyruleField", "BGM_HyruleField_Garden",
              "BGM_HyruleField_ZoraFountain"),
+    # the Fire Temple: Intro + Noise + Main run together in its graph (Main and Gong alternate, with voices and rhythm
+    # sections at random). Its streams take the layers of the other song (or silence); Main and Gong play the first one for its
+    # whole length (**to validate in game**)
+    "fire_temple": Theme("places", ("BGM_FireTemple_Intro",),
+                         ("BGM_FireTemple_Main", "BGM_FireTemple_Noise", "BGM_FireTemple_Voice01", "BGM_FireTemple_Voice02",
+                          "BGM_FireTemple_RhythmStart", "BGM_FireTemple_RhythmEnd"), entries=("BGM_FireTemple",),
+                         graph_keys=("BGM_FireTemple_Intro", "BGM_FireTemple_Main", "BGM_FireTemple_Gong")),
     **_layers(),
 }
 
@@ -178,7 +186,7 @@ LABELS: dict[str, str] = {
     "volvagia": "Volvagia",
     "kokiri": "Kokiri Forest", "kakariko_child": "Kakariko (child)", "kakariko_adult": "Kakariko (adult)",
     "market": "Market", "gerudo": "Gerudo Fortress",
-    "ganon_tower": "Ganon's Tower", "hyrule_field": "Hyrule Field",
+    "ganon_tower": "Ganon's Tower", "hyrule_field": "Hyrule Field", "fire_temple": "Fire Temple",
     "BGM_DungeonBoss_Ganon": "Ganon (first phase)", "BGM_DungeonBoss_Ganon_Latter": "Ganon (second phase)",
     "BGM_Shop_Desert": "Shop (Desert Colossus)", "BGM_Shop_GoronCity": "Shop (Goron City)",
     "BGM_Shop_KakarikoVillage": "Shops (Kakariko, Kokiri, Zora)", "BGM_Shop_Market": "Shops (Market)",
@@ -357,7 +365,7 @@ def streams_of(mapping: dict[str, str], custom: dict[str, str] | None = None) ->
     for theme, song in (custom or {}).items():
         dest = THEMES[theme]
         for name in dest.intro:
-            result[name] = None
+            result[name] = song  # a silent intro would delay the song by its own length
         for i, name in enumerate(dest.body):
             result[name] = song if i == 0 else None
         for name in dest.same:
@@ -365,7 +373,8 @@ def streams_of(mapping: dict[str, str], custom: dict[str, str] | None = None) ->
     for theme, source in mapping.items():
         dest, src = THEMES[theme], THEMES[source]
         for i, name in enumerate(dest.intro):
-            result[name] = src.intro[i] if i < len(src.intro) else None
+            # no intro to give: the song itself (a silent intro would delay the song by the intro's length, ~20 s)
+            result[name] = src.intro[i] if i < len(src.intro) else (src.body[0] if src.body else None)
         for i, name in enumerate(dest.body):
             result[name] = src.body[i] if i < len(src.body) else None
         for name in dest.same:
@@ -396,47 +405,159 @@ def header_blocks(bars: bytes) -> dict[str, tuple[int, int]]:
 GRAPH_BGM = "Sound/Bgm/bgm.Product.111.byml.zs"
 
 
-def keep_graph(entry: dict, stream: str, seconds: float) -> dict:
-    """`entry` with every Asset node of its graph playing `stream` for `seconds` (the graph, its conditions and its
-    chaining are the game's own)."""
-    out = dict(entry)
-    nodes = []
-    for node in entry["Node"]:
-        if node.get("Type") == "Asset":
-            node = dict(node)
-            node["Key"] = stream
-            # the game's sections overlap (a negative fade-out starts the next one early): a whole song must not, or its end
-            # would play over its own start
-            node["FadeInTime"] = {"Type": "Second", "Value": 0.0}
-            node["FadeOutTime"] = {"Type": "Second", "Value": 0.0}
-            if not node.get("IsDurationAuto") and not node.get("IsDurationInfinity"):
-                node["Duration"] = {"Type": "Second", "Value": float(seconds)}
-        nodes.append(node)
-    out["Node"] = nodes
-    return out
+class _BymlPatch:
+    """In-place edits of the leaves of a BYML file (version 2 to 7): the layout, the tables and every other byte stay the
+    game's own. (A file rewritten with write_byml has the same content and the same node types, but the game then lost the
+    Fire Temple's music: only these leaves are touched.)"""
+
+    def __init__(self, raw: bytes):
+        self.b = bytearray(raw)
+        self.big = raw[:2] == b"BY"
+        self.e = ">" if self.big else "<"
+        self.keys = self._table(struct.unpack_from(self.e + "I", raw, 4)[0])
+        self.strings = self._table(struct.unpack_from(self.e + "I", raw, 8)[0])
+        self.root = struct.unpack_from(self.e + "I", raw, 12)[0]
+
+    def _u24(self, at: int) -> int:
+        return int.from_bytes(self.b[at:at + 3], "big" if self.big else "little")
+
+    def _table(self, at: int) -> dict[str, int]:
+        count = self._u24(at + 1)
+        offsets = struct.unpack_from(f"{self.e}{count + 1}I", self.b, at + 4)
+        out = {}
+        for i in range(count):
+            out[bytes(self.b[at + offsets[i]:at + offsets[i + 1]]).rstrip(b"\0").decode()] = i
+        return out
+
+    def entries(self, node: int) -> dict[int, int]:
+        """{key index: offset of the (type, value) slot} of the dict at `node`."""
+        count = self._u24(node + 1)
+        return {self._u24(node + 4 + 8 * i): node + 4 + 8 * i + 3 for i in range(count)}
+
+    def child(self, node: int, key: str) -> int | None:
+        """The offset of the container (dict or array) named `key` in the dict at `node`."""
+        slot = self.entries(node).get(self.keys.get(key, -1))
+        return None if slot is None else struct.unpack_from(self.e + "I", self.b, slot + 1)[0]
+
+    def slot(self, node: int, key: str) -> int | None:
+        return self.entries(node).get(self.keys.get(key, -1))
+
+    def array(self, node: int) -> list[int]:
+        count = self._u24(node + 1)
+        base = node + 4 + (count + 3) // 4 * 4
+        return list(struct.unpack_from(f"{self.e}{count}I", self.b, base))
+
+    def set_string(self, slot: int, text: str):
+        self.b[slot] = 0xA0
+        struct.pack_into(self.e + "I", self.b, slot + 1, self.strings[text])
+
+    def set_float(self, slot: int, value: float):
+        self.b[slot] = 0xD2
+        struct.pack_into(self.e + "f", self.b, slot + 1, value)
+
+    def string(self, slot: int) -> str | None:
+        if self.b[slot] != 0xA0:
+            return None
+        index = struct.unpack_from(self.e + "I", self.b, slot + 1)[0]
+        return next((t for t, i in self.strings.items() if i == index), None)
+
+    def flag(self, slot: int | None) -> bool:
+        return slot is not None and self.b[slot + 1 + (3 if self.big else 0)] != 0
+
+
+def _references(patch: _BymlPatch) -> dict[int, int]:
+    """{container offset: how many slots of the file point to it}. The game's files share identical containers."""
+    count: dict[int, int] = {}
+    seen: set[int] = set()
+    stack = [patch.root]
+    count[patch.root] = 1
+    while stack:
+        node = stack.pop()
+        if node in seen:
+            continue
+        seen.add(node)
+        if patch.b[node] == 0xC1:
+            slots = list(patch.entries(node).values())
+        else:
+            amount = patch._u24(node + 1)
+            kinds = patch.b[node + 4:node + 4 + amount]
+            base = node + 4 + (amount + 3) // 4 * 4
+            slots = [(base + 4 * i) - 3 for i in range(amount) if kinds[i] in (0xC0, 0xC1)]  # slot layout: type, value
+            for i in range(amount):
+                if kinds[i] in (0xC0, 0xC1):
+                    target = struct.unpack_from(patch.e + "I", patch.b, base + 4 * i)[0]
+                    count[target] = count.get(target, 0) + 1
+                    stack.append(target)
+            continue
+        for slot in slots:
+            if patch.b[slot] in (0xC0, 0xC1):
+                target = struct.unpack_from(patch.e + "I", patch.b, slot + 1)[0]
+                count[target] = count.get(target, 0) + 1
+                stack.append(target)
+    return count
+
+
+def patch_graphs(patch: _BymlPatch, plays: dict[str, str], seconds: dict[str, float],
+                 only: dict[str, tuple[str, ...]] | None = None) -> list[str]:
+    """Every Asset node of the graph of each entry of `plays` ({entry: stream}) plays its stream for `seconds[stream]`, with no
+    fade (the graph, its conditions and its chaining are the game's own). `only` {entry: keys}: just the Asset nodes
+    playing one of these. A container shared with something else in the file is left alone. Returns the entries done."""
+    bgm = patch.child(patch.root, "BGM")
+    jobs: list[tuple[int, str, float, list[tuple[str, int]]]] = []
+    local: dict[int, int] = {}
+    for entry, stream in plays.items():
+        node = patch.child(bgm, entry) if bgm else None
+        nodes = patch.child(node, "Node") if node else None
+        if nodes is None or stream not in patch.strings or "Second" not in patch.strings:
+            continue
+        for item in patch.array(nodes):
+            for at in [item] + [struct.unpack_from(patch.e + "I", patch.b, slot + 1)[0]  # every container of every node
+                                for slot in patch.entries(item).values() if patch.b[slot] in (0xC0, 0xC1)]:
+                local[at] = local.get(at, 0) + 1
+            kind = patch.slot(item, "Type")
+            if kind is None or patch.string(kind) != "Asset":
+                continue
+            parts = [(name, patch.child(item, name)) for name in ("FadeInTime", "FadeOutTime", "Duration")]
+            parts = [(name, at) for name, at in parts if at is not None]
+            if (only or {}).get(entry) and patch.string(patch.slot(item, "Key")) not in only[entry]:
+                continue
+            jobs.append((item, stream, seconds.get(stream, 30.0), parts))
+    total = _references(patch)
+    done = set()
+    for item, stream, length, parts in jobs:
+        if local[item] != total.get(item, 0):
+            continue  # a node that other entries share: not ours to change
+        patch.set_string(patch.slot(item, "Key"), stream)
+        for name, at in parts:
+            if local[at] != total.get(at, 0):
+                continue
+            value = patch.slot(at, "Value")
+            if name == "Duration":
+                if patch.flag(patch.slot(item, "IsDurationAuto")):
+                    continue
+                patch.set_string(patch.slot(at, "Type"), "Second")
+                patch.set_float(value, float(length))
+            elif patch.b[value] == 0xD2 and struct.unpack_from(patch.e + "f", patch.b, value + 1)[0] != 0.0:
+                # a negative fade-out starts the next section early: it would play the end of a song over its start
+                patch.set_string(patch.slot(at, "Type"), "Second")
+                patch.set_float(value, 0.0)
+        done.add(stream)
+    return sorted(plays) if done else []
 
 
 def write_graphs(romfs: Path, out_romfs: Path, codec, plays: dict[str, str],
-                 seconds: dict[str, float] | None = None) -> list[str]:
+                 seconds: dict[str, float] | None = None, only: dict[str, tuple[str, ...]] | None = None) -> list[str]:
     """{BGM entry: stream it plays} written into the BGM byml (the other entries are kept). Returns report lines."""
-    from .formats import byml
     source = romfs / GRAPH_BGM
     if not plays:
         return []
     if not source.is_file():
         return [f"music: {GRAPH_BGM} is missing, the graph themes are left alone"]
-    raw = codec.decompress(source)
-    doc = byml.read_byml(raw)
-    done = []
-    for entry, stream in plays.items():
-        if entry in doc["BGM"]:
-            doc["BGM"][entry] = keep_graph(doc["BGM"][entry], stream, (seconds or {}).get(stream, 30.0))
-            done.append(entry)
+    patch = _BymlPatch(codec.decompress(source))
+    done = patch_graphs(patch, plays, seconds or {}, only)
     dest = out_romfs / GRAPH_BGM
     dest.parent.mkdir(parents=True, exist_ok=True)
-    # this file is big-endian ("BY"), unlike most of the game's BYMLs: written back as it was read
-    endian = ">" if raw[:2] == b"BY" else "<"
-    dest.write_bytes(codec.compress(dest.name, byml.write_byml(doc, byml.byml_version(raw), endian)))
+    dest.write_bytes(codec.compress(dest.name, bytes(patch.b)))
     return [f"{GRAPH_BGM}: {entry} plays one stream" for entry in done]
 
 
@@ -550,7 +671,7 @@ def write(romfs: Path, out_romfs: Path, codec, mode: str, seed: int | str,
             seconds[carrier] = parsed.samples / parsed.rate
     report += write_graphs(romfs, out_romfs, codec, {e: THEMES[t].body[0] for t in {*mapping, *wanted}
                                                       for e in THEMES[t].entries if THEMES[t].body[0] in streams},
-                           seconds)
+                           seconds, {e: THEMES[t].graph_keys for t in {*mapping, *wanted} for e in THEMES[t].entries})
     dest = out_romfs / BARS
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes(codec.compress(dest.name, swap_headers(bars, streams, custom)))

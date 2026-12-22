@@ -1716,11 +1716,16 @@ frozen with his gift, Ice Cavern reached over the kept ice sheet, lake still ful
   vocals are left out. **Hyrule Field** is a graph of sections in `Sound/Bgm/bgm.Product.111.byml.zs` (`BGM_HyruleField`:
   64 nodes, `BGM_SEQ_FIELDRA0..11` chunks of 14 s picked by day / night / battle conditions). As a destination the graph
   is **kept** and every Asset node plays the carrier stream `BGM_SEQ_FIELDRM0` (holding the other song) for the song's
-  length **[game, 2026-12-21]**. Replacing the graph by Start -> one Asset node (the shape of `BGM_Appear`) left the
-  field **silent** in game. The ranch outside Lon Lon plays the field's entry; Lon Lon Ranch, the Fire Temple and the
-  escape from Ganon's Tower (graphs that run layers together) are not shuffled. The byml is big-endian (`BY`): written
-  back the way it was read. `header_blocks` takes the **last** `BGM_` string of an AMTA block as the stream's name (the
-  first can be a label: `BGM_RONRON`, `BGM_FireTemple`).
+  length, with no fade-out overlap **[game, 2026-12-21]**. Replacing the graph by Start -> one Asset node (the shape of
+  `BGM_Appear`) left the field **silent** in game. **The BYML must not be rewritten with `write_byml`**: the content and the
+  node types come back identical, but the Fire Temple lost its music **[game]** (the file also grew by 268 bytes). The leaves
+  are patched in place (`music._BymlPatch`: same size, same layout; the game shares identical containers between nodes and
+  entries, so a container referenced from outside the entry is left alone). The ranch outside Lon Lon plays the field's
+  entry, so it follows the field. **Fire Temple** (`BGM_FireTemple`: a Fork starts Intro + Noise + a Main / Gong loop with
+  random Voice and Rhythm sections): a layered theme (Main takes the other song's first layer, the other streams its
+  other layers or silence) and the Main / Gong nodes play Main for the song's whole length **[files; to validate in
+  game]**. Lon Lon Ranch's own entries and the escape from Ganon's Tower are not shuffled. `header_blocks` takes the
+  **last** `BGM_` string of an AMTA block as the stream's name (the first can be a label: `BGM_RONRON`, `BGM_FireTemple`).
 - `ootrr/music.py` (`--music shuffle`): themes are sets of streams, drawn in a cycle; a stream plays the stream of the
   same rank of the other set, or **silence** (a zeroed copy of `BGM_ReadRiddle_Small` and its header). One-file themes
   **validated in game**; the sets **to validate in game**: that the layers and intros still start and stop as the game
