@@ -288,6 +288,7 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
         if patch.get("moat_items"):
             builder.moat_items = tuple(patch["moat_items"])
         builder.ocarina_guard = bool(patch.get("ocarina_guard", True))
+        builder.master_sword = patch.get("master_sword")
         builder.song_gives = patch.get("song_gives") or None
         builder.fast_songs = patch.get("fast_songs") or {}
         builder.saria_balloon = (patch.get("event_changes", {}).get("Dm_Kokiri_0155", {}).get(

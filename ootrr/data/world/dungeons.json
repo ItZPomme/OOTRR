@@ -319,7 +319,7 @@
     "Ganons Castle Tower": {
       "dungeon": "Ganons Castle",
       "events": {
-        "Triforce": "can_use(Light_Arrows) and (skip_trials or has(Small_Key_Ganons_Castle, 1)) and Boss_Key_Ganons_Castle"
+        "Triforce": "can_use(Light_Arrows) and (skip_trials or has(Small_Key_Ganons_Castle, 1)) and Boss_Key_Ganons_Castle and has_master_sword"
       },
       "exits": {
         "Ganons Castle Lobby": "True"

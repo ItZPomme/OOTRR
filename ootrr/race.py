@@ -42,7 +42,7 @@ from typing import Any, NamedTuple
 
 from . import settings as settings_mod
 
-FORMAT = 26
+FORMAT = 27
 PREFIX = "R"
 ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"  # Crockford base 32 (no I, L, O, U)
 _READ_AS = {"I": "1", "L": "1", "O": "0"}
@@ -58,7 +58,8 @@ _READ_AS = {"I": "1", "L": "1", "O": "0"}
 # field, only the value "items_foolish" of hints; format 18 added precompleted_dungeons and removed the value "ask"
 # of open_forest (older strings read it as "closed", SHRUNK_VALUES); format 19 added skulltula_max_reward; format 20 added cheap_great_fairies; format 21 added easy_fishing; format 22 added ice_traps; format 23
 # added ignore_b_on_choices; format 24 added planted_beans, dampe_single_race and chest_appearance;
-# format 25 added shuffle_bosses; format 26 added breakable_appearance
+# format 25 added shuffle_bosses; format 26 added breakable_appearance; format 27 added shuffle_master_sword
+# and swordless_adult
 FIELDS: tuple[str, ...] = (
     "accessibility", "adult_trade_sequence", "big_poe_count", "blue_fire_arrows", "bridge", "bridge_count",
     "complete_mask_quest", "cucco_count", "fast_bunny_hood", "free_time_travel", "logic", "logic_lens_required",
@@ -92,6 +93,8 @@ FIELDS: tuple[str, ...] = (
     "chest_appearance",
     "shuffle_bosses",
     "breakable_appearance",
+    "shuffle_master_sword",
+    "swordless_adult",
 )
 # older formats still read (their missing settings keep the generator's defaults): format -> its fields
 OLD_FIELDS: dict[int, tuple[str, ...]] = {2: FIELDS[:FIELDS.index("gerudo_card")],
@@ -117,7 +120,8 @@ OLD_FIELDS: dict[int, tuple[str, ...]] = {2: FIELDS[:FIELDS.index("gerudo_card")
                                           22: FIELDS[:FIELDS.index("ignore_b_on_choices")],
                                           23: FIELDS[:FIELDS.index("planted_beans")],
                                           24: FIELDS[:FIELDS.index("shuffle_bosses")],
-                                          25: FIELDS[:FIELDS.index("breakable_appearance")]}
+                                          25: FIELDS[:FIELDS.index("breakable_appearance")],
+                                          26: FIELDS[:FIELDS.index("shuffle_master_sword")]}
 # a setting that gained values: field -> (first format with them, number of values in the older formats)
 GROWN_VALUES: dict[str, tuple[int, int]] = {"shuffle_skulltulas": (12, 3), "hints": (17, 2)}
 # a setting that lost values: field -> (first format without them, the older formats' values, {old value: read as})
@@ -147,6 +151,7 @@ START_ITEMS: tuple[str, ...] = (
     "Obj_Heart_Container", "Obj_Heart_Piece", "Obj_Token_Gold", "TBox_ArrowBundle_Large", "TBox_ArrowBundle_Medium",
     "TBox_DekuNutBundle", "TBox_Rupee_Blue", "TBox_Rupee_Gold", "TBox_Rupee_Green", "TBox_Rupee_Purple",
     "TBox_Rupee_Red", "TBox_Shield_Deku", "TBox_Shield_Hylian",
+    "Weapon_Sword_Master",
 )
 
 # tricks (setting tricks) are written like the starting items, ``-T<ranks>``, the rank being the trick's place in

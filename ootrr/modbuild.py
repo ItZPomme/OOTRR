@@ -289,6 +289,8 @@ class ModBuilder:
             | ({self.SARIA_SCENE} if self.saria_balloon else set())
             | ({self.COLLAPSE_FLOW} if self.skip_collapse else set())
             | ({self.SCARECROW_FLOW} if self.free_scarecrow else set())
+            | ({self.PEDESTAL_FLOW, self.ADULT_ARRIVAL_FLOW} if self.master_sword else set())
+            | ({self.PEDESTAL_ADULT_FLOW} if self.master_sword == "required" else set())
             | ({self.SKULLKID_FLOW} if self.short_memory_game else set())
             | ({self.GOSSIP_FLOW} if (self.hints or {}).get("stones") else set())
             | ({self.GANON_FLOW} if (self.hints or {}).get("ganon") else set())
@@ -394,9 +396,18 @@ class ModBuilder:
             if flow == self.SMALL_CHEST_FLOW and self.reward_skip:
                 new, chest_report = self._quick_chest(new)
                 report += chest_report
+            if self.master_sword and flow in (self.PEDESTAL_FLOW, self.PEDESTAL_ADULT_FLOW):
+                new, sword_report = self._shuffled_master_sword(new, flow)
+                report += sword_report
+            if self.master_sword and flow == self.ADULT_ARRIVAL_FLOW:
+                new, sword_report = self._guard_arrival_master_sword(new)
+                report += sword_report
             if flow == self.ERA_FLOW:
                 new, era_report = self._guard_era_sword(new)
                 report += era_report
+                if self.master_sword:  # before _give_master_sword, which then adds no sword
+                    new, era_report = self._guard_era_master_sword(new)
+                    report += era_report
                 new, era_report = self._give_master_sword(new)
                 report += era_report
             if flow in self.scene_stubs:
@@ -2503,8 +2514,78 @@ class ModBuilder:
                   "set": {"Actor": "Weapon_Sword_Master"}, "next": "old"},
                  {"actor": "GameDataActor", "action": "EventTriggerSetGameDataBool", "template": set_bool,
                   "set": {"GameDataName": ADULT_TIME_FREEZE_FLAG, "Value": 0}, "next": 1}]
+        if self.master_sword:  # shuffle_master_sword: never added (node 4 left unreached)
+            nodes[3]["cases"] = {0: "old", 1: "old"}
         new, report = insert_flow(flow, self.ERA_FLOW, nodes)
-        return new, report + [f"{self.ERA_FLOW}: Master Sword given on the way to adulthood"]
+        given = "not given (shuffled)" if self.master_sword else "given on the way to adulthood"
+        return new, report + [f"{self.ERA_FLOW}: Master Sword {given}"]
+
+    # shuffle_master_sword. The Temple of Time's pedestal runs DoorOfTime:DoorOfTime_Draw the first time (its step
+    # through the Sage's Chamber adds and equips the sword) and Market_Child_Field_ChildToAdult after that.
+    master_sword = None  # patch "master_sword": None, "required" or "swordless"
+    PEDESTAL_FLOW = "DoorOfTime"
+    PEDESTAL_ADULT_FLOW = "Market_Child_Field_ChildToAdult"
+    ADULT_ARRIVAL_FLOW = "Dm_TimeTemple_0085"
+
+    def _master_sword_query(self) -> tuple[bytes, int]:
+        from .formats.evfl import find_query
+
+        era = self.codec.decompress(self.romfs / "Event" / "EventFlow" / f"{self.ERA_FLOW}.bfevfl.zs")
+        params = find_query(era, "PouchSystemActor", "EventQueryIsExistInPouch")
+        if params is None:
+            raise KeyError(f"{self.ERA_FLOW}: no PouchSystemActor.EventQueryIsExistInPouch")
+        return era, params
+
+    def _shuffled_master_sword(self, flow: bytes, name: str) -> tuple[bytes, list[str]]:
+        from .formats.evfl import ensure_actor_member, find_action_event, insert_flow
+
+        ask = self._master_sword_query()
+        flow = ensure_actor_member(flow, "PouchSystemActor", "query", "EventQueryIsExistInPouch")
+        query = {"actor": "PouchSystemActor", "query": "EventQueryIsExistInPouch", "template": ask,
+                 "set": {"Actor": "Weapon_Sword_Master"}}
+        report = []
+        if name == self.PEDESTAL_FLOW:  # the first pull no longer adds the sword
+            idx = find_action_event(flow, *self.POUCH_ACTION, "Actor", "Weapon_Sword_Master")
+            if idx is None:
+                raise KeyError(f"{name}: the step that adds the Master Sword was not found")
+            flow, report = insert_flow(flow, None, [{**query, "cases": {0: "after", 1: "after"}}], before=idx)
+            report.append(f"{name}: Master Sword not given by the pedestal (shuffled)")
+        if self.master_sword == "required":  # no sword, no pull: the event ends at once
+            entry = "DoorOfTime_Draw" if name == self.PEDESTAL_FLOW else name
+            flow, gate_report = insert_flow(flow, entry, [{**query, "cases": {0: "old", 1: None}}])
+            report += gate_report + [f"{entry}: only with the Master Sword"]
+        return flow, report
+
+    def _guard_arrival_master_sword(self, flow: bytes) -> tuple[bytes, list[str]]:
+        """The scene of Link's arrival as an adult makes a Master Sword in his hands, outside the pouch (and it
+        stays there): only if Link has it."""
+        from .formats.evfl import ensure_actor_member, find_action_event, insert_flow
+
+        flow = ensure_actor_member(flow, "PouchSystemActor", "query", "EventQueryIsExistInPouch")
+        idx = find_action_event(flow, "Player_Event", "EventTriggerPlayerRequestCreateDynamicEquipmentNoRelationPouch",
+                                "EquipmentActorName", "Weapon_Sword_Master")
+        if idx is None:
+            raise KeyError(f"{self.ADULT_ARRIVAL_FLOW}: the step that creates the Master Sword was not found")
+        new, report = insert_flow(flow, None, [{"actor": "PouchSystemActor", "query": "EventQueryIsExistInPouch",
+                                                "template": self._master_sword_query(),
+                                                "set": {"Actor": "Weapon_Sword_Master"},
+                                                # not owned: also skips the wait for the sword's creation
+                                                "cases": {0: "old", 1: None}}], before=idx)
+        return new, report + [f"{self.ADULT_ARRIVAL_FLOW}: Master Sword held only if owned"]
+
+    def _guard_era_master_sword(self, flow: bytes) -> tuple[bytes, list[str]]:
+        """The first change to adulthood equips the Master Sword: only if Link has it."""
+        from .formats.evfl import find_action_event, insert_flow
+
+        idx = find_action_event(flow, "GameDataActor", "EventTriggerSetGameDataString64", "Value",
+                                "Weapon_Sword_Master")
+        if idx is None:
+            raise KeyError(f"{self.ERA_FLOW}: the step that equips the Master Sword was not found")
+        new, report = insert_flow(flow, None, [{"actor": "PouchSystemActor", "query": "EventQueryIsExistInPouch",
+                                                "template": self._master_sword_query(),
+                                                "set": {"Actor": "Weapon_Sword_Master"},
+                                                "cases": {0: "old", 1: "after"}}], before=idx)
+        return new, report + [f"{self.ERA_FLOW}: Master Sword equipped only if owned"]
 
     # The adult rolling Goron (Goron Tunic check): he rolls while the quest SageOfFire is at StopDaruniaJr and gives the
     # tunic once stopped with a bomb (SageOfFire: Step01_..._BombHit, then Step02_DaruniaJr_FirstTalk, whose gift is

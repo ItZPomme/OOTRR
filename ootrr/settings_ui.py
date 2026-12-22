@@ -30,7 +30,7 @@ PAGES: list[tuple[str, list[str]]] = [
     ("Minigames", ["cucco_count", "big_poe_count", "short_memory_game", "easy_fishing", "skulltula_max_reward",
                   "skulltula_reward_100", "dampe_single_race"]),
     ("Logic", ["logic", "logic_lens_required", "accessibility", "hints", "ignore_b_on_choices",
-               "chest_appearance"]),
+               "chest_appearance", "shuffle_master_sword", "swordless_adult"]),
 ]
 MAX_ROWS = 8
 
@@ -180,6 +180,11 @@ APP_TEXTS: dict[str, tuple[str, str, dict[str, str]]] = {
                               "seed: you own their stone or medallion and nothing useful is hidden inside. Deku "
                               "Tree: the forest exit is open. Water Temple: Lake Hylia is full.",
                               {"0": "None", "random": "Random"}),
+    # PC-only: the era-change and Door of Time scripts (the native menu's mod is built once and has no row)
+    "shuffle_master_sword": ("Shuffle Master Sword", "The Master Sword is in a chest somewhere: find it to become an "
+                             "adult at the Temple of Time.", {}),
+    "swordless_adult": ("Swordless Adult", "With Shuffle Master Sword: become an adult without it, with no sword. "
+                        "It is still needed to beat Ganon.", {}),
     "accessibility": ("Accessibility", "All: every location can be reached. Beatable: only Ganon has to be "
                       "reachable, some items may be locked away.", {"all": "All", "beatable": "Beatable"}),
 }
@@ -214,6 +219,8 @@ def enabled(name: str, values: dict[str, Any]) -> bool:
     """False when the setting has no effect with the other values (row greyed out)."""
     if name in CONDITION_OF:
         return values[CONDITION_OF[name]] in BRIDGE_MAX
+    if name == "swordless_adult":
+        return bool(values["shuffle_master_sword"])
     if name == "scrub_prices":
         return bool(values["shuffle_scrubs"])
     return True

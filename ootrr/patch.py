@@ -124,6 +124,9 @@ def build_patch(world: World, result: Result, seed_hash: str, remote_chains: boo
         "song_gives": world.song_gives(result.placements),
         "fast_songs": world.fast_songs(result.placements),
         "ocarina_guard": not world.settings.get("shuffle_ocarinas"),
+        # shuffle_master_sword: None = the game gives it; "required" = the pedestal waits for it; "swordless"
+        "master_sword": (None if not world.master_sword_shuffled()
+                         else "swordless" if world.swordless_adult() else "required"),
         "saria_quiet": world.settings.get("skip_cutscenes") == "safe",
         "start_warp": _start_warp(world),
         "logic_patches": world.logic_patches(),

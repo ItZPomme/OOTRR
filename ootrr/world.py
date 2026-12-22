@@ -108,6 +108,18 @@ TRIAL_FLAGS: dict[str, bool | int] = {
 # barriers down, go up the tower (Step03, the six areas to cleanse, is set by the scene that shows the barrier)
 TRIAL_QUEST_STEP = {"Defeat_Ganon": {"Step02": "Step04"}}
 ADULT_START_ITEMS = ("Weapon_Sword_Master",)
+# setting shuffle_master_sword: the sword is a pouch item like any other, only ever placed in a chest
+MASTER_SWORD = "Weapon_Sword_Master"
+# held up out of a chest, the weapon actor covers Link's face: it has no get-demo offset, unlike the sword items
+# (Item_Sword_Kokiri: 0.2 up, Item_Sword_Biggoron: 0.4)
+MASTER_SWORD_PARAM = "Component/PouchContentParam/Weapon_Sword_Master.game__component__PouchContentParam.bgyml"
+MASTER_SWORD_DEMO_OFFSET = {"X": 0.0, "Y": 0.2, "Z": 0.0}
+# it also has no held pose (the blade points at the camera): it takes the Kokiri Sword item's (tilted, tip down to the
+# left; same bones). The AI commands of Item_Common only play in the get window, not on the sword Link wields
+MASTER_SWORD_ACTOR_PARAM = "Actor/Weapon_Sword_Master.engine__actor__ActorParam.bgyml"
+MASTER_SWORD_ANIMATION = "Component/AnimationParam/Weapon_Sword_Master.engine__component__AnimationParam.bgyml"
+MASTER_SWORD_ANIMATIONS = [{"ModelProjectName": "Item_Common_Animation"},
+                           {"ModelProjectName": "Weapon_Sword_Kokiri_Animation"}]
 # start_with_consumables : premier sac plein (10 bâtons, 20 noix). L'ajout à l'inventaire crée l'objet mais
 # laisse son stock à 0 (constaté en jeu) : le stock est l'entier PouchData.<objet>.StockNum
 START_CONSUMABLES = (("Item_DekuStick", 10), ("Item_DekuNut", 20))
@@ -1266,6 +1278,7 @@ class World:
         self.compiler = RuleCompiler(self.logic_items, event_names, helpers_raw, settings, usable)
         try:
             self.compiler.compile_all_helpers()
+            self.adult_weapon = self.compiler.compile("adult_weapon", "swordless adult")  # see search.State.expand
             self._build_regions(regions_raw, extra_locations)
         except RuleError as exc:
             raise DataError(str(exc)) from None
@@ -1792,6 +1805,12 @@ class World:
                     out[i] = (extra.pop(0), None)
             if extra:
                 raise DataError("not enough rupees in the pool for the ground small keys")
+        if self.master_sword_shuffled():  # takes the place of a rupee
+            i = next((i for i, (item, dungeon) in enumerate(out)
+                      if dungeon is None and item.startswith("TBox_Rupee_")), None)
+            if i is None:
+                raise DataError("no rupee in the pool to make room for the Master Sword")
+            out[i] = (MASTER_SWORD, None)
         level = ICE_TRAP_LEVELS.get(self.settings.get("ice_traps"))
         if level:
             traps = sum(item == ICE_TRAP for item, _ in out)
@@ -1892,7 +1911,8 @@ class World:
             # comme Market_Child_Field_ChildToAdult (l'âge suit ce drapeau et la carte d'arrivée)
             flags[ADULT_FLAG] = False
             # the sword the intro adds to the pouch (ADULT_START_ITEMS) is not equipped by the add
-            flags["PlayerStatus.EquipWeapon"] = ADULT_START_ITEMS[0]
+            if not self.master_sword_shuffled():  # otherwise a swordless adult start
+                flags["PlayerStatus.EquipWeapon"] = ADULT_START_ITEMS[0]
         if self.settings.get("open_door_of_time"):
             # posés par le jeu quand la porte s'ouvre (événement DoorOfTime_OpenDoor)
             flags["Market_Child_TimeTempleDoor_Opened"] = True
@@ -2205,6 +2225,14 @@ class World:
         """Parameters changed inside actor archives: {actor: {inner file: {key: value}}}."""
         out = {SARIA_MEADOW_ACTOR: {SARIA_MEADOW_SPECIAL_PARAM: dict(SARIA_MEADOW_NO_WARP)},
                **entrances_mod.pack_changes(self.entrances)}  # shuffle_dungeon_entrances: the Deku Tree's mouth
+        if self.master_sword_shuffled():
+            out[MASTER_SWORD] = {
+                MASTER_SWORD_PARAM: {"GetDemoOffsetPos": dict(MASTER_SWORD_DEMO_OFFSET)},
+                MASTER_SWORD_ANIMATION: {
+                    "__copy_from": "Component/AnimationParam/Weapon_Sword_070.engine__component__AnimationParam.bgyml",
+                    "AnimationResources": [dict(r) for r in MASTER_SWORD_ANIMATIONS]},
+                MASTER_SWORD_ACTOR_PARAM: {"Components": {"__merge": {
+                    "ASRef": "?AS/Item_Common.root.asb", "AnimationRef": "?" + MASTER_SWORD_ANIMATION}}}}
         if self.settings.get("easy_fishing"):
             out[FISHING_FISH_ACTOR] = {FISHING_FISH_PARAM: fishing_fish_changes()}
         if self.settings.get("ice_traps", "off") != "off":
@@ -2221,6 +2249,15 @@ class World:
 
     def extra_pickups(self) -> dict[str, str]:
         return {}
+
+    def master_sword_shuffled(self) -> bool:
+        """The Master Sword is in the item pool: helpers.json master_sword_shuffled (an adult start without
+        swordless_adult still gives it)."""
+        return bool(self.settings.get("shuffle_master_sword")
+                    and (self.settings.get("swordless_adult") or self.settings.get("starting_age") != "adult"))
+
+    def swordless_adult(self) -> bool:
+        return bool(self.settings.get("shuffle_master_sword") and self.settings.get("swordless_adult"))
 
     def free_return_to_child(self) -> bool:
         return bool(self.settings.get("free_time_travel"))
@@ -2244,7 +2281,7 @@ class World:
     def start_items(self, placements: dict[str, str] | None = None) -> list[str]:
         """Objets ajoutés à l'inventaire dès la nouvelle partie (action insérée dans l'intro)."""
         items = [(placements or {}).get(name, self.locations[name].vanilla) for name in self._start_location_names()]
-        if self.settings.get("starting_age") == "adult":
+        if self.settings.get("starting_age") == "adult" and not self.master_sword_shuffled():
             items += list(ADULT_START_ITEMS)
         if self.settings.get("start_with_consumables"):
             items += list(START_CONSUMABLE_BAGS) + [name for name, _ in START_CONSUMABLES]
@@ -2257,11 +2294,14 @@ class World:
         par sa scène d'arrivée (EventTriggerOpenLocationUI) quand IsShowLocationUIFirstTimeInDemo est
         vrai ; la scène étant marquée vue, le lieu resterait « ??? ». Champ mis à faux : le jeu le
         découvre à la première entrée (validé en jeu : sans ce champ, carte de l'Arbre Mojo absente)."""
-        if self.settings.get("skip_cutscenes") != "safe":
-            return {}
-        rows = romfs_locations if romfs_locations is not None else LOCATIONS_SHOWN_IN_DEMO
-        return {"Location": {f"Work/Location/{name}.game__location__Location.gyml":
-                             {"IsShowLocationUIFirstTimeInDemo": False} for name in rows}}
+        out: dict[str, dict[str, dict]] = {}
+        if self.master_sword_shuffled():  # the held pose's animations are loaded with the actor (pack_changes)
+            out["ActorInfo"] = {MASTER_SWORD: {"AnimationResources": [dict(r) for r in MASTER_SWORD_ANIMATIONS]}}
+        if self.settings.get("skip_cutscenes") == "safe":
+            rows = romfs_locations if romfs_locations is not None else LOCATIONS_SHOWN_IN_DEMO
+            out["Location"] = {f"Work/Location/{name}.game__location__Location.gyml":
+                               {"IsShowLocationUIFirstTimeInDemo": False} for name in rows}
+        return out
 
     def event_skips(self) -> dict[str, list[str]]:
         """Étapes d'événements à sauter : scènes jouées sans condition (ex. l'introduction), et
@@ -2337,6 +2377,8 @@ class World:
         """Contraintes d'emplacement : objets au sol limités, emplacements incertains sans progression."""
         if item == ICE_TRAP:
             return loc.trap_ok
+        if item == MASTER_SWORD and not loc.is_chest:
+            return False
         key = self._can_hold_key(item, loc)
         if key is not None:
             return key and not (loc.no_progression and self.is_progression(item))

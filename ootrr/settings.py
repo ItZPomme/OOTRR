@@ -263,6 +263,13 @@ SETTINGS: dict[str, tuple[Any, Any, str]] = {
                        "Bosses shuffled between the eight boss rooms: a boss door may hold another dungeon's boss, "
                        "if the age getting there can beat it. The heart, the reward and the way out are those of the "
                        "door's dungeon"),
+    # PC-built mod only (era-change and Door of Time scripts); added last, see small_keys
+    "shuffle_master_sword": (False, bool,
+                             "Master Sword shuffled: it is placed in a chest, and child Link can only become an adult "
+                             "once he has found it (an adult start still gives it, unless swordless_adult)"),
+    "swordless_adult": (False, bool,
+                        "With shuffle_master_sword: Link can become an adult without the Master Sword, and then has "
+                        "no sword until he finds it (still needed for Ganon). Needs shuffle_master_sword"),
 }
 # settings that are a condition with a count: {condition: count setting}; the count's limit per condition
 COUNT_SETTINGS = {"bridge": "bridge_count", "ganon_boss_key": "ganon_boss_key_count"}

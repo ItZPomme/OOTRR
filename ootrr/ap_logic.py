@@ -50,6 +50,8 @@ NOT_OPTIONS = {
     "start_with": "",  # Archipelago's own start_inventory option
     "precompleted_mask": 0,  # internal, drawn by starting.resolve from precompleted_dungeons
     "free_time_travel": True,  # see "Time travel" above
+    "shuffle_master_sword": False,  # not supported yet: the APWorld has its own region search
+    "swordless_adult": False,
     "key_locations": "ground",  # not a choice any more (settings_ui.FORCED)
     "skip_cutscenes": "safe",  # not a choice any more (settings_ui.FORCED)
 }

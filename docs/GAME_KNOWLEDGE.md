@@ -1277,6 +1277,27 @@ Navi's short lines ("You OK?" after a fall: `Near_18`, `Return000`) are balloons
 
 ## Door of Time, sword, time travel
 
+- **Master Sword shuffled** (settings `shuffle_master_sword`, `swordless_adult`). Without `swordless_adult`: chest gift, refusing pedestal and adulthood **[game]** 2026-12-22
+  (Longshot); the swordless mode: adulthood **[game]** (below), the rest **[files]**. The
+  pedestal's two `EventRequestActor`s (`Market_Child_Static`) run `DoorOfTime:DoorOfTime_Draw` (EventSetting
+  `Market_Child_DoorOfTime_Draw`) and `Market_Child_Field_ChildToAdult`. The mod asks the pouch for
+  `Weapon_Sword_Master` at both starts (none: the event ends, no message), skips the add of
+  `DoorOfTime:SageRoom_MeetGanondorf`, and only lets `ReplaceEquipmentForEraChange` equip it when owned. Chests hold
+  `Weapon_Sword_Master` directly (no `Item_Sword_Master` exists; the pouch actor has its name and get messages). The
+  sword stays visible in the pedestal and in the scenes. Held up out of the chest, the weapon covered Link's face
+  **[game]**: its `PouchContentParam` now has `GetDemoOffsetPos` Y 0.2, as the Kokiri Sword item, and it pointed at the
+  camera: weapon actors have no held pose. It now takes the item's (`ASRef` `Item_Common`, animations
+  `Item_Common_Animation` + `Weapon_Sword_Kokiri_Animation`, also in its `ActorInfo` row: Skl_Root rotation and 1.05
+  scale, the two models share the bone names). Pose in the get window **[game]** 2026-12-22; the sword wielded by
+  adult Link with this change is not checked yet.
+  **Arrival scene** `Dm_TimeTemple_0085` (first adulthood, no Silver Gauntlets): its `other` entry makes a
+  `Weapon_Sword_Master` in Link's hands outside the pouch
+  (`EventTriggerPlayerRequestCreateDynamicEquipmentNoRelationPouch`), which stayed after the scene: swordless adult
+  Link held a sword absent from the inventory **[game]** 2026-12-22. That step now asks the pouch first
+  (`_guard_arrival_master_sword`): swordless arrival **[game]** 2026-12-22. `Dm_SY_BancChangeArrive`
+  (`KakarikoVillage_Arrive`, Biggoron timer) and `AllSage` (Light Arrows scene) create a static Master Sword too; not
+  guarded, not checked.
+
 - Quest `DoorOfTime` = GameData Enum without a known name, hash `931730378` (NotReady, Ready, Step01… Step06,
   Complete). The door (module `Market_Common_f252`) is open if the step is **≥ Step06**.
   `Market_Child_TimeTempleDoor_Opened` only skips the animation **[game]**.

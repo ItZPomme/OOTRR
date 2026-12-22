@@ -58,7 +58,12 @@ class State:
             reached = self.reached[age]
             stack = list(reached)
             while stack:
-                for ex in regions[stack.pop()].exits:
+                region = regions[stack.pop()]
+                for ex in region.exits:
+                    # a swordless adult only goes into a dungeon with a weapon (helpers.json adult_weapon)
+                    if (age == "adult" and not region.dungeon and regions[ex.target].dungeon
+                            and not self._check(self.world.adult_weapon, age)):
+                        continue
                     if ex.target not in reached and self._check(ex.rule, age):
                         reached.add(ex.target)
                         stack.append(ex.target)

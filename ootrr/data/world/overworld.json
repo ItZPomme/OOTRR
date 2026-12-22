@@ -14,7 +14,7 @@
         "Links Pocket": {"kind": "reward", "rule": "True", "vanilla": "Item_Medal_Light"}
       },
       "events": {
-        "Time_Travel": "True"
+        "Time_Travel": "can_become_adult"
       },
       "exits": {
         "Temple of Time": "True"
