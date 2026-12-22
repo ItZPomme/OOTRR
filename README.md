@@ -125,8 +125,8 @@ Gerudo Fortress. A set plays another one's streams in order: its layers get the 
 has fewer), so a rich theme given to a one-file place plays only its main layer. Fight themes trade among themselves.
 Not moved: jingles and cutscene music.
 **No battle music**: in the Music tab, set *Enemy battle* to *Off*, or `--music-theme BGM_EnemyBattle=off`: fighting an
-enemy no longer changes the music (mini-boss and boss themes stay). Lon Lon Ranch and this option are **verified in the
-files**, to validate in game. The mod grows by about 250 MB. Command
+enemy no longer changes the music (mini-boss and boss themes stay). Lon Lon Ranch and this option are **validated in
+game**. The mod grows by about 250 MB. Command
 line, and in the app's **Music** tab (a list of zones: click one to pick Random, Original or another zone's song; the
 choices are saved with the app and also used by multiworld and Archipelago builds).
 **Custom songs**: the tab's *Files…* and *Folder…* buttons take `.bwav` files (the game's stream format: stereo

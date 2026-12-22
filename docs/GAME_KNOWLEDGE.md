@@ -1751,10 +1751,10 @@ frozen with his gift, Ice Cavern reached over the kept ice sheet, lake still ful
   `SuspendSettings` (likewise `L_Sub_NormalBattle`, a silence). The Hyrule Field graph has its own battle sections, taken
   by a condition comparing a state with `"Battle"` (one `ConditionBin`, shared by the switches). Music choice
   `BGM_EnemyBattle=off` retargets the suspensions to a name that is no layer, silences the stream and makes the field's
-  condition compare with a state that never comes (`music.disable_battle`). **To validate in game.**
+  condition compare with a state that never comes (`music.disable_battle`). **Validated in game** (2026-12-22).
 - **Lon Lon Ranch** (2026-12-22) **[files]**: two graphs (`_Child`, `_Adult`) whose Fork runs a Close and a Far copy
   together. Shuffled like the field: every Asset node plays one stream of the entry (`Close_02` / `Adult_02`). Malon's
-  voice (`BGM_LonLonRanch_Vocal_*`, mono) is left as is. **To validate in game.**
+  voice (`BGM_LonLonRanch_Vocal_*`, mono) is left as is. **Validated in game** (2026-12-22).
 
 ### N64 music engine: how the console plays a sequence (2026-12-21)
 

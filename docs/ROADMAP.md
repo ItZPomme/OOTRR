@@ -138,8 +138,8 @@ Bugs and improvements found during test sessions. Tick when fixed **and** valida
   (2026-12-21, after swapping the BARS headers). Custom songs (BWAV import, `tools.bwav_encode`, `tools.n64_to_bwav`)
   **verified in the files, to validate in game**; the N64 conversion uses a built-in synthesiser, not the console's
   instruments. To do: a tick
-  box in the app. Lon Lon Ranch in the shuffle and no battle music (`BGM_EnemyBattle=off`): **verified in the files, to
-  validate in game** (2026-12-22). Then **custom music**
+  box in the app. Lon Lon Ranch in the shuffle and no battle music (`BGM_EnemyBattle=off`): **validated in game**
+  (2026-12-22). Then **custom music**
   (encode wav / ogg / mp3 to DSP-ADPCM BWAV with loop points; the silent file of `music.silent` shows how a stream and its
   `BGM_Static.bars` header are built).
 - [ ] Minigames: shuffled rewards (Slingshot, Bow, etc.).
