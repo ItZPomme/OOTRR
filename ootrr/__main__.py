@@ -366,6 +366,9 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
                     from .longshot_profile import install_grant_mod
                     if install_grant_mod(keep_dir.parent):  # received items given by Longshot, not by Navi
                         print("Grant mod (ootrr-grant) installed and switched on")
+                from .longshot_profile import set_keys_mod, wants_keys_mod
+                if set_keys_mod(keep_dir.parent, wants_keys_mod(patch.get("settings") or {})):
+                    print("Keys tab (ootrr-keys) installed and switched on")
         if load_dir is not None:
             test_mod = load_dir / "OoTRR-test"
             dest = load_dir / mod_name

@@ -229,7 +229,8 @@ def enable_control(profile: Path, memory: bool = False) -> bool:
 # ---- the grant mod (Longshot script mod, multiworld / Archipelago) --------------------------------------------------------
 GRANT_MOD = "ootrr-grant"  # lower case on purpose: `enable_mod` only switches `local/OoTRR*` mods off
 GRANT_MOD_ID = f"local/{GRANT_MOD}"
-GRANT_SOURCE = Path(__file__).parent / "data" / "longshot_mod" / GRANT_MOD
+SCRIPT_MODS = Path(__file__).parent / "data" / "longshot_mod"
+GRANT_SOURCE = SCRIPT_MODS / GRANT_MOD
 # granted in profile.json: a permission granted at the game's prompt comes after the content stage, so the mod's flags
 # (content.add) would only exist from the next start [game, 2026-12-15]
 GRANT_PERMISSIONS = ["content.add", "state.read", "state.write", "items.grant", "storage"]
@@ -264,35 +265,76 @@ def install_grant_mod(profile: Path) -> bool:
     """Copies the grant mod into the profile (`mods/ootrr-grant`, only the files that changed: Longshot reloads a mod
     whose files change) and lists it on, with its permissions granted. It gives received items through Longshot's own
     `items.grant` instead of Navi's way-back event. False when the profile's list cannot be read or written."""
-    dest = profile / "mods" / GRANT_MOD
     try:
-        for src in GRANT_SOURCE.rglob("*"):
-            target = dest / src.relative_to(GRANT_SOURCE)
+        (profile / "mods" / GRANT_MOD / "inbox.json").unlink(missing_ok=True)  # the file mailbox of 0.38 builds
+    except OSError:
+        return False
+    return _install_script_mod(profile, GRANT_MOD, GRANT_PERMISSIONS)
+
+
+def _install_script_mod(profile: Path, name: str, permissions: list[str]) -> bool:
+    """Copies `data/longshot_mod/<name>` into the profile (only the files that changed) and lists it on, with these
+    permissions granted. False when the profile's list cannot be read or written."""
+    source, dest, mod_id = SCRIPT_MODS / name, profile / "mods" / name, f"local/{name}"
+    try:
+        for src in source.rglob("*"):
+            target = dest / src.relative_to(source)
             if src.is_dir():
                 target.mkdir(parents=True, exist_ok=True)
             elif not target.is_file() or target.read_bytes() != src.read_bytes():
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(src, target)
-        (dest / "inbox.json").unlink(missing_ok=True)  # the file mailbox of 0.38 builds
         path = profile / PROFILE_FILE
         data = json.loads(path.read_text(encoding="utf-8-sig"))
         mods = data.setdefault("mods", [])
-        entry = next((m for m in mods if isinstance(m, dict) and m.get("id") == GRANT_MOD_ID), None)
+        entry = next((m for m in mods if isinstance(m, dict) and m.get("id") == mod_id), None)
         if entry is None:
-            entry = {"id": GRANT_MOD_ID, "on": True, "path": f"mods/{GRANT_MOD}"}
+            entry = {"id": mod_id, "on": True, "path": f"mods/{name}"}
             mods.append(entry)
         granted = entry.get("granted") if isinstance(entry.get("granted"), list) else []
-        if entry.get("on") is True and all(p in granted for p in GRANT_PERMISSIONS):
+        if entry.get("on") is True and all(p in granted for p in permissions):
             return True
         entry["on"] = True
         entry.pop("copied", None)
-        entry["granted"] = granted + [p for p in GRANT_PERMISSIONS if p not in granted]
-        tmp = path.with_name(PROFILE_FILE + ".ootrr-tmp")
-        tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        os.replace(tmp, path)
+        entry["granted"] = granted + [p for p in permissions if p not in granted]
+        _write_profile(path, data)
         return True
     except (OSError, ValueError, AttributeError):
         return False
+
+
+def _write_profile(path: Path, data: dict) -> None:
+    tmp = path.with_name(PROFILE_FILE + ".ootrr-tmp")
+    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+
+
+# ---- the keys mod (Longshot script mod: a Keys tab in the pause menu) ----------------------------------------------
+KEYS_MOD = "ootrr-keys"  # lower case, like the grant mod
+KEYS_PERMISSIONS = ["state.read", "ui.pausemenu"]
+
+
+def wants_keys_mod(settings: dict) -> bool:
+    """A seed whose small or boss keys can be found away from their vanilla chest."""
+    shuffled = ("own_dungeon", "any_dungeon", "random")
+    return (settings.get("small_keys") in shuffled or settings.get("boss_keys") in shuffled
+            or settings.get("ganon_boss_key", "boss_keys") not in ("boss_keys", "vanilla", "removed"))
+
+
+def set_keys_mod(profile: Path, wanted: bool) -> bool:
+    """Installs the keys mod, or switches it off (a previous seed's) when not wanted. True when it is now on."""
+    if wanted:
+        return _install_script_mod(profile, KEYS_MOD, KEYS_PERMISSIONS)
+    path = profile / PROFILE_FILE
+    try:
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+        for entry in data.get("mods", []):
+            if isinstance(entry, dict) and entry.get("id") == f"local/{KEYS_MOD}" and entry.get("on", True):
+                entry["on"] = False
+                _write_profile(path, data)
+    except (OSError, ValueError, AttributeError):
+        pass
+    return False
 
 
 def grant_mod_on(profile: Path | None) -> bool:

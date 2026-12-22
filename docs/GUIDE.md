@@ -258,6 +258,11 @@ Ganon's Castle boss key once you enter the castle's main room with `ganon_boss_k
 the key should appear on the dungeon's map screen. Its chest in the tower then holds a seed item.
 Verified in the files, **to validate in game**.
 
+**Keys tab (Longshot 4 only).** When small or boss keys are shuffled, installing the seed also adds the
+`ootrr-keys` Longshot mod: a **Keys** tab in the Select (Minus) menu, after the Map, with every dungeon's small keys
+in hand and whether you own its boss key. A seed with vanilla or removed keys switches it off again. There is no
+such tab on Eden. Validated in game (2026-12-22).
+
 Also PC-only: `skip_trials` ("Skip Trials" on the "World" page). On: the six trials of Ganon's Castle are completed
 from the start, so the barrier around the tower is down and you can go straight up to Ganondorf. The trial rooms can
 still be visited for their chests (and the castle's small key); Light Arrows are still needed for Ganondorf. Validated

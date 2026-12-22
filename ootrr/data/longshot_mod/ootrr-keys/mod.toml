@@ -1,0 +1,14 @@
+#:schema https://longshot.magicbean.dev/schemas/mod.schema.json
+id = "local/ootrr-keys"
+name = "OoTRR keys"
+description = "A Keys tab in the pause menu: the small keys held and the boss key of every dungeon, for OoTRR seeds with shuffled keys."
+version = "0.1.0"
+api = "0.1"
+license = "MIT"
+runtime = "js"
+entry = "src/main.tsx"
+permissions = ["state.read", "ui.pausemenu"]
+multiplayer = "all"
+
+[game]
+builds = ["*"]

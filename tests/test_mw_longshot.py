@@ -1061,6 +1061,38 @@ class GrantModInstallTest(unittest.TestCase):
             self.assertFalse(mods["local/OoTRR"])
 
 
+class KeysModInstallTest(unittest.TestCase):
+    def test_wanted_only_with_shuffled_keys(self):
+        from ootrr.longshot_profile import wants_keys_mod
+        self.assertFalse(wants_keys_mod({}))
+        self.assertFalse(wants_keys_mod({"small_keys": "removed", "boss_keys": "vanilla"}))
+        self.assertTrue(wants_keys_mod({"small_keys": "random"}))
+        self.assertTrue(wants_keys_mod({"boss_keys": "own_dungeon"}))
+        self.assertTrue(wants_keys_mod({"ganon_boss_key": "medallions"}))
+
+    def test_install_then_switch_off(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from ootrr import longshot_profile as lp
+        with tempfile.TemporaryDirectory() as tmp:
+            profile = Path(tmp)
+            (profile / "profile.json").write_text(json.dumps({"mods": []}), encoding="utf-8")
+
+            def entry():
+                mods = json.loads((profile / "profile.json").read_text(encoding="utf-8"))["mods"]
+                return next((m for m in mods if m["id"] == "local/ootrr-keys"), None)
+
+            self.assertFalse(lp.set_keys_mod(profile, False))
+            self.assertIsNone(entry())  # never installed: nothing added
+            self.assertTrue(lp.set_keys_mod(profile, True))
+            self.assertEqual(entry()["granted"], lp.KEYS_PERMISSIONS)
+            for name in ("mod.toml", "src/main.tsx"):
+                self.assertTrue((profile / "mods" / "ootrr-keys" / name).is_file(), name)
+            self.assertFalse(lp.set_keys_mod(profile, False))  # the next seed has vanilla keys
+            self.assertFalse(entry()["on"])
+
+
 if __name__ == "__main__":
     unittest.main()
 

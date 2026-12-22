@@ -2032,6 +2032,15 @@ is not rewritten, so a custom song may sound louder or quieter than the song it 
   `Dm_FireTemple_0010` (`FireTemple_Room02_CreateChain`), `Dm_WaterTemple_0015` (flag only).
 - **Forest Stage sign**: message `EventFlowMsg/SignboardWood:LostWood_001`; a page break is tag (0, 4).
 
+## Keys tab: Longshot mod `ootrr-keys` (2026-12-22)
+- `ootrr/data/longshot_mod/ootrr-keys/` adds a pause tab (`createPausePage`, `{after: "map"}`, permissions
+  `ui.pausemenu` + `state.read`) reading `DungeonInfo.<dungeon>.SmallKeyNum` / `.IsGetBossKey` with `game.flags.get`
+  (struct members are read by their dotted names). `__main__.build_mod` installs it for shuffled keys and switches it
+  off otherwise (`longshot_profile.set_keys_mod`).
+- Checked with `Longshot.exe mod check` and `mod test` (Longshot's fake game, flags set by the test). The tab works in the
+  real game **[game]** (reported 2026-12-22). UI style keys are taffy's: `size: { width, height }`, not `width` / `height` (the mod fails to load).
+- In a test, a tab placed after the Map is opened with `game.menu.openPause({ id: "keys" })`.
+
 ## Chest opening scripts (2026-12-22) **[files]**
 - A chest's opening is its blackboard `GetEventName`: `Dm_SY_TreasureboxSmall` (small), `Dm_SY_Treasurebox` (big:
   camera scene, about 16 s; also the key and multiworld chest events, through `EventTransition`).
