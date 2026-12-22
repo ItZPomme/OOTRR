@@ -2218,6 +2218,15 @@ is not rewritten, so a custom song may sound louder or quieter than the song it 
   alone is enough is not checked (beat a moved boss on a fresh state, then warp). The quest itself is still moved (the
   Forest dungeon's exit completes it).
 
+- **[game]** (2026-12-22) Gohma behind the Water Temple door was not in her room once the Deku Tree quest was complete
+  (Phantom Ganon beaten behind the Deku door): guests read their own dungeon's quest. **[files]** For the six bosses
+  without a `quest` entry, `rewind` in `boss_rooms.json` now takes a complete quest back to the step before the fight
+  at the passage (`OoTRR_BossWasDone_<map>`), and the guest's exit (or the next way into a dungeon from outside) makes
+  it complete again. **[game]** (2026-12-22) Gohma is back in her room behind the Water Temple door with the Deku Tree
+  quest complete beforehand (player). Later the player reported that everything works (after the fight). The quest's restore was not checked in the
+  save, and the other five are not checked; the steps chosen for Morpha and Bongo Bongo are the least
+  certain (their rooms test for an exact step).
+
 ## A dungeon's arrival without its scenes
 
 With every post-boss scene skipped, Barinade's arrival script (`Get_StoneOfWater_Clear`) ran at once, and its map

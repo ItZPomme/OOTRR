@@ -7,8 +7,13 @@
     "map": "InsideTheDekuTree",
     "actor": 7202597688446125475
   },
-  "rooms": {
+  "game_data_steps": {"EventQueryIsGameDataBool": ["DreamBossStage", 407],
+  "EventTriggerSetGameDataBool": ["Dm_SY_BancChange_EscapeDungeon", 217],
+  "EventQueryIsGameDataEnum": ["Dm_SY_BancChangeArrive", 30],
+  "EventTriggerSetGameDataEnum": ["MiniGame_DampeRace", 124]},
+ "rooms": {
     "Deku Tree": {
+      "rewind": {"quest": "Get_StoneOfForest", "step": "MeetBoss"},
       "map": "InsideTheDekuTree",
       "arena": "DreamWorld/GohmaStage",
       "frame": {
@@ -68,6 +73,7 @@
       }
     },
     "Water Temple": {
+      "rewind": {"quest": "SageOfWater", "step": "Step07_1"},
       "map": "WaterTemple",
       "arena": "DreamWorld/MorphaStage",
       "frame": {
@@ -157,6 +163,7 @@
       }
     },
     "Dodongos Cavern": {
+      "rewind": {"quest": "Get_StoneOfFire", "step": "DungeonStart"},
       "map": "DodongoCavern",
       "arena": "DreamWorld/DodongoStage",
       "frame": {
@@ -233,6 +240,7 @@
       }
     },
     "Forest Temple": {
+      "rewind": {"quest": "SageOfForest", "step": "Step06"},
       "map": "ForestTemple",
       "arena": "DreamWorld/PhantomGanonStage",
       "frame": {
@@ -317,6 +325,7 @@
       }
     },
     "Fire Temple": {
+      "rewind": {"quest": "SageOfFire", "step": "GetBossKey"},
       "map": "FireTemple",
       "arena": "DreamWorld/VolvagiaStage",
       "frame": {
@@ -410,6 +419,7 @@
       }
     },
     "Shadow Temple": {
+      "rewind": {"quest": "SageOfShadow", "step": "BeforeBossRoom"},
       "map": "ShadowTemple",
       "arena": "DreamWorld/BongoBongoStage",
       "frame": {

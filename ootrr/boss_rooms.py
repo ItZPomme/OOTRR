@@ -81,7 +81,8 @@ def flags(mapping: dict[str, str]) -> list[str]:
     rooms = data()["rooms"]
     return sorted({visit_flag(rooms[name]["map"]) for pair in moved_doors(mapping) for name in pair}
                   | {wait_flag(rooms[guest]) for _, guest in moved_doors(mapping) if "start" in rooms[guest]}
-                  | {flag for room in _quest_rooms(mapping) for flag in _fight_flags(room)})
+                  | {flag for room in _quest_rooms(mapping) for flag in _fight_flags(room)}
+                  | {done_flag(room) for room in _rewound_rooms(mapping)})
 
 
 def passage_name(guest: str) -> str:
@@ -119,6 +120,46 @@ def _quest_rooms(mapping: dict[str, str]) -> list[dict]:
     """The guests' rooms whose boss, way out and heart follow their own dungeon's quest."""
     rooms = data()["rooms"]
     return [rooms[guest] for _, guest in moved_doors(mapping) if "quest" in rooms[guest]]
+
+
+def done_flag(room: dict) -> str:
+    """Saved flag: the quest of `room`'s own dungeon was complete when its boss was gone to from another door, and is
+    to be complete again after the fight."""
+    return f"OoTRR_BossWasDone_{room['map']}"
+
+
+def _rewound_rooms(mapping: dict[str, str]) -> list[dict]:
+    """The guests' rooms whose own dungeon's quest is taken back to before the fight while their boss is met."""
+    rooms = data()["rooms"]
+    return [rooms[guest] for _, guest in moved_doors(mapping) if "rewind" in rooms[guest]]
+
+
+def _game_data_step(files: _Files, flow: bytes, kind: str, name: str, sets: dict) -> tuple[bytes, dict]:
+    """A GameDataActor step (`kind` "query" or "action") for `flow`, its parameters copied from a game script."""
+    source, event = data()["game_data_steps"][name]
+    src = files.builder.codec.decompress(files.builder.romfs / "Event" / "EventFlow" / f"{source}.bfevfl.zs")
+    flow = evfl.ensure_actor_member(flow, "GameDataActor", kind, name)
+    return flow, {"actor": "GameDataActor", kind: name, "template": (src, evfl.event_params(src, event)), "set": sets}
+
+
+def _rewind_nodes(files: _Files, flow: bytes, room: dict, at: int, after, leaving: bool) -> tuple[bytes, list[dict]]:
+    """Three nodes from index `at`, going on at `after`. A boss whose own dungeon was finished behind another door is
+    not in his room (seen in game with Gohma): on the way in, a complete quest goes back to the step before the fight
+    and is remembered; `leaving`, a remembered one is complete again."""
+    quest = f"Step_{room['rewind']['quest']}"
+    if leaving:
+        ask = ("EventQueryIsGameDataBool", {"GameDataName": done_flag(room)})
+        first = ("EventTriggerSetGameDataEnum", {"GameDataName": quest, "Value": "Complete"})
+        then = ("EventTriggerSetGameDataBool", {"GameDataName": done_flag(room), "Value": 0})
+    else:
+        ask = ("EventQueryIsGameDataEnum", {"GameDataName": quest, "Value": "Complete"})
+        first = ("EventTriggerSetGameDataBool", {"GameDataName": done_flag(room), "Value": 1})
+        then = ("EventTriggerSetGameDataEnum", {"GameDataName": quest, "Value": room["rewind"]["step"]})
+    flow, query = _game_data_step(files, flow, "query", *ask)
+    flow, one = _game_data_step(files, flow, "action", *first)
+    flow, two = _game_data_step(files, flow, "action", *then)
+    # case 0: true
+    return flow, [dict(query, cases={0: at + 1, 1: after}), dict(one, next=at + 2), dict(two, next=after)]
 
 
 def bool_exps(mapping: dict[str, str]) -> dict[str, list[tuple]]:
@@ -259,7 +300,7 @@ def write(builder, mapping: dict[str, str], out_romfs: Path) -> list[str]:
         if "shutter" in door:
             _write_shutter(files, door, boss)
         else:
-            _write_passage(files, passage_name(guest_name), passage_flags(boss, door["map"]))
+            _write_passage(files, passage_name(guest_name), passage_flags(boss, door["map"]), boss)
         _write_door(files, door, boss, passage_name(guest_name))
         _write_entry(files, boss)
         if "start" in boss:
@@ -307,7 +348,7 @@ def _write_open_warps(files: _Files) -> None:
     files.write(rel, raw, write_byml(root, byml_version(raw)))
 
 
-def _write_passage(files: _Files, name: str, values: list[tuple[str, int]]) -> None:
+def _write_passage(files: _Files, name: str, values: list[tuple[str, int]], boss: dict | None = None) -> None:
     """The dungeon doors' own script under another name, setting these flags first (passage_flags: the map entered shows
     its own room, the map left shows the room behind its door again)."""
     folder = files.builder.romfs / "Event" / "EventFlow"
@@ -321,6 +362,10 @@ def _write_passage(files: _Files, name: str, values: list[tuple[str, int]]) -> N
               "set": {"GameDataName": flag, "Value": value}} for flag, value in values]
     for i, step in enumerate(steps):
         step["next"] = i + 1 if i + 1 < len(steps) else "old"
+    if boss and "rewind" in boss:
+        steps[-1]["next"] = len(steps)
+        flow, rewind = _rewind_nodes(files, flow, boss, len(steps), "old", leaving=False)
+        steps += rewind
     if steps:
         flow, _ = evfl.insert_flow(flow, PASSAGE_ENTRY, steps)
     restbl = files.builder.restbl
@@ -340,6 +385,7 @@ def _write_visits_end(files: _Files, mapping: dict[str, str]) -> None:
     template = (setter, evfl.find_action(setter, *action))
     rooms = data()["rooms"]
     visits = sorted({visit_flag(rooms[name]["map"]) for pair in moved_doors(mapping) for name in pair})
+    rewound = _rewound_rooms(mapping)
     for name, entries in GO_ENTRIES.items():
         rel = f"Event/EventFlow/{name}.bfevfl.zs"
         old = files.read(rel)
@@ -349,6 +395,9 @@ def _write_visits_end(files: _Files, mapping: dict[str, str]) -> None:
                       "set": {"GameDataName": flag, "Value": 0}, "next": i + 1 if i + 1 < len(visits) else "old"}
                      for i, flag in enumerate(visits)]
             flow, _ = evfl.insert_flow(flow, entry, steps)
+            for room in rewound:
+                flow, rewind = _rewind_nodes(files, flow, room, 0, "old", leaving=True)
+                flow, _ = evfl.insert_flow(flow, entry, rewind)
         files.write(rel, old, flow)
 
 
@@ -377,11 +426,14 @@ def _write_shutter(files: _Files, door: dict, boss: dict) -> None:
                    "template": (setter, evfl.find_action(setter, *set_bool)),
                    "set": {"GameDataName": flag, "Value": value}}
                   for flag, value in passage_flags(boss, door["map"])]
+        for i, step in enumerate(steps):
+            step["next"] = i + 1
+        if "rewind" in boss:
+            flow, rewind = _rewind_nodes(files, flow, boss, len(steps), len(steps) + 3, leaving=False)
+            steps += rewind
         steps.append({"actor": change[0], "action": change[1], "template": (leaver, evfl.event_params(leaver, LEAVE_TEMPLATE[1])),
                       "set": {"NextBanc": boss["map"], "NextStartPos": boss["entry"]["name"],
-                             "BootEventName": ""}})
-        for i, step in enumerate(steps):
-            step["next"] = i + 1 if i + 1 < len(steps) else None
+                             "BootEventName": ""}, "next": None})
         if "at" in spec:  # a door whose script is not a plain sequence: the passage goes in front of its step `at`
             flow, _ = evfl.insert_flow(flow, None, steps, before=spec["at"])
         else:
@@ -821,7 +873,15 @@ def _write_exit(files: _Files, ends: dict[str, tuple[str, str]], guest: str, exi
                 "template": (setter, evfl.find_action(setter, *set_bool)),
                 "set": {"GameDataName": visit_flag(data()["rooms"][guest]["map"]), "Value": 0}}
 
+    def quest_back() -> None:
+        nonlocal flow
+        room = data()["rooms"][guest]
+        if "rewind" in room:
+            flow, back = _rewind_nodes(files, flow, room, len(nodes), len(nodes) + 3, leaving=True)
+            nodes.extend(back)
+
     nodes.append(visit_over(len(nodes)))
+    quest_back()
     sages = effects.get("all_sages")
     if sages:  # the Temple of Time's count of sages, as the arrival scene moves it
         at = len(nodes)
@@ -835,7 +895,8 @@ def _write_exit(files: _Files, ends: dict[str, tuple[str, str]], guest: str, exi
     nodes += ending(end, arrival_name(guest))  # Navi names the reward there
     plain = len(nodes)
     nodes.append(visit_over(plain))
-    nodes += ending(plain + 1, "")
+    quest_back()
+    nodes += ending(len(nodes), "")
     nodes[0]["cases"] = {0: plain, 1: 1}
     first = evfl._flowchart_full(flow)["n_events"]
     before, *others = befores(exit_)

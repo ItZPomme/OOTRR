@@ -140,7 +140,7 @@ class BossRooms(unittest.TestCase):
     def test_only_the_listed_pairs(self):
         boss_rooms.check({"Deku Tree": "Water Temple", "Fire Temple": "Fire Temple"})
         boss_rooms.check({"Deku Tree": "Water Temple", "Water Temple": "Deku Tree"})
-        self.assertEqual(len(boss_rooms.flags({"Deku Tree": "Water Temple", "Water Temple": "Deku Tree"})), 2)
+        self.assertEqual(len(boss_rooms.flags({"Deku Tree": "Water Temple", "Water Temple": "Deku Tree"})), 4)  # visited, and quest done
         boss_rooms.check({"Fire Temple": "Water Temple", "Water Temple": "Fire Temple"})
         boss_rooms.check({"Spirit Temple": "Water Temple", "Water Temple": "Spirit Temple"})
         boss_rooms.check({"Deku Tree": "Jabu Jabus Belly", "Jabu Jabus Belly": "Deku Tree"})
