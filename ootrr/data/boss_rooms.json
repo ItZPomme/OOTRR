@@ -359,6 +359,7 @@
           }
         }
       },
+      "beside": [[-40.0, 105.0, 24.6, 6.0]],
       "not_copied": [
         "Land_FireTemple_02_Wall_Frame_A_01",
         "Land_FireTemple_26_Gate_A_01"

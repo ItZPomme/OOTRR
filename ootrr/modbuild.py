@@ -840,6 +840,8 @@ class ModBuilder:
             raise ValueError(f"{self.RETURN_BASE}: {len(entries)} entry points for {len(graphs)} questions")
         setting, analyzed = {}, {}
         for entry, (maps, nodes) in zip(entries, graphs):
+            if self.boss_rooms and maps[0] in edit["dungeons"]:  # before the well: its guard sits in front of the warps
+                flow = boss_rooms.navi_return(self, out_romfs, flow, maps[0], nodes, edit["dungeons"])
             self._guard_well_returns(nodes, (query_src, query), (raw, boss_query), quest_reset)
             flow, _ = insert_flow(flow, entry, nodes)
             if mw_item_actions:

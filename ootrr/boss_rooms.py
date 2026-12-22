@@ -162,6 +162,58 @@ def _rewind_nodes(files: _Files, flow: bytes, room: dict, at: int, after, leavin
     return flow, [dict(query, cases={0: at + 1, 1: after}), dict(one, next=at + 2), dict(two, next=after)]
 
 
+def navi_return(builder, out_romfs: Path, flow: bytes, game: str, nodes: list[dict],
+                entrances: dict[str, str]) -> bytes:
+    """The way back asked from the map `game` when it also holds a boss met behind another door (edits `nodes`, returns
+    the script). During such a visit, "dungeon entrance" is the entrance of the door's dungeon, not of the boss's (seen
+    in game: Link was taken into a dungeon he never entered, then a black screen leaving it). Every way out also ends
+    the visit, as going into a dungeon from outside does (_write_visits_end)."""
+    rooms = data()["rooms"]
+    pair = next(((door, guest) for door, guest in moved_doors(builder.boss_rooms) if rooms[guest]["map"] == game), None)
+    if pair is None:
+        return flow
+    door, guest = (rooms[name] for name in pair)
+    files = _Files(builder, out_romfs)
+    warps = [i for i, node in enumerate(nodes) if node.get("action") == "EventReserveBancChange"]
+    entrance = next(i for i in warps if nodes[i]["set"]["NextBanc"] == game)
+
+    def leave(warp: int) -> int:
+        """Nodes that end the visit, then go on to the node `warp`; returns where they start."""
+        nonlocal flow
+        start = len(nodes)
+        for name in sorted({visit_flag(door["map"]), visit_flag(guest["map"])}):
+            flow, step = _game_data_step(files, flow, "action", "EventTriggerSetGameDataBool",
+                                         {"GameDataName": name, "Value": 0})
+            nodes.append(dict(step, next=len(nodes) + 1))
+        if "rewind" in guest:
+            flow, rewind = _rewind_nodes(files, flow, guest, len(nodes), warp, leaving=True)
+            nodes.extend(rewind)
+        else:
+            nodes[-1]["next"] = warp
+        return start
+
+    def redirect(old: int, new: int, count: int) -> None:
+        for node in nodes[:count]:
+            if node.get("next") == old and isinstance(node.get("next"), int):
+                node["next"] = new
+            if "cases" in node:
+                node["cases"] = {value: new if target == old else target for value, target in node["cases"].items()}
+
+    original = len(nodes)
+    for warp in warps:
+        if warp != entrance:
+            redirect(warp, leave(warp), original)
+    ask = len(nodes)
+    flow, query = _game_data_step(files, flow, "query", "EventQueryIsGameDataBool",
+                                  {"GameDataName": visit_flag(guest["map"])})
+    nodes.append(dict(query, cases={}))
+    redirect(entrance, ask, original)
+    back = len(nodes)
+    nodes.append(dict(nodes[entrance], set={"NextBanc": door["map"], "NextStartPos": entrances[door["map"]]}))
+    nodes[ask]["cases"] = {0: leave(back), 1: entrance}  # case 0: true
+    return flow
+
+
 def bool_exps(mapping: dict[str, str]) -> dict[str, list[tuple]]:
     """The conditions such a room reads instead of its quest's: while it is visited from another door, the state of
     this fight (no `flag`: always true); otherwise the quest's own condition."""
@@ -458,8 +510,11 @@ def _key(actor) -> tuple:
 
 def _behind(room: dict, actor) -> bool:
     """Whether a model stands behind the boss door. The standalone stages also hold the rooms before the door (Jabu-Jabu,
-    Fire and Spirit Temples). `front`: models of the boss room itself whose origin is before the door."""
-    x, _, z = (float(v) for v in actor.get("Translate", [0, 0, 0]))
+    Fire and Spirit Temples). `front`: models of the boss room itself whose origin is before the door. `beside`
+    ([x, y, z, radius]): another room that reaches past the door's plane, whose models stay as they are."""
+    x, y, z = (float(v) for v in actor.get("Translate", [0, 0, 0]))
+    if any(math.dist((x, y, z), spot[:3]) <= spot[3] for spot in room.get("beside", ())):
+        return False
     frame, yaw = room["frame"]["pos"], math.radians(room["frame"]["yaw"])
     ahead = (x - frame[0]) * math.sin(yaw) + (z - frame[2]) * math.cos(yaw)
     return ahead >= -0.5 or actor["Gyaml"] in room.get("front", ())

@@ -101,9 +101,13 @@ def _shop_changes(patch: dict, romfs: Path, changes: dict[int, dict], pickups: d
     places: list[dict] = []
     own_sold: list[dict] = []  # the places that are not a chain's: marked sold after a purchase
     sold_flags: dict[str, str] = {}
+    price_of = shops_mod.same_item_prices(
+        [(c["location"].rsplit(" Item ", 1)[0],
+          tuple(chains[c["item"]]) if c["item"] in chains else (c.get("remote") or {}).get("actor", c["item"]),
+          shop_price(settings, int(patch.get("seed", 0)), c["index"], c["price"])) for c in locs])
     for k, loc in enumerate(locs):
         shop = loc["location"].rsplit(" Item ", 1)[0]
-        price = shop_price(settings, int(patch.get("seed", 0)), loc["index"], loc["price"])
+        price = price_of[k]
         hashes = [int(h) for h in loc["hashes"] if int(h) not in removed]
         if loc["item"] in chains:  # one article per step (shop_levels)
             places.append({"place": k, "location": loc["location"], "shop": shop, "slot": slot_of[loc["location"]],

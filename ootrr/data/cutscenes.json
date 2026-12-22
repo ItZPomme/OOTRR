@@ -65,8 +65,17 @@
   "Dm_ZoraFountain_0040",
   "Dm_Zora_0020"
  ],
- "_event_skips": "Scenes played without checking the 'already seen' flag: the step that plays them is skipped in the given event (e.g. tapestry narration and Navi's wake-up at the start). '#N' = step number N (OpeningEvent #28: camera placed for the wake-up scene, which would stay far from Link).",
+ "_event_skips": "Npc_Goron_*_Adult: the freed Fire Temple Goron's fade and leaving scene (the line stays, or nothing answers Talk); the Delete flag is still set. Scenes played without checking the 'already seen' flag: the step that plays them is skipped in the given event (e.g. tapestry narration and Navi's wake-up at the start). '#N' = step number N (OpeningEvent #28: camera placed for the wake-up scene, which would stay far from Link).",
  "event_skips": {
+  "Npc_Goron_001_Adult": ["#18", "#2"],
+  "Npc_Goron_002_Adult": ["#17", "#15"],
+  "Npc_Goron_003_Adult": ["#16", "#2"],
+  "Npc_Goron_004_Adult": ["#12", "#2"],
+  "Npc_Goron_005_Adult": ["#15", "#2"],
+  "Npc_Goron_007_Adult": ["#7", "#2"],
+  "Npc_Goron_008_Adult": ["#6", "#2"],
+  "Npc_Goron_009_Adult": ["#4", "#1"],
+  "Npc_Goron_010_Adult": ["#8", "#3"],
   "OpeningEvent": [
    "Dm_Kokiri_0000",
    "Dm_Kokiri_0030",

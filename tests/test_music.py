@@ -86,11 +86,13 @@ class MusicTest(unittest.TestCase):
         streams = music.streams_of(mapping)
         day, spirit, deku = (music.THEMES[n] for n in mapping)
         self.assertEqual(streams[day.intro[0]], spirit.intro[0])  # intro to intro
-        self.assertEqual(streams[day.body[0]], spirit.body[0])  # main layer to main layer
-        self.assertIsNone(streams[day.body[1]])  # no second layer to play: silence
-        self.assertEqual(streams[spirit.intro[0]], deku.intro[0] if deku.intro else deku.body[0])  # no intro: the song (silence would delay it)
-        self.assertEqual([streams[n] for n in spirit.body], [deku.body[0]])
-        self.assertEqual([streams[n] for n in deku.body], [*day.body, *[None] * (len(deku.body) - len(day.body))])
+        # sections played one after the other all get the song, never silence
+        self.assertEqual({streams[n] for n in day.body}, {spirit.body[0]})
+        self.assertEqual(streams[spirit.intro[0]], deku.intro[0] if deku.intro else deku.source)  # no intro: the song (silence would delay it)
+        self.assertEqual([streams[n] for n in spirit.body], [deku.source])
+        # a theme made of sections gives one song: its other layers are silent, its main sections all play it
+        self.assertEqual({streams[n] for n in deku.lead}, {day.source})
+        self.assertEqual({streams[n] for n in deku.body if n not in deku.lead}, {None})
         self.assertEqual(set(streams), {s for n in mapping for s in music.THEMES[n].streams})
 
     def test_write_copies_the_other_file_or_silence(self):
@@ -187,11 +189,12 @@ class MusicTest(unittest.TestCase):
         self.assertNotIn("kokiri_day", mapping)
         self.assertNotIn("kokiri_day", mapping.values())
 
-    def test_custom_song_plays_on_the_first_layer_only(self):
+    def test_custom_song_plays_on_the_first_layer_and_its_sections(self):
         streams = music.streams_of({}, {"deku_tree": "custom:a.bwav"})
         theme = music.THEMES["deku_tree"]
         self.assertEqual(streams[theme.body[0]], "custom:a.bwav")
-        self.assertTrue(all(streams[n] is None for n in (*theme.intro, *theme.body[1:])))
+        self.assertEqual({streams[n] for n in theme.lead}, {"custom:a.bwav"})
+        self.assertTrue(all(streams[n] is None for n in theme.body[1:] if n not in theme.lead))
 
     def test_custom_files_are_checked(self):
         with tempfile.TemporaryDirectory() as tmp:

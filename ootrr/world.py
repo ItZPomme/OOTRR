@@ -583,6 +583,11 @@ OCARINA_FORBIDDEN_PREFIX = ("Item_BombBundle", "Item_BombchuBundle")
 # adult. Nothing plays it in most seeds (reported in game 2026-11-24: maps only in child dungeons). The flag only
 # gates that scene and the fog outside the temple (Market_Adult_Prefab_50e3).
 ADULT_MAP_FLAG = "HavePlayedEvent.Dm_TimeTemple_0065"
+# skip_cutscenes=safe: a freed captive Goron of the Fire Temple says one line, then his leaving scene is skipped
+# (cutscenes.json event_skips): the actor goes once that line has set his Delete flag. {flag number: map actor}
+FIRE_TEMPLE_GORONS = {1: 15078276601645269158, 2: 15811960517408920451, 3: 16308204814314151802,
+                      4: 14145775382200751338, 5: 7258907813583462787, 7: 4764260411133247706,
+                      8: 6795605425605323186, 9: 18183220964241281790, 10: 53371340867292587}
 # Way back (softlocks): calling Navi (D-pad right) asks "dungeon entrance / starting point / cancel"
 # (ModBuilder._write_navi_return). {map: start position at the entrance}, checked in the maps (StartPos actors).
 NAVI_MODULE = "AI/_LocalModule_ff99ea2070f1.module.ainb"  # Link's AI, command Summon (call Navi)
@@ -2153,6 +2158,10 @@ class World:
                                                    "IsNegation": True}}
         out[SHADOW_FALLING_FLOOR] = {"PreFallTime": SHADOW_FALLING_FLOOR_DELAY}
         out[LAKE_OWL] = {"Presence": None}  # see LAKE_OWL
+        if self.settings.get("skip_cutscenes") == "safe":
+            for k, h in FIRE_TEMPLE_GORONS.items():
+                out[h] = {"Presence": {"FlagName": f"Npc_Goron_{k:03}_Delete", "IsCheckLazy": False,
+                                       "IsNegation": True}}
         if self.settings.get("fast_songs"):
             for h in REQUIEM_REQUESTS:
                 out[h] = {"RequestEventName": REQUIEM_FAST_EVENT}

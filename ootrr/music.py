@@ -45,6 +45,13 @@ class Theme:
     same: tuple[str, ...] = ()  # other files with the very same content as body[0] (shops that share a song)
     entries: tuple[str, ...] = ()  # BGM entries of bgm.Product.111.byml driven by a graph of sections (see GRAPH_BGM)
     graph_keys: tuple[str, ...] = ()  # the graph's Asset nodes that play body[0] (none given: all of them)
+    # sections the game plays one after the other (not layers): each one gets the song, and its node lasts the song
+    lead: tuple[str, ...] = ()
+    song: str = ""  # the stream that is the theme's song as a source (none given: body[0])
+
+    @property
+    def source(self) -> str | None:
+        return self.song or (self.body[0] if self.body else None)
 
     @property
     def streams(self) -> tuple[str, ...]:
@@ -73,27 +80,39 @@ def _numbered(prefix: str, count: int, first: int = 1) -> tuple[str, ...]:
 def _layers() -> dict[str, Theme]:
     themes: dict[str, Theme] = {}
     k = "BGM_Kokiri_"
-    themes["kokiri_day"] = Theme("places", (k + "Daytime_Intro",), _numbered(k + "Daytime_", 4))
-    themes["kokiri_morning"] = Theme("places", body=(k + "Morning",))
-    themes["kokiri_evening"] = Theme("places", body=(k + "Evening",))
-    themes["kokiri_night"] = Theme("places", (k + "Night_Intro",), _numbered(k + "Night_", 2))
+    day = _numbered(k + "Daytime_", 4)
+    themes["kokiri_day"] = Theme("places", (k + "Daytime_Intro",), day, lead=day, song=day[1])
+    themes["kokiri_morning"] = Theme("places", body=(k + "Morning",), lead=(k + "Morning",))
+    themes["kokiri_evening"] = Theme("places", body=(k + "Evening",), lead=(k + "Evening",))
+    night = _numbered(k + "Night_", 2)
+    themes["kokiri_night"] = Theme("places", (k + "Night_Intro",), night, lead=night)
     for age in ("Adult", "Child"):
         v = f"BGM_KakarikoVillage_{age}_"
         for time, count in (("Daytime", 4), ("Evening", 2), ("Morning", 2), ("Night", 3)):
-            themes[f"kakariko_{age.lower()}_{time.lower()}"] = Theme("places", body=_numbered(f"{v}{time}_", count))
+            sections = _numbered(f"{v}{time}_", count)  # the first one is often a short opening
+            longest = {"Daytime": 3, "Morning": 0}.get(time, count - 1)
+            themes[f"kakariko_{age.lower()}_{time.lower()}"] = Theme("places", body=sections, lead=sections,
+                                                                     song=sections[longest])
     m = "BGM_Market_"
-    themes["market_day"] = Theme("places", (m + "DayTime_Intro",), _numbered(m + "DayTime_", 3))
-    themes["market_afternoon"] = Theme("places", body=(m + "Afternoon",))
-    themes["market_morning"] = Theme("places", body=(m + "EarlyMorning",))
-    themes["market_evening"] = Theme("places", (m + "Evening_Intro",), _numbered(m + "Evening_", 5))
+    day = _numbered(m + "DayTime_", 3)
+    themes["market_day"] = Theme("places", (m + "DayTime_Intro",), day, lead=day, song=day[1])
+    themes["market_afternoon"] = Theme("places", body=(m + "Afternoon",), lead=(m + "Afternoon",))
+    themes["market_morning"] = Theme("places", body=(m + "EarlyMorning",), lead=(m + "EarlyMorning",))
+    evening = _numbered(m + "Evening_", 5)
+    themes["market_evening"] = Theme("places", (m + "Evening_Intro",), evening, lead=evening, song=evening[4])
     g = "BGM_GerudoFortress_"
-    themes["gerudo_day"] = Theme("places", (g + "Daytime_Intro",), _numbered(g + "Daytime_", 3))
-    themes["gerudo_evening"] = Theme("places", body=(g + "Evening",))
-    themes["gerudo_morning"] = Theme("places", body=_numbered(g + "Morning_", 2))
-    themes["gerudo_night"] = Theme("places", (g + "Night_Intro",), _numbered(g + "Night_", 3))
+    day = _numbered(g + "Daytime_", 3)
+    themes["gerudo_day"] = Theme("places", (g + "Daytime_Intro",), day, lead=day)
+    themes["gerudo_evening"] = Theme("places", body=(g + "Evening",), lead=(g + "Evening",))
+    morning = _numbered(g + "Morning_", 2)
+    themes["gerudo_morning"] = Theme("places", body=morning, lead=morning)
+    night = _numbered(g + "Night_", 3)
+    themes["gerudo_night"] = Theme("places", (g + "Night_Intro",), night, lead=night)
     d = "BGM_InsideTheDekuTree_"  # layers in the order of their sections: a short theme keeps whole sections
+    melody = _numbered(d + "Melody_", 3)  # one branch of the graph per role, its sections one after the other
     themes["deku_tree"] = Theme("places", body=tuple(f"{d}{role}_{i:02d}" for i in range(1, 4)
-                                                      for role in ("Melody", "Low", "WoodenNoise", "Air")) + (d + "Air_04",))
+                                                      for role in ("Melody", "Low", "WoodenNoise", "Air")) + (d + "Air_04",),
+                                lead=melody, song=melody[1])
     c = "BGM_IceCavern_"
     themes["ice_cavern"] = Theme("places", body=(c + "Base",) + tuple(
         x for i in range(1, 5) for x in (f"{c}{i:02d}", f"{c}Noise{i:02d}")))
@@ -105,7 +124,9 @@ def _layers() -> dict[str, Theme]:
         "Pad", "Other", "Chime_01", "Chime_02", "Chime_03", "Chime_04", "Violin_01", "Violin_02", "Violin_03",
         "Violin_04", "Violin_05", "ViolinChime", "Irony_01", "Irony_02", "Irony_03", "Irony_Cymbow", "Cymbow",
         "TambaLoop_01", "TambaLoop_02", "Zombie", "Zombie2")))
-    themes["lost_woods"] = Theme("places", body=tuple(f"BGM_LostWood_{i}" for i in range(8)))
+    # LostWood_0 only plays while Saria is followed by ocarina; the woods themselves play 1 and 3 to 7
+    themes["lost_woods"] = Theme("places", body=tuple(f"BGM_LostWood_{i}" for i in range(8)),
+                                 lead=("BGM_LostWood_0", "BGM_LostWood_1"), song="BGM_LostWood_1")
     themes["spirit_temple"] = Theme("places", ("BGM_SpiritTemple_Intro",), ("BGM_SpiritTemple_Loop",))
     o = "BGM_GanonTower_"  # the 53 s layers, the organ first
     themes["ganon_tower"] = Theme("places", body=tuple(f"{o}Organ_{i:02d}" for i in range(1, 5)) +
@@ -370,26 +391,28 @@ def draw_custom(seed: int | str, themes: list[str], songs: list[str]) -> dict[st
 
 def streams_of(mapping: dict[str, str], custom: dict[str, str] | None = None) -> dict[str, str | None]:
     """{stream: stream whose song it plays, or None for silence} for a draw: intros go to intros, layers to layers
-    in order (a layer with no counterpart is silent, a theme's extra layers are not used). `custom` {theme: "custom:"
-    choice}: the player's song plays on the theme's first layer, every other stream of the theme is silent."""
+    in order (a layer with no counterpart is silent, a theme's extra layers are not used). Sections played one after the
+    other (`Theme.lead`) all get the song, and a theme made of sections gives its one song. `custom` {theme: "custom:"
+    choice}: the player's song plays on the theme's first layer and its sections, every other stream is silent."""
     result: dict[str, str | None] = {}
     for theme, song in (custom or {}).items():
         dest = THEMES[theme]
         for name in dest.intro:
             result[name] = song  # a silent intro would delay the song by its own length
         for i, name in enumerate(dest.body):
-            result[name] = song if i == 0 else None
+            result[name] = song if i == 0 or name in dest.lead else None
         for name in dest.same:
             result[name] = song
     for theme, source in mapping.items():
         dest, src = THEMES[theme], THEMES[source]
+        layers = (src.source,) if src.lead else src.body
         for i, name in enumerate(dest.intro):
             # no intro to give: the song itself (a silent intro would delay the song by the intro's length, ~20 s)
-            result[name] = src.intro[i] if i < len(src.intro) else (src.body[0] if src.body else None)
+            result[name] = src.intro[i] if i < len(src.intro) else src.source
         for i, name in enumerate(dest.body):
-            result[name] = src.body[i] if i < len(src.body) else None
+            result[name] = src.source if name in dest.lead else layers[i] if i < len(layers) else None
         for name in dest.same:
-            result[name] = src.body[0] if src.body else None
+            result[name] = src.source
     return result
 
 
@@ -471,6 +494,10 @@ class _BymlPatch:
             return None
         index = struct.unpack_from(self.e + "I", self.b, slot + 1)[0]
         return next((t for t, i in self.strings.items() if i == index), None)
+
+    def set_bool(self, slot: int, value: bool):
+        self.b[slot] = 0xD0
+        struct.pack_into(self.e + "I", self.b, slot + 1, int(value))
 
     def flag(self, slot: int | None) -> bool:
         return slot is not None and self.b[slot + 1 + (3 if self.big else 0)] != 0
@@ -579,22 +606,57 @@ def disable_battle(patch: _BymlPatch) -> int:
     return done
 
 
+def stretch_sections(patch: _BymlPatch, streams: set[str]) -> int:
+    """Every Asset node of any graph that plays one of `streams` for a fixed time lasts its stream instead
+    (IsDurationAuto, as the game's own looping sections do): a section holding a whole song plays it to its end. The
+    durations themselves are shared between nodes of different songs, so they are not edited. Returns the nodes done."""
+    bgm = patch.child(patch.root, "BGM")
+    if bgm is None:
+        return 0
+    items: set[int] = set()
+    for slot in patch.entries(bgm).values():
+        nodes = patch.child(struct.unpack_from(patch.e + "I", patch.b, slot + 1)[0], "Node")
+        for item in patch.array(nodes) if nodes is not None else ():
+            kind = patch.slot(item, "Type")
+            if kind is None or patch.string(kind) != "Asset" or patch.string(patch.slot(item, "Key")) not in streams:
+                continue
+            auto = patch.slot(item, "IsDurationAuto")
+            if auto is not None and not patch.flag(auto):
+                items.add(item)
+    total = _references(patch)
+    fades: dict[int, int] = {}  # {FadeOutTime container: how many of these nodes use it}
+    for item in items:
+        patch.set_bool(patch.slot(item, "IsDurationAuto"), True)
+        at = patch.child(item, "FadeOutTime")
+        if at is not None:
+            fades[at] = fades.get(at, 0) + 1
+    for at, users in fades.items():  # no early start of the next section over the end of the song
+        value = patch.slot(at, "Value")
+        if users == total.get(at, 0) and patch.b[value] == 0xD2 and "Second" in patch.strings \
+                and struct.unpack_from(patch.e + "f", patch.b, value + 1)[0] != 0.0:
+            patch.set_float(value, 0.0)
+    return len(items)
+
+
 def write_graphs(romfs: Path, out_romfs: Path, codec, plays: dict[str, str],
-                 seconds: dict[str, float] | None = None, only: dict[str, tuple[str, ...]] | None = None, no_battle: bool = False) -> list[str]:
+                 seconds: dict[str, float] | None = None, only: dict[str, tuple[str, ...]] | None = None, no_battle: bool = False,
+                 sections: set[str] | None = None) -> list[str]:
     """{BGM entry: stream it plays} written into the BGM byml (the other entries are kept), and the battle music turned
     off with `no_battle`. Returns report lines."""
     source = romfs / GRAPH_BGM
-    if not plays and not no_battle:
+    if not plays and not no_battle and not sections:
         return []
     if not source.is_file():
         return [f"music: {GRAPH_BGM} is missing, the graph themes are left alone"]
     patch = _BymlPatch(codec.decompress(source))
     done = patch_graphs(patch, plays, seconds or {}, only)
+    stretched = stretch_sections(patch, sections or set())
     off = disable_battle(patch) if no_battle else 0
     dest = out_romfs / GRAPH_BGM
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes(codec.compress(dest.name, bytes(patch.b)))
     report = [f"{GRAPH_BGM}: {entry} plays one stream" for entry in done]
+    report += [f"{GRAPH_BGM}: {stretched} sections last their song"] if stretched else []
     return report + ([f"{GRAPH_BGM}: battle music off ({off} changes)"] if off else [])
 
 
@@ -712,7 +774,8 @@ def write(romfs: Path, out_romfs: Path, codec, mode: str, seed: int | str,
     report += write_graphs(romfs, out_romfs, codec, {e: THEMES[t].body[0] for t in {*mapping, *wanted}
                                                       for e in THEMES[t].entries if THEMES[t].body[0] in streams},
                            seconds, {e: THEMES[t].graph_keys for t in {*mapping, *wanted} for e in THEMES[t].entries},
-                           no_battle)
+                           no_battle, {n for t in {*mapping, *wanted} for n in THEMES[t].intro + THEMES[t].lead
+                                       if streams.get(n)})
     dest = out_romfs / BARS
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes(codec.compress(dest.name, swap_headers(bars, streams, custom)))

@@ -821,6 +821,12 @@ The five bottles that exist in the game files (scan of every `Event/EventFlow` s
   the Deku Shield (a song's pack has a rupee model). Now a song, on the ground or in a shop, has the Fairy Ocarina's
   model (`ModBuilder.SONG_MODEL`) and a rupee sold in a shop its own rupee model. `shuffle_shops` /
   `shop_prices` are on the app's "Shops" page. Plando `output/plando/shops.json`.
+- **Same item twice in a shop (2026-12-22) [game]**: `Shop_SelectItemName` names the item, not the place, so
+  `_shop_sold_flags` marks the first unsold place of that item; with a price per place, one red rupee could be bought
+  again at the price of the one chosen. Such places now share the lowest of their prices (`shops.same_item_prices`;
+  the spoiler still lists each place's own). **[files]**
+  A shared price still marks the wrong place **[game]**, so `fill._spread_shop_items` swaps junk so a shop never
+  sells one item twice; the shared price remains for plandos, multiworld and progressive chains.
 - **Progressive items in shops, PC-built mod, first tries [game]** (2026-11-28; replaced by the per-level articles below): the
   purchase is in `DisplayShop`. First purchase of an item: `Dm_SY_ShopGet:ShopGet` (293) plays the get demo that
   adds the **article itself** (`EventTriggerShopItemGetDemoStart` / `...DemoEnd` 312), then the payment (140).
@@ -1730,6 +1736,11 @@ frozen with his gift, Ice Cavern reached over the kept ice sheet, lake still ful
   other layers or silence) and the Main / Gong nodes play Main for the song's whole length **[files; to validate in
   game]**. Lon Lon Ranch's own entries and the escape from Ganon's Tower are not shuffled. `header_blocks` takes the
   **last** `BGM_` string of an AMTA block as the stream's name (the first can be a label: `BGM_RONRON`, `BGM_FireTemple`).
+- **Numbered files are not always layers (2026-12-22) [files]**: a `Fork` in the BGM graph runs its branches together;
+  without one, the Asset nodes play **one after the other** for their `Duration` (Kakariko, Market, Kokiri, Gerudo; the
+  three `Melody_*` of the Deku Tree inside one branch). Giving only the first file the other song left the rest silent
+  (the music stopped after ~15 s in Kakariko **[game]**). Every section (`Theme.lead`) now gets the song and its node is
+  set to `IsDurationAuto` (the duration containers are shared between songs). **To validate in game.**
 - `ootrr/music.py` (`--music shuffle`): themes are sets of streams, drawn in a cycle; a stream plays the stream of the
   same rank of the other set, or **silence** (a zeroed copy of `BGM_ReadRiddle_Small` and its header). One-file themes
   **validated in game**; the sets **to validate in game**: that the layers and intros still start and stop as the game
@@ -2316,3 +2327,21 @@ Same copies as the yellow pot (`pot_tint.LOOKS`): one letter per colour in the m
 (`Obj_Pot_H`, `Rock_Pot_H_02_Alb`...). The five colours seen on `Obj_Pot_A_02` pots in Link's house. Not checked in
 Also seen on crates, small rocks and grass tufts (a real grass pair: the tuft takes the colour, its leaves on the
 ground keep theirs). Not checked in game: the other pot shapes, and a real seed's looks against what they drop.
+
+## Way back from a boss met behind another door (2026-12-22)
+
+The way back is one event per **map**, and a boss's map is also its own dungeon: during a visit, "dungeon entrance" led
+into the boss's dungeon **[game]** (then a black screen on leaving it, cause not examined). `boss_rooms.navi_return` now
+tests the visit flag (entrance of the door's dungeon) and every way out ends the visit. **[files]**, not tried in game.
+
+## Fire Temple: chest room by Volvagia's door, captive Gorons (2026-12-22)
+
+- The `VolvagiaStage` also holds the chest room beside the boss door (`Land_FireTemple_02_*` around [-40, 105, 24.6]),
+  1 m past the door's plane, so the boss shuffle hid its walls **[game]**. `boss_rooms.json` `beside` keeps that spot
+  as it is. **[game]** (2026-12-22)
+- Do not remove the captive Gorons: without them the cell chests could not be opened **[game]** (2026-12-22).
+  Freeing one plays a line, a fade, a leaving scene (`Dm_FireTemple_0014`..`0022`) then sets `Npc_Goron_00N_Delete`
+  (`Npc_Goron_00N_Adult` scripts); `skip_cutscenes=safe` skips the fade and the leaving scene, keeping the line and the flag (`cutscenes.json` `event_skips`). The line kept is short (Goron 005: "H-huh?"), the
+  rest was in the scene; he stayed after it **[game]**, so his actor is present only while `Delete` is false. **[game]** (2026-12-22)
+  **[files]**
+

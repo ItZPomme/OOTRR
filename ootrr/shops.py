@@ -209,6 +209,18 @@ PC_TOKEN_BASE = "Shop_Weapon_Shield_Deku"  # always shown, sold one at a time (a
 PC_TOKEN_PREFIX = "Shop_OoTRR_"
 
 
+def same_item_prices(places: list[tuple]) -> list[int]:
+    """[(shop, what is sold, price)] -> the price of each place: the places of one shop that sell the same thing share
+    the lowest of their prices. After a purchase the script is only told the item's name, not its place, so it marks
+    the first unsold place of that item: with different prices, a cheap one could be bought again and again in place of
+    the dear ones (seen in game with red rupees). The lowest, so that no place asks for a bigger wallet than the logic
+    counted on."""
+    lowest: dict[tuple, int] = {}
+    for shop, sold, price in places:
+        lowest[shop, sold] = min(price, lowest.get((shop, sold), price))
+    return [lowest[shop, sold] for shop, sold, _ in places]
+
+
 def pc_shopkeeper_changes(romfs: Path, codec, slots: dict[str, dict[int, str]],
                           sold_flags: dict[str, str] | None = None) -> dict[str, dict[str, dict]]:
     """pack_changes for the merchants of a PC-built mod: every item unlocked (no "Coming Soon" nor sold-out

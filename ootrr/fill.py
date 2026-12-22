@@ -204,6 +204,33 @@ def _plando_split(locations: list[Location], plando: dict[str, str],
     return free, items
 
 
+def _spread_shop_items(world: World, rng: random.Random, placements: dict[str, str],
+                       shuffled: list[Location]) -> None:
+    """Swaps junk so that a shop does not sell the same item in two places: after a purchase the shop script is only
+    told the item's name, so it could not tell which of the two places was bought (each has its own price). Only items
+    the logic does not count move, so the seed stays beatable. A place chosen by a plando stays as it is."""
+    plando = getattr(world, "plando", None) or {}
+    shop_of = {l.name: l.name.rsplit(" Item ", 1)[0] for l in shuffled if l.shop}
+    sells = lambda shop, but: {placements[n] for n, s in shop_of.items() if s == shop and n != but}
+    for loc in shuffled:
+        if not loc.shop or loc.name in plando:
+            continue
+        item, shop = placements[loc.name], shop_of[loc.name]
+        if world.is_progression(item) or item not in sells(shop, loc.name):
+            continue
+        swaps = []
+        for other in shuffled:
+            theirs = placements[other.name]
+            if (other.name in plando or world.is_progression(theirs) or theirs in sells(shop, loc.name)
+                    or (other.shop and (shop_of[other.name] == shop or item in sells(shop_of[other.name], other.name)))
+                    or not world.can_place(theirs, loc) or not world.can_place(item, other)):
+                continue
+            swaps.append(other)
+        if swaps:  # none: the two places share one price (shops.same_item_prices)
+            other = rng.choice(swaps)
+            placements[loc.name], placements[other.name] = placements[other.name], item
+
+
 def _attempt(world: World, rng: random.Random, starting_items: list[str] = ()) -> dict[str, str]:
     # logic = none: random placement, no reachability check (same random draws as generator.cpp)
     no_logic = world.settings.get("logic") == "none"
@@ -225,6 +252,7 @@ def _attempt(world: World, rng: random.Random, starting_items: list[str] = ()) -
         if not free:
             raise FillError(f"aucun lieu restant pour {item}")
         placements[rng.choice(free).name] = item
+    _spread_shop_items(world, rng, placements, shuffled)
     return placements
 
 
