@@ -2032,6 +2032,20 @@ is not rewritten, so a custom song may sound louder or quieter than the song it 
   `Dm_FireTemple_0010` (`FireTemple_Room02_CreateChain`), `Dm_WaterTemple_0015` (flag only).
 - **Forest Stage sign**: message `EventFlowMsg/SignboardWood:LostWood_001`; a page break is tag (0, 4).
 
+## Chest opening scripts (2026-12-22) **[files]**
+- A chest's opening is its blackboard `GetEventName`: `Dm_SY_TreasureboxSmall` (small), `Dm_SY_Treasurebox` (big:
+  camera scene, about 16 s; also the key and multiworld chest events, through `EventTransition`).
+- Only the big script counts a map, compass or boss key (`EventGetDungeonMap` / `Compass` / `BossKey`). Small keys are
+  counted by the pouch in the small script.
+- `skip_cutscenes=safe` (`ModBuilder._quick_chest`): the `Dm_SY_Treasurebox` EventSetting and GameAnalyzedEventInfo
+  rows become copies of the small chest's, and `Dm_SY_TreasureboxSmall:Success_` gets the counting steps.
+- **[game]** (Longshot, 2026-12-22): a first version calling `Dm_SY_TreasureboxSmall:Success_` from the big script
+  crashed on opening a big chest (`FATAL: indirect call to an address with no function`): do not add calls from one
+  script to another.
+- **[game]** (Longshot, 2026-12-22): big chests of the Deku Tree open this way, the Hookshot and a boss key are
+  received. Not tested: that the boss key counts (the Deku Tree has no boss key door).
+- Not changed: the treasure chest game calls the big script itself (`MiniGame_SequentialChoiceTreasure`).
+
 ## Chests: models, looks (`chests.py`, 2026-12-17) **[files]**, not validated in game
 - Chest actors in the maps: `Obj_TBox_A_01` (small), `_02` (big), `_03` (boss key), `_04` (ice trap), `_06`
   (conditional), their `_NoBake`, `Obj_TBox_A_01_memo11`, `Obj_TBox_GlassTruth_A_01` (Lens of Truth, small only),

@@ -49,7 +49,7 @@ SETTINGS: dict[str, tuple[Any, Any, str]] = {
     "skip_cutscenes": ("none", ("none", "safe"),
                        "safe: cutscenes with no effect on the game are marked as already seen from the new "
                        "game, and the cutscenes the game lets you skip (+ / X) are never played; their effects "
-                       "are kept (list in data/cutscenes.json)"),
+                       "are kept (list in data/cutscenes.json); big chests open like small ones"),
     "shuffle_rewards": ("vanilla", ("vanilla", "shuffled"),
                         "Pierres et médaillons : vanilla = à leur place ; shuffled = mélangés entre les 8 boss "
                         "et la poche de Link (donnée au départ, la scène de Rauru est sautée)"),

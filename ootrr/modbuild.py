@@ -285,7 +285,7 @@ class ModBuilder:
             | set(event_entry_gates)
             | {self.FIELD_ARRIVE_FLOW}
             | set(self.scene_stubs)
-            | ({self.ESCAPE_FLOW} if self.reward_skip else set())
+            | ({self.ESCAPE_FLOW, self.SMALL_CHEST_FLOW} if self.reward_skip else set())
             | ({self.SARIA_SCENE} if self.saria_balloon else set())
             | ({self.COLLAPSE_FLOW} if self.skip_collapse else set())
             | ({self.SCARECROW_FLOW} if self.free_scarecrow else set())
@@ -391,6 +391,9 @@ class ModBuilder:
             if self.ocarina_guard and flow == self.OCARINA_GUARD[0]:
                 new, guard_report = self._guard_fairy_ocarina(new)
                 report += guard_report
+            if flow == self.SMALL_CHEST_FLOW and self.reward_skip:
+                new, chest_report = self._quick_chest(new)
+                report += chest_report
             if flow == self.ERA_FLOW:
                 new, era_report = self._guard_era_sword(new)
                 report += era_report
@@ -1193,6 +1196,40 @@ class ModBuilder:
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(self.codec.compress(path.name, new))
         return report
+
+    # skip_cutscenes=safe: big chests open like small ones. The big chest's event (asked for by its AI, and by the key and
+    # multiworld chest events) runs the small chest's script instead: a call from its own script to the small one, added
+    # by the mod, crashed the game (Longshot, 2026-12-22). The small script never counted a map, compass or boss key
+    # (seen in game 2026-11-24), so it gets those steps.
+    BIG_CHEST_FLOW, SMALL_CHEST_FLOW = "Dm_SY_Treasurebox", "Dm_SY_TreasureboxSmall"
+    # answers of EventQueryTreasureBoxIsDungeonCommonItemInside: 0 map, 1 compass, 2 boss key (3 small key and
+    # 4 anything else: counted by the pouch)
+    BIG_CHEST_COUNTS = ("EventGetDungeonMap", "EventGetDungeonCompass", "EventGetDungeonBossKey")
+
+    def _quick_chest(self, flow: bytes) -> tuple[bytes, list[str]]:
+        from .formats.evfl import (ensure_actor_member, entry_event, find_action, find_query, insert_flow)
+
+        big = self.codec.decompress(self.romfs / "Event" / "EventFlow" / f"{self.BIG_CHEST_FLOW}.bfevfl.zs")
+        query = ("TreasureBox_EventStarter", "EventQueryTreasureBoxIsDungeonCommonItemInside")
+        ask = find_query(big, *query)
+        counts = [find_action(big, "GameSystemActor", action) for action in self.BIG_CHEST_COUNTS]
+        if ask is None or None in counts:
+            raise KeyError(f"{self.BIG_CHEST_FLOW}: the counting steps are not the expected ones")
+        flow = ensure_actor_member(flow, query[0], "query", query[1])
+        for action in self.BIG_CHEST_COUNTS:
+            flow = ensure_actor_member(flow, "GameSystemActor", "action", action)
+        start = entry_event(flow, "Success_")
+        nodes = [{"actor": query[0], "query": query[1], "template": (big, ask),
+                  "cases": {0: 1, 1: 2, 2: 3, 3: {"event": start}, 4: {"event": start}}}]
+        nodes += [{"actor": "GameSystemActor", "action": action, "template": (big, params), "next": {"event": start}}
+                  for action, params in zip(self.BIG_CHEST_COUNTS, counts)]
+        flow, _ = insert_flow(flow, "QuickChest", nodes, before=start)
+        return flow, [f"{self.SMALL_CHEST_FLOW}: counts a map, compass or boss key"]
+
+    def _quick_chest_rows(self) -> dict[str, dict[str, dict]]:
+        """The big chest's event becomes the small chest's: its script, entry point, settings and called scripts."""
+        row = {self.BIG_CHEST_FLOW: {"__copy_from": self.SMALL_CHEST_FLOW}}
+        return {"EventSetting": row, "GameAnalyzedEventInfo": row}
 
     START_FLOW, START_ENTRY = "OpeningEvent", "Opening_Introduction"
     WARP_TEMPLATE, WARP_ACTION = "DoorOfTime", ("GameSystemActor", "EventReserveBancChange")
@@ -5110,6 +5147,9 @@ class ModBuilder:
             rsdb_all.setdefault(table, {}).update(rows)
         for name, key in self._reward_arrivals().items():
             boss_rooms.write_arrival(self, out_romfs, name, key)
+        if self.reward_skip:
+            for table, rows in self._quick_chest_rows().items():
+                rsdb_all.setdefault(table, {}).update(rows)
         if rsdb_all:
             report += self._write_rsdb(rsdb_all, out_romfs)
         report += self._write_pouch_table(out_romfs)
