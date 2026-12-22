@@ -13,7 +13,8 @@ another one, in order: its intro gets the other's intro (or silence), its layers
 (**[to validate in game]**: a layer with no counterpart plays silence, a layer left over is not played).
 
 Not moved: jingles and cutscene music (their length times the scene), the field's generated music, the Fire Temple's
-rhythm sections, Lon Lon Ranch, Jabu-Jabu's roars. Two pools never mix: places and fights.
+rhythm sections, Malon's singing, Jabu-Jabu's roars. Two pools never mix: places and fights.
+The enemy battle theme can also be turned off (choice OFF): the place's music then plays on through fights.
 Not part of the settings nor of the seed: two players of the same race can use different music. The draw only depends
 on the seed, so the same seed gives the same music.
 """
@@ -133,10 +134,13 @@ THEMES: dict[str, Theme] = {
               "BGM_Shop_Market_Medicine", "BGM_Shop_Speaker"),
     **_shared("places", "BGM_Shop_ScrubBusiness", "BGM_Shop_ScrubBusiness", "BGM_Shop_SurfaceFair"),
     # a theme driven by a graph of sections: the graph is kept and every Asset node plays one stream (validated in game for
-    # the field; a graph reduced to a single node stayed silent, and Lon Lon Ranch, the Fire Temple and the escape from
-    # Ganon's Tower, whose graphs run layers together, are not shuffled)
+    # the field; a graph reduced to a single node stayed silent; the escape from Ganon's Tower is not shuffled)
     **_graph("places", "hyrule_field", "BGM_SEQ_FIELDRM0", "BGM_HyruleField", "BGM_HyruleField_Garden",
              "BGM_HyruleField_ZoraFountain"),
+    # Lon Lon Ranch: a Fork runs the Close and Far copies together, so every node plays one stream of the entry's own
+    # (**to validate in game**)
+    **_graph("places", "lon_lon_child", "BGM_LonLonRanch_Close_02", "BGM_LonLonRanch_Child"),
+    **_graph("places", "lon_lon_adult", "BGM_LonLonRanch_Adult_02", "BGM_LonLonRanch_Adult"),
     # the Fire Temple: Intro + Noise + Main run together in its graph (Main and Gong alternate, with voices and rhythm
     # sections at random). Its streams take the layers of the other song (or silence); Main and Gong play the first one for its
     # whole length (**to validate in game**)
@@ -156,6 +160,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
     "kakariko_adult": tuple(f"kakariko_adult_{t}" for t in ("daytime", "morning", "evening", "night")),
     "market": ("market_day", "market_morning", "market_afternoon", "market_evening"),
     "gerudo": ("gerudo_day", "gerudo_morning", "gerudo_evening", "gerudo_night"),
+    "lon_lon_ranch": ("lon_lon_child", "lon_lon_adult"),
 }
 HIDDEN = {m for members in GROUPS.values() for m in members[1:]}  # themes the app does not list: their zone's first does
 ZONES: list[str] = [next((g for g, m in GROUPS.items() if m[0] == t), t) for t in THEMES if t not in HIDDEN]
@@ -183,7 +188,8 @@ LABELS: dict[str, str] = {
     "gerudo_night": "Gerudo Fortress (night)", "deku_tree": "Inside the Deku Tree",
     "ice_cavern": "Ice Cavern", "ganon_castle": "Ganon's Castle", "dungeon": "Dodongo's Cavern, Gerudo Training Ground",
     "lost_woods": "Lost Woods", "spirit_temple": "Spirit Temple", "jabu_jabu": "Jabu-Jabu's Belly",
-    "volvagia": "Volvagia",
+    "volvagia": "Volvagia", "lon_lon_child": "Lon Lon Ranch (child)", "lon_lon_adult": "Lon Lon Ranch (adult)",
+    "lon_lon_ranch": "Lon Lon Ranch",
     "kokiri": "Kokiri Forest", "kakariko_child": "Kakariko (child)", "kakariko_adult": "Kakariko (adult)",
     "market": "Market", "gerudo": "Gerudo Fortress",
     "ganon_tower": "Ganon's Tower", "hyrule_field": "Hyrule Field", "fire_temple": "Fire Temple",
@@ -225,6 +231,8 @@ def check_mode(mode: str) -> str:
 # a theme's choice: RANDOM (it trades its song with the other random themes), ORIGINAL (it keeps its own), or the
 # name of the theme whose song it plays (the same theme may be chosen in several places)
 RANDOM, ORIGINAL = "random", "vanilla"
+# BATTLE can also be OFF: no battle music at all
+OFF, BATTLE = "off", "BGM_EnemyBattle"
 # or "custom:<file>": a BWAV file of the player's music folder (see custom_dir) plays instead
 CUSTOM = "custom:"
 
@@ -264,6 +272,8 @@ def check_choices(choices: dict[str, str] | None) -> dict[str, str]:
     for theme, choice in choices.items():
         if theme not in THEMES and theme not in GROUPS:
             raise ValueError(f"music: unknown theme {theme!r} (--list-music shows them)")
+        if choice == OFF and theme == BATTLE:
+            continue
         if choice not in (RANDOM, ORIGINAL) and choice not in THEMES and choice not in GROUPS and not is_custom(choice):
             raise ValueError(f"music: {theme}={choice!r}: {RANDOM}, {ORIGINAL}, a theme (--list-music) or "
                              f"{CUSTOM}FILE expected")
@@ -290,7 +300,8 @@ def valid_saved(saved: dict | None) -> dict[str, str]:
     for theme, choice in saved.items():  # a choice saved for a zone's first theme (before the zones) is the zone's
         theme = firsts.get(theme, theme)
         if (theme in THEMES or theme in GROUPS) and theme not in HIDDEN and isinstance(choice, str) and choice != theme \
-                and (choice == RANDOM or choice in THEMES or choice in GROUPS or is_custom(choice)):
+                and (choice == RANDOM or choice in THEMES or choice in GROUPS or is_custom(choice)
+                     or (choice == OFF and theme == BATTLE)):
             result[theme] = choice
     return result
 
@@ -545,20 +556,46 @@ def patch_graphs(patch: _BymlPatch, plays: dict[str, str], seconds: dict[str, fl
     return sorted(plays) if done else []
 
 
+# the Hyrule Field graph's test "the field's state is Battle" (its battle sections), and the same test of a state that
+# never comes
+FIELD_BATTLE = bytes.fromhex("43311b000800010106010200090101000a000400426174746c6500")
+FIELD_NO_BATTLE = FIELD_BATTLE[:-7] + b"Nobatl\0"
+
+
+def disable_battle(patch: _BymlPatch) -> int:
+    """No battle music: the battle layers no longer suspend the place's music (their stream is silent, see write) and the
+    field's graph never takes its battle sections. Returns how many places were changed."""
+    done = 0
+    layers = patch.child(patch.root, "Layer")
+    for slot in patch.entries(layers).values() if layers is not None else ():
+        suspend = patch.child(struct.unpack_from(patch.e + "I", patch.b, slot + 1)[0], "SuspendSettings")
+        for item in patch.array(suspend) if suspend is not None else ():
+            target = patch.slot(item, "TargetLayer")
+            if target is not None and patch.string(target) in ("L_NormalBattle", "L_Sub_NormalBattle"):
+                patch.set_string(target, "BGM_Silence")  # not a layer's name: nothing is suspended
+                done += 1
+    done += patch.b.count(FIELD_BATTLE)
+    patch.b = patch.b.replace(FIELD_BATTLE, FIELD_NO_BATTLE)
+    return done
+
+
 def write_graphs(romfs: Path, out_romfs: Path, codec, plays: dict[str, str],
-                 seconds: dict[str, float] | None = None, only: dict[str, tuple[str, ...]] | None = None) -> list[str]:
-    """{BGM entry: stream it plays} written into the BGM byml (the other entries are kept). Returns report lines."""
+                 seconds: dict[str, float] | None = None, only: dict[str, tuple[str, ...]] | None = None, no_battle: bool = False) -> list[str]:
+    """{BGM entry: stream it plays} written into the BGM byml (the other entries are kept), and the battle music turned
+    off with `no_battle`. Returns report lines."""
     source = romfs / GRAPH_BGM
-    if not plays:
+    if not plays and not no_battle:
         return []
     if not source.is_file():
         return [f"music: {GRAPH_BGM} is missing, the graph themes are left alone"]
     patch = _BymlPatch(codec.decompress(source))
     done = patch_graphs(patch, plays, seconds or {}, only)
+    off = disable_battle(patch) if no_battle else 0
     dest = out_romfs / GRAPH_BGM
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes(codec.compress(dest.name, bytes(patch.b)))
-    return [f"{GRAPH_BGM}: {entry} plays one stream" for entry in done]
+    report = [f"{GRAPH_BGM}: {entry} plays one stream" for entry in done]
+    return report + ([f"{GRAPH_BGM}: battle music off ({off} changes)"] if off else [])
 
 
 def swap_headers(bars: bytes, streams: dict[str, str | None], custom: dict[str, bytes] | None = None) -> bytes:
@@ -658,6 +695,9 @@ def write(romfs: Path, out_romfs: Path, codec, mode: str, seed: int | str,
     for theme in wanted:
         mapping.pop(theme, None)
     streams = streams_of(mapping, {t: c for t, c in wanted.items() if c in custom})
+    no_battle = choices.get(BATTLE) == OFF and BATTLE in present
+    if no_battle:
+        streams[BATTLE] = None
     if not streams:
         return report + ["music: nothing to move"]
     report += write_streams(romfs, out_romfs, streams, custom)
@@ -671,7 +711,8 @@ def write(romfs: Path, out_romfs: Path, codec, mode: str, seed: int | str,
             seconds[carrier] = parsed.samples / parsed.rate
     report += write_graphs(romfs, out_romfs, codec, {e: THEMES[t].body[0] for t in {*mapping, *wanted}
                                                       for e in THEMES[t].entries if THEMES[t].body[0] in streams},
-                           seconds, {e: THEMES[t].graph_keys for t in {*mapping, *wanted} for e in THEMES[t].entries})
+                           seconds, {e: THEMES[t].graph_keys for t in {*mapping, *wanted} for e in THEMES[t].entries},
+                           no_battle)
     dest = out_romfs / BARS
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes(codec.compress(dest.name, swap_headers(bars, streams, custom)))

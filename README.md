@@ -123,7 +123,10 @@ set of files: one for a temple or a house, an intro and several layers for the D
 Jabu-Jabu, Ganon's Castle, the Lost Woods, the generic dungeon theme (Dodongo's Cavern and the Gerudo Training Ground), and for each time of day of the Kokiri Forest, Kakariko, the Market and the
 Gerudo Fortress. A set plays another one's streams in order: its layers get the other's layers (silence when the other
 has fewer), so a rich theme given to a one-file place plays only its main layer. Fight themes trade among themselves.
-Not moved: jingles and cutscene music, the field, the Fire Temple, Lon Lon Ranch. The mod grows by about 250 MB. Command
+Not moved: jingles and cutscene music.
+**No battle music**: in the Music tab, set *Enemy battle* to *Off*, or `--music-theme BGM_EnemyBattle=off`: fighting an
+enemy no longer changes the music (mini-boss and boss themes stay). Lon Lon Ranch and this option are **verified in the
+files**, to validate in game. The mod grows by about 250 MB. Command
 line, and in the app's **Music** tab (a list of zones: click one to pick Random, Original or another zone's song; the
 choices are saved with the app and also used by multiworld and Archipelago builds).
 **Custom songs**: the tab's *Files…* and *Folder…* buttons take `.bwav` files (the game's stream format: stereo

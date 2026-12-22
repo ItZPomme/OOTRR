@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from ootrr import music
+from ootrr.formats.byml import Binary, read_byml, write_byml
 
 
 def names_block(name: str, size: int = 168) -> bytes:
@@ -218,6 +219,26 @@ class MusicTest(unittest.TestCase):
             self.assertEqual(music.write(Path(tmp), Path(tmp) / "out", None, "vanilla", 1), [])
             self.assertEqual(music.write(Path(tmp), Path(tmp) / "out", None, "vanilla", 1, {"dungeon": "vanilla"}), [])
             self.assertFalse((Path(tmp) / "out").exists())
+
+    def test_battle_off(self):
+        choices = {music.BATTLE: music.OFF}
+        self.assertEqual(music.parse_choices([f"{music.BATTLE}=off"]), choices)
+        self.assertEqual(music.valid_saved(choices), choices)
+        self.assertNotIn(music.BATTLE, music.draw(4, None, choices).values())
+        self.assertNotIn(music.BATTLE, music.draw(4, None, choices))
+        with self.assertRaises(ValueError):
+            music.parse_choices(["BGM_House=off"])
+
+    def test_battle_off_patch(self):
+        layers = {"L_Area": {"SuspendSettings": [{"TargetLayer": "L_NormalBattle"}, {"TargetLayer": "L_Silence"}]}}
+        raw = write_byml({"Layer": layers, "Name": "BGM_Silence", "Condition": Binary(music.FIELD_BATTLE)})
+        patch = music._BymlPatch(raw)
+        self.assertEqual(music.disable_battle(patch), 2)
+        self.assertEqual(len(patch.b), len(raw))
+        out = read_byml(bytes(patch.b))
+        self.assertEqual([s["TargetLayer"] for s in out["Layer"]["L_Area"]["SuspendSettings"]],
+                         ["BGM_Silence", "L_Silence"])
+        self.assertEqual(bytes(out["Condition"]), music.FIELD_NO_BATTLE)
 
     def test_unknown_mode(self):
         with self.assertRaises(ValueError):

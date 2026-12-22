@@ -983,6 +983,9 @@ class App:
         names = ["Original", "Random"] + [music.label(t) for t in music.ZONES] + \
                 [f"\u266a  {music.custom_name(s)}" for s in songs]
         values = [None, music.RANDOM] + list(music.ZONES) + songs
+        if zone == music.BATTLE:  # no battle music at all
+            names.insert(2, "Off (keep the area's music)")
+            values.insert(2, music.OFF)
         current = self.music.get(zone)
         win = tk.Toplevel(self.root)
         win.title(f"Song of {music.label(zone)}")
@@ -1032,7 +1035,8 @@ class App:
         self._save_cfg()
 
     def random_music(self):
-        self.music = {zone: music.RANDOM for zone in music.ZONES}
+        off = {zone: c for zone, c in self.music.items() if c == music.OFF}  # not a song: All Random keeps it
+        self.music = {zone: music.RANDOM for zone in music.ZONES} | off
         self._save_cfg()
 
     def reset_music(self):

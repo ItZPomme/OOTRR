@@ -403,7 +403,8 @@ def main(argv: list[str] | None = None) -> int:
                         "Well, towns' houses, bosses...) play in the place of one another, drawn by the seed")
     p.add_argument("--music-theme", action="append", default=[], metavar="THEME=CHOICE",
                    help="cosmetic, repeatable: THEME=random (trades its song), THEME=vanilla (keeps it) or THEME=OTHER "
-                        "(plays OTHER's song); the themes not named follow --music. --list-music shows the themes")
+                        "(plays OTHER's song); the themes not named follow --music. BGM_EnemyBattle=off: no battle music (the area's plays on "
+                        "through fights). --list-music shows the themes")
     p.add_argument("--music-folder", type=Path, metavar="DIR",
                    help="folder of the BWAV songs a --music-theme THEME=custom:FILE.bwav plays (default: the app's "
                         "custom music folder)")

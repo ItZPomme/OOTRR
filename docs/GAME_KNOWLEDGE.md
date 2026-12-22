@@ -1735,6 +1735,16 @@ frozen with his gift, Ice Cavern reached over the kept ice sheet, lake still ful
   **validated in game**; the sets **to validate in game**: that the layers and intros still start and stop as the game
   asks, and the volume (the AMTA metadata is not swapped).
 
+- **Battle music** (2026-12-22) **[files]**: three sources, all in `bgm.Product.111.byml.zs`. `BGM_EnemyBattle` is the
+  only stream of the layer `L_NormalBattle`; the layers it interrupts name it as `TargetLayer` in their
+  `SuspendSettings` (likewise `L_Sub_NormalBattle`, a silence). The Hyrule Field graph has its own battle sections, taken
+  by a condition comparing a state with `"Battle"` (one `ConditionBin`, shared by the switches). Music choice
+  `BGM_EnemyBattle=off` retargets the suspensions to a name that is no layer, silences the stream and makes the field's
+  condition compare with a state that never comes (`music.disable_battle`). **To validate in game.**
+- **Lon Lon Ranch** (2026-12-22) **[files]**: two graphs (`_Child`, `_Adult`) whose Fork runs a Close and a Far copy
+  together. Shuffled like the field: every Asset node plays one stream of the entry (`Close_02` / `Adult_02`). Malon's
+  voice (`BGM_LonLonRanch_Vocal_*`, mono) is left as is. **To validate in game.**
+
 ### N64 music engine: how the console plays a sequence (2026-12-21)
 
 Read in the OoT decompilation's audio code (zeldaret/oot `src/audio/internal`, which Ship of Harkinian also runs) and
