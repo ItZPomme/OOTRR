@@ -2198,6 +2198,15 @@ is not rewritten, so a custom song may sound louder or quieter than the song it 
   exit without being listed never came back (Dodongo's blue warp froze on `DoorOfTime_CheckStoneNum`);
   adding it to that list left the blue warp doing nothing at all. The exit now copies the called steps themselves
   (`inlined` in `boss_rooms._write_exit`): Link then left through King Dodongo's blue warp **[game]** (2026-12-20).
+- **[game]** (2026-12-22) A boss met behind another door still moves its own dungeon's quest, which the door's exit does
+  not finish: after Phantom Ganon behind the Deku Tree door, `Step_SageOfForest` stayed at Step09, whose
+  `ReplaceGameSafetySetting` is `Common_DisableWarp` (Challenge table): "You cannot warp now" everywhere, saving still
+  allowed. **[game]** (2026-12-22) Emptying that setting alone left warping refused after a restart. **[files]** The step
+  is also `IsMiniGame` (presumably the quest's own setting then applies): `boss_rooms._write_open_warps` now clears the
+  setting, `IsMiniGame` and `IsBossBattle` on every such step but `Ready`. **[game]** Warping works again on the stuck
+  save with that fix, but its quest was also set back from Step09 to Step06_2 at the same time: whether the table fix
+  alone is enough is not checked (beat a moved boss on a fresh state, then warp). The quest itself is still moved (the
+  Forest dungeon's exit completes it).
 
 ## A dungeon's arrival without its scenes
 

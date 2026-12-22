@@ -277,7 +277,34 @@ def write(builder, mapping: dict[str, str], out_romfs: Path) -> list[str]:
     if moved_doors(mapping):
         _write_passage(files, BACK_NAME, [])
         _write_visits_end(files, mapping)
+        _write_open_warps(files)
     return report
+
+
+def open_warps(rows: list) -> int:
+    """Makes the boss quests' "no warp songs" escape steps (Challenge table rows) ordinary steps, and returns how many.
+    A boss met behind another door moves its own dungeon's quest to such a step, which the door's exit never leaves:
+    warping stayed refused everywhere (seen in game with Phantom Ganon, SageOfForest Step09). Emptying the step's own
+    setting was not enough (seen in game): the step is also flagged as a minigame, so the quest's setting applied."""
+    removed = 0
+    for row in rows:
+        for step in row.get("Steps", []):
+            # "Ready" is a quest not started (Get_StoneOfForest), not an escape
+            if step["Name"] != "Ready" and "/Common_DisableWarp." in step.get("ReplaceGameSafetySetting", ""):
+                step["ReplaceGameSafetySetting"] = ""
+                step["IsMiniGame"] = step["IsBossBattle"] = False
+                removed += 1
+    return removed
+
+
+def _write_open_warps(files: _Files) -> None:
+    path = next((files.builder.romfs / "RSDB").glob("Challenge.Product.*.rstbl.byml.zs"))
+    rel = path.relative_to(files.builder.romfs).as_posix()
+    raw = files.read(rel)
+    root = read_byml(raw)
+    if not open_warps(root):
+        raise ValueError("Challenge table: no quest step forbids warping")
+    files.write(rel, raw, write_byml(root, byml_version(raw)))
 
 
 def _write_passage(files: _Files, name: str, values: list[tuple[str, int]]) -> None:

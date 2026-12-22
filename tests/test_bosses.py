@@ -156,6 +156,16 @@ class BossRooms(unittest.TestCase):
             self.assertIn("exit", room, name)
             self.assertIn("after_boss", room, name)
 
+    def test_boss_quests_do_not_keep_warping_refused(self):
+        lock = "Work/Game/GameSafetySetting/Common_DisableWarp.game__GameSafetySetting.gyml"
+        fight = "Work/Game/GameSafetySetting/SageOfForest_Step06.game__GameSafetySetting.gyml"
+        rows = [{"Steps": [{"Name": "Ready", "ReplaceGameSafetySetting": lock},
+                           {"Name": "Step06", "ReplaceGameSafetySetting": fight},
+                           {"Name": "Step09", "ReplaceGameSafetySetting": lock}]}]
+        self.assertEqual(boss_rooms.open_warps(rows), 1)
+        self.assertEqual([s["ReplaceGameSafetySetting"] for s in rows[0]["Steps"]], [lock, fight, ""])
+        self.assertEqual((rows[0]["Steps"][2]["IsMiniGame"], rows[0]["Steps"][2]["IsBossBattle"]), (False, False))
+
 
 if __name__ == "__main__":
     unittest.main()
