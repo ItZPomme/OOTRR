@@ -10,7 +10,7 @@ The sounds are in `Sound/Resource/*.bars.zs`, one BARS archive per actor or menu
 
 Playing sound B in the place of sound A writes B's audio under A's name: the block keeps its size (the archive is not
 resized: the RESTBL stays right) and, for a long B, the stream file is written too. A sound too long for a short A's
-block is cut (with a short fade). Sounds are always read from the original RomFS, so two sounds can trade places.
+block is cut (with a short fade). A disabled sound gets silence in its place (no stream file needed). Sounds are always read from the original RomFS, so two sounds can trade places.
 Which sounds there are, and which entries each one is made of, is in `data/sounds.json` (the list of the OoT Randomizer's
 sound options: items, voices, misc). Not part of the settings nor of the seed (like the music); `random` depends on the
 seed only. **[to validate in game]**
@@ -35,7 +35,8 @@ PREFETCH = 14336  # samples of a long sound that its BARS block keeps
 PREFETCH_BYTES = 8192  # per channel
 FRAME_SAMPLES, FRAME_BYTES = 14, 8  # DSP-ADPCM: 8 bytes hold 14 samples
 
-RANDOM, VANILLA, CUSTOM = "random", "vanilla", "custom:"
+RANDOM, VANILLA, DISABLED, CUSTOM = "random", "vanilla", "disabled", "custom:"
+SILENCE_SAMPLES = FRAME_SAMPLES * 16  # a disabled sound: short enough for every block
 _catalog: dict | None = None
 
 
@@ -83,13 +84,13 @@ def custom_files(folder: Path | None = None) -> list[str]:
 
 
 def check_choices(choices: dict[str, str] | None) -> dict[str, str]:
-    """{sound: VANILLA, RANDOM, another sound or `custom:FILE`}, checked."""
+    """{sound: VANILLA, RANDOM, DISABLED, another sound or `custom:FILE`}, checked."""
     choices = dict(choices or {})
     for key, choice in choices.items():
         if key not in sounds():
             raise ValueError(f"sound: unknown sound {key!r} (--list-sounds shows them)")
-        if choice not in (VANILLA, RANDOM) and choice not in sounds() and not is_custom(choice):
-            raise ValueError(f"sound: {key}={choice!r}: {VANILLA}, {RANDOM}, a sound (--list-sounds) or {CUSTOM}FILE expected")
+        if choice not in (VANILLA, RANDOM, DISABLED) and choice not in sounds() and not is_custom(choice):
+            raise ValueError(f"sound: {key}={choice!r}: {VANILLA}, {RANDOM}, {DISABLED}, a sound (--list-sounds) or {CUSTOM}FILE expected")
     return choices
 
 
@@ -97,7 +98,7 @@ def valid_saved(saved: dict | None) -> dict[str, str]:
     if not isinstance(saved, dict):
         return {}
     return {k: c for k, c in saved.items()
-            if k in sounds() and isinstance(c, str) and c != k and (c == RANDOM or c in sounds() or is_custom(c))}
+            if k in sounds() and isinstance(c, str) and c != k and (c in (RANDOM, DISABLED) or c in sounds() or is_custom(c))}
 
 
 def parse_choices(entries: list[str] | None) -> dict[str, str]:
@@ -121,7 +122,7 @@ def app_choices(config: Path | None = None) -> dict[str, str]:
 
 
 def draw(seed: int | str, choices: dict[str, str]) -> dict[str, str]:
-    """{sound: the sound (or `custom:FILE`) that plays in its place}: RANDOM takes another sound of the same category."""
+    """{sound: the sound (or `custom:FILE`, or DISABLED) that plays in its place}: RANDOM takes another sound of the same category."""
     choices = check_choices(choices)
     plan = {}
     for key, choice in choices.items():
@@ -272,7 +273,9 @@ def write(romfs: Path, out_romfs: Path, codec, seed: int | str, choices: dict[st
     for key, choice in plan.items():
         entries = sounds()[key]["entries"]
         try:
-            if is_custom(choice):
+            if choice == DISABLED:
+                sources = [(DISABLED, DISABLED, bwav.build(np.zeros((SILENCE_SAMPLES, 1), np.int16)))]
+            elif is_custom(choice):
                 sources = [("custom", choice, _custom_bwav(folder, choice))]
             else:
                 sources = [(a, e, None) for a, e in sounds()[choice]["entries"]]
@@ -300,7 +303,7 @@ def write(romfs: Path, out_romfs: Path, codec, seed: int | str, choices: dict[st
             if stream is not None:
                 streams[entry] = stream
             done += 1
-        report.append(f"sound {key}: {done} of {len(entries)} entries play {choice}")
+        report.append(f"sound {key}: {done} of {len(entries)} entries play {'nothing (disabled)' if choice == DISABLED else choice}")
     for archive, data in changed.items():
         dest = out_romfs / BARS_DIR / f"{archive}.bars.zs"
         dest.parent.mkdir(parents=True, exist_ok=True)

@@ -125,8 +125,8 @@ MUSIC_HINT = ("The song of each zone, for your game only: it changes neither the
               "trade their songs, drawn when the seed is built.")
 MUSIC_ROWS, MUSIC_COLUMNS = 13, 2  # zones shown per page: 26
 SOUNDS_HINT = ("The sound effects of the OoT Randomizer's list (items, voices, misc), for your game only: they change neither "
-               "the seed nor the race hash. Click a sound to pick what plays in its place (Random, Default, another sound or "
-               "one of your own files); right-click: Random, then Default.")
+               "the seed nor the race hash. Click a sound to pick what plays in its place (Random, Default, Disabled for silence, "
+               "another sound or one of your own files); right-click: Random, then Default.")
 COLOURS_DIR = APP_DIR / "colours"  # colour sets saved by the player (Save / Load)
 
 
@@ -909,13 +909,13 @@ class App:
         self.draw()
 
     def pick_sound(self, key: str):
-        """Left click: a window lists Default, Random, every sound and the player's own files."""
+        """Left click: a window lists Default, Random, Disabled, every sound and the player's own files."""
         if self.busy:
             return
         files = sounds.custom_files()
         keys = [k for k in sounds.sounds() if k != key]
-        names = ["Default", "Random"] + [sounds.label(k) for k in keys] + [f"\u266a  {self._sound_name(f)}" for f in files]
-        values = [None, sounds.RANDOM] + keys + files
+        names = ["Default", "Random", "Disabled"] + [sounds.label(k) for k in keys] + [f"\u266a  {self._sound_name(f)}" for f in files]
+        values = [None, sounds.RANDOM, sounds.DISABLED] + keys + files
         current = self.sounds.get(key)
         win = tk.Toplevel(self.root)
         win.title(f"Sound: {sounds.label(key)}")

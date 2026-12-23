@@ -418,8 +418,8 @@ def main(argv: list[str] | None = None) -> int:
                         "custom music folder)")
     p.add_argument("--list-music", action="store_true", help="show the themes of the music shuffle and exit")
     p.add_argument("--sound", action="append", default=[], metavar="SOUND=CHOICE",
-                   help="cosmetic, repeatable: SOUND=random (another sound of its category), SOUND=vanilla, SOUND=OTHER "
-                        "(plays OTHER's audio) or SOUND=custom:FILE (a file of the sounds folder). --list-sounds shows "
+                   help="cosmetic, repeatable: SOUND=random (another sound of its category), SOUND=vanilla, SOUND=disabled "
+                        "(silent), SOUND=OTHER (plays OTHER's audio) or SOUND=custom:FILE (a file of the sounds folder). --list-sounds shows "
                         "the sounds")
     p.add_argument("--sound-folder", type=Path, metavar="DIR",
                    help="folder of the files a --sound SOUND=custom:FILE plays (default: the app's custom sounds folder)")

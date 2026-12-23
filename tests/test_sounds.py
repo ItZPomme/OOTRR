@@ -63,6 +63,16 @@ class SoundBlockTest(unittest.TestCase):
                 sounds.parse_choices(bad)
         self.assertEqual(sounds.valid_saved({"cucco": "cucco", "horse": "random", "x": "horse"}), {"horse": "random"})
 
+    def test_disabled_sound_is_silent_even_in_a_long_slot(self):
+        self.assertEqual(sounds.parse_choices(["cucco=disabled"]), {"cucco": "disabled"})
+        self.assertEqual(sounds.valid_saved({"cucco": "disabled"}), {"cucco": "disabled"})
+        self.assertEqual(sounds.draw("s", {"cucco": "disabled"}), {"cucco": "disabled"})
+        silence = bwav.build(np.zeros((sounds.SILENCE_SAMPLES, 1), np.int16))
+        block, stream = sounds.make_block(silence, 2, 5504, streamed=True)
+        self.assertEqual((len(block), stream), (5504, None))
+        rate, pcm = bwav.decode(block)
+        self.assertEqual((pcm.shape[1], int(abs(pcm).max())), (2, 0))
+
     def test_random_takes_another_sound_of_the_category_and_follows_the_seed(self):
         a = sounds.draw("s", {"cucco": "random", "horse": "random"})
         self.assertEqual(a, sounds.draw("s", {"cucco": "random", "horse": "random"}))

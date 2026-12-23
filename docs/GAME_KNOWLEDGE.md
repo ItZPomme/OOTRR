@@ -1826,6 +1826,8 @@ checked against Ship (by ear, and by comparing spectrograms of a recording); use
   `Sound/Resource/Stream/<name>.bwav` (the full BWAV, its first 8192 bytes equal the block's).
 - The `.bars` can be kept at its size: a sound plays another one by writing the other's block (cut to fit when it is
   too long for a short slot) and, for a long one, its stream file under the first name. `ootrr/sounds.py`.
+  A disabled sound (`SOUND=disabled`) is a short silent block with the prefetch flag at 0, long slots included
+  (**validated in game**, 2026-12-22).
 - The entries of the OoT Randomizer's options (`data/sounds.json`): Items (Hover / Iron Boots, Boomerang, Hookshot chain,
   arrows, Slingshot, Bombchu, bomb explosion), Voices (Navi, horse, Cucco), Misc (Daybreak `SE_Sys_MorningBreaks00_Srnd`,
   Nightfall, menu cursor / select, Low HP `SE_Sys_HeartAlert`, Silver Rupee `SE_Obj_TokenSilver_Get`, refills). The
