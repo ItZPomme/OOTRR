@@ -116,7 +116,7 @@ class GanonBossKeyTest(unittest.TestCase):
                     self.assertNotIn("ganon_boss_key", world.ainb_edits())
                     rule = next(e.rule_src for e in world.events if e.name == "Triforce")
                     self.assertEqual("Vanilla_Boss_Key_Ganons_Castle" in rule, mode == "vanilla")
-                    self.assertEqual(rule.endswith("Boss_Key_Ganons_Castle"), mode != "removed")
+                    self.assertEqual(rule.endswith("Boss_Key_Ganons_Castle and has_master_sword"), mode != "removed")
                     volvagia = world.locations["Volvagia"].rule_src
                     self.assertEqual("Boss_Key_Fire_Temple" in volvagia, boss != "removed")
                     self.assertEqual("Vanilla_Boss_Key_Fire_Temple" in volvagia, boss == "vanilla")
