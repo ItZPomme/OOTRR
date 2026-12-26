@@ -668,6 +668,9 @@ class ModBuilder:
             if kind == "still_floors":
                 report += self._write_still_floors(edit, out_romfs, pack_changes)
                 continue
+            if kind == "goron_cells":
+                report += self._write_goron_cells(edit, out_romfs)
+                continue
             if kind == "ganon_boss_key":
                 report += self._write_flag_module(edit, out_romfs)
                 continue
@@ -1027,6 +1030,23 @@ class ModBuilder:
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(new)
         return [f"{rel}: {edit['flag']} set by {edit['bool_exp']} ({len(raw)} -> {len(new)} bytes)"]
+
+    def _write_goron_cells(self, edits: dict[str, dict], out_romfs: Path) -> list[str]:
+        """Fire Temple cell chests that stay openable after the boss (world.FIRE_TEMPLE_CELL_CHESTS,
+        ainb_graph.open_goron_cell)."""
+        from . import ainb_graph
+
+        report = []
+        for module, edit in sorted(edits.items()):
+            rel = f"Logic/{module}.logic.module.ainb"
+            raw = (self.romfs / rel).read_bytes()
+            new = ainb_graph.open_goron_cell(raw, self.romfs, edit["source"], edit["flag"])
+            self.restbl.resize_like(rel, len(raw), len(new) + ainb_graph.INNER_MARGIN)
+            dest = out_romfs / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(new)
+            report.append(f"{rel}: chest also unlocked once the Fire Temple is completed")
+        return report
 
     def _write_blue_fire_arrows(self, edit: dict, out_romfs: Path, templates,
                                 pack_changes: dict[str, dict[str, dict]] | None = None) -> list[str]:

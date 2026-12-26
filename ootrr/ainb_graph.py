@@ -90,6 +90,58 @@ def set_flag_in_room(raw: bytes, romfs: Path, bool_exp: str, flag: str) -> bytes
     return script.to_binary()
 
 
+def open_goron_cell(raw: bytes, romfs: Path, source: str, flag: str) -> bytes:
+    """Logic module of a Fire Temple cell chest: it is unlocked when `flag` (the Goron was freed) is true OR the
+    temple is completed. A completed temple deletes the captive Gorons (their own module, `source`: flag OR
+    SageOfFire_IsCompleted_Exp), so a Goron not freed before the boss fight never sets the flag.
+
+    Every reader of the flag node now reads a new OR(completed, flag); both new nodes are copied from `source`."""
+    import ainb
+
+    script = ainb.AINB.from_binary(raw)
+    freed = next(n for n in script.nodes if n.name == "HoldGameDataGetBoolSimple"
+                 and any(p.default_value == flag for p in n.params.string_inputs))
+    goron = ainb.AINB.from_binary((Path(romfs) / "Logic" / f"{source}.logic.module.ainb").read_bytes()).nodes
+    templates = {n.name: n for n in goron}
+
+    def add(name):
+        n = copy.deepcopy(templates[name])
+        n.index = len(script.nodes)
+        n.guid = str(uuid.UUID(int=(0x4F6F5452 << 96) | (0x4000 << 48) | (0x8000 << 32) | (0x3000 + n.index)))
+        script.nodes.append(n)
+        return n
+
+    done = add("HoldGameDataGetBoolExpSimple")
+    exp, = (p.default_value for p in done.params.string_inputs)
+    if exp != "SageOfFire_IsCompleted_Exp":
+        raise ValueError(f"{source}: unexpected condition {exp}")
+    either = add("OperateOR")
+    true_output = [p.name for p in either.params.bool_outputs].index("True")
+    readers = 0
+    for node in script.nodes[:done.index]:
+        inputs = [s for p in node.params.bool_inputs
+                  for s in (p.source if isinstance(p.source, list) else [p.source])
+                  if s.src_node_index == freed.index]
+        if not inputs:
+            continue
+        for s in inputs:
+            s.src_node_index, s.src_output_index = either.index, true_output
+        node.queries = [either.index if q == freed.index else q for q in node.queries]
+        for plug in node.generic_plugs:
+            if plug.node_index == freed.index:
+                plug.node_index = either.index
+        readers += 1
+    if not readers:
+        raise ValueError(f"{script.filename}: nothing reads {flag}")
+    sources = next(p for p in either.params.bool_inputs if p.name == "BoolMulti").source
+    for s, node in zip(sources, (done, freed)):
+        s.src_node_index, s.src_output_index = node.index, 0
+    either.queries = [done.index, freed.index]
+    plug, = either.generic_plugs
+    plug.node_index = done.index
+    return script.to_binary()
+
+
 class Templates:
     """Nodes copied from the game's own AI files (looked up once)."""
 

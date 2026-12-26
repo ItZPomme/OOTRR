@@ -2399,4 +2399,11 @@ tests the visit flag (entrance of the door's dungeon) and every way out ends the
   (`Npc_Goron_00N_Adult` scripts); `skip_cutscenes=safe` skips the fade and the leaving scene, keeping the line and the flag (`cutscenes.json` `event_skips`). The line kept is short (Goron 005: "H-huh?"), the
   rest was in the scene; he stayed after it **[game]**, so his actor is present only while `Delete` is false. **[game]** (2026-12-22)
   **[files]**
+- **Cell chests after Volvagia** (2026-12-25, reported in game: chests behind Gorons were lost once the boss was
+  beaten). Each cell chest (`Unlock`, modules `FireTemple_Level_Room_*`) reads only `Npc_Goron_00N_Delete`, set by
+  freeing its Goron, while the Goron's own module deletes him (and his air wall) on that flag **or**
+  `SageOfFire_IsCompleted_Exp`: a Goron still captive when the temple is completed is gone and the flag is never set.
+  Every mod makes the nine chests accept the completion too (`world.FIRE_TEMPLE_CELL_CHESTS`,
+  `ainb_graph.open_goron_cell`, two nodes copied from the Goron's module); the cage still opens with its own switch.
+  **[game]** (2026-12-25, Longshot, test mod OoTRR-essai-gorons: reported working by the player).
 

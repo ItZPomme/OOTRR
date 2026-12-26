@@ -600,6 +600,16 @@ ADULT_MAP_FLAG = "HavePlayedEvent.Dm_TimeTemple_0065"
 FIRE_TEMPLE_GORONS = {1: 15078276601645269158, 2: 15811960517408920451, 3: 16308204814314151802,
                       4: 14145775382200751338, 5: 7258907813583462787, 7: 4764260411133247706,
                       8: 6795605425605323186, 9: 18183220964241281790, 10: 53371340867292587}
+# A completed Fire Temple deletes the captive Gorons, and each cell chest is only unlocked by its Goron's Delete flag:
+# the chest modules also accept the completion (ainb_graph.open_goron_cell), so that a chest is never lost.
+# {chest module: (the same Goron's own module, flag number)}
+FIRE_TEMPLE_CELL_CHESTS = {
+    f"FireTemple_Level_Room_{chest}": (f"FireTemple_Level_Room_{goron}", k) for k, chest, goron in (
+        (1, "20_Prefab_7421", "20_Prefab_4850"), (2, "04_Prefab_d826", "04_Prefab_c7fa"),
+        (3, "22_Prefab_e0c9", "22_Prefab_f820"), (4, "10_Prefab_b3bc", "10_Prefab_1fcc"),
+        (5, "02_Prefab_3004", "02_Prefab_f1d5"), (7, "23_Prefab_efdf", "23_Prefab_612a"),
+        (8, "05_Prefab_5b8f", "05_Prefab_812f"), (9, "11_Prefab_c20f", "11_Prefab_6c9c"),
+        (10, "17_Prefab_a4ce", "17_Prefab_68e8"))}
 # Way back (softlocks): calling Navi (D-pad right) asks "dungeon entrance / starting point / cancel"
 # (ModBuilder._write_navi_return). {map: start position at the entrance}, checked in the maps (StartPos actors).
 NAVI_MODULE = "AI/_LocalModule_ff99ea2070f1.module.ainb"  # Link's AI, command Summon (call Navi)
@@ -2145,6 +2155,8 @@ class World:
     def ainb_edits(self) -> dict[str, dict]:
         """Nodes added to AI modules of actor packs or to logic modules (ModBuilder._write_ainb_edits)."""
         out: dict[str, dict] = {"still_floors": still_floors(), "navi_return": self.navi_return()}
+        out["goron_cells"] = {module: {"source": source, "flag": f"Npc_Goron_{k:03}_Delete"}
+                              for module, (source, k) in FIRE_TEMPLE_CELL_CHESTS.items()}
         if self.settings.get("fast_bunny_hood"):
             out["fast_walk"] = {"actors": list(PLAYER_PACKS), "file": PLAYER_WALK_MODULE, "bool_exp": BUNNY_WORN_EXP,
                                 "head_flag": BUNNY_HEAD_FLAG, "head_actor": BUNNY_HOOD, "factor": BUNNY_SPEED}
