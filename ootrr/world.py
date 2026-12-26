@@ -51,9 +51,9 @@ ICE_TRAP_LEVELS = {"chilly": 0.25, "frozen": 0.5, "blizzard": 0.75, "ice_age": 1
 MAGIC_JAR = "Tbox_MagicJar_Large"
 # breakables (PC-built mod only): setting -> data file; kind -> setting that shuffles it
 BREAKABLE_FILES = {"shuffle_pots": "pots.json", "shuffle_crates": "crates.json", "shuffle_grass": "grass.json",
-                   "shuffle_rocks": "rocks.json"}
+                   "shuffle_rocks": "rocks.json", "shuffle_pillars": "pillars.json"}
 BREAKABLE_SETTINGS = {"pot": "shuffle_pots", "crate": "shuffle_crates", "grass": "shuffle_grass",
-                      "rock": "shuffle_rocks"}
+                      "rock": "shuffle_rocks", "pillar": "shuffle_pillars"}
 # réglage skip_child_zelda : ces lieux donnent leur objet dès la nouvelle partie
 SKIP_CHILD_ZELDA = ("HC Zeldas Letter", "Song from Impa")
 # scène de Rauru sautée : la récompense de la poche de Link est donnée au départ
@@ -1122,7 +1122,7 @@ class Location:
     scrub: bool = False  # Peste Mojo vendeuse : hashes = l'acteur Enemy_Scrub_Business (enfant / adulte)
     skulltula: bool = False  # Skulltula d'or : hashes = l'acteur Enemy_Skulltula_Gold, l'objet remplace le jeton
     pot: bool = False  # pot, crate, grass or rock (data/pots.json...): hashes = its actor, the item replaces its drop
-    breakable: str = "pot"  # which one: pot, crate, grass or rock (BREAKABLE_SETTINGS)
+    breakable: str = "pot"  # which one: pot, crate, grass, rock or pillar (BREAKABLE_SETTINGS)
     shop: int = 0  # article de boutique : rang (mélangé si rang <= shuffle_shops), hashes = l'acteur Shop_*
     shop_actor: str | None = None  # article d'origine (Shop_*)
     price: int = 0  # prix d'origine de l'article
@@ -1190,7 +1190,7 @@ class World:
         extra_locations: dict[str, dict] = {}
         paths = sorted((data_dir / "world").glob("*.json"))
         for setting, filename in BREAKABLE_FILES.items():
-            if settings.get(setting, "off") != "off" and (data_dir / filename).exists():
+            if settings.get(setting, "off") not in ("off", False) and (data_dir / filename).exists():
                 paths.append(data_dir / filename)  # PC-built mod only: not exported to the native module
         for path in paths:
             content = _read_json(path)
@@ -1679,7 +1679,7 @@ class World:
             loc.shuffle = mode == "all" or mode == ("overworld" if loc.dungeon is None else "dungeons")
         if loc.pot:
             mode = self.settings.get(BREAKABLE_SETTINGS[loc.breakable], "off")
-            loc.shuffle = mode == "all" or mode == ("overworld" if loc.dungeon is None else "dungeons")
+            loc.shuffle = mode is True or mode == "all" or mode == ("overworld" if loc.dungeon is None else "dungeons")
         if loc.shop:
             loc.shuffle = loc.shop <= shop_count(self.settings)
         if loc.ocarina:

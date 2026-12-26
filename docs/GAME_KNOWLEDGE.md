@@ -2389,6 +2389,18 @@ Result: no stop, the token icon and the count (no "/100") above Link, nothing le
 placed in Link's house; the user then confirmed it on a Gold Skulltula (2026-12-22; its staying dead after a
 reload not reported). The pickup copies of the token (Skulltula drops holding another item) are unchanged. An existing save keeps the flag False.
 
+## Pillars of the Iron Knuckle rooms (`shuffle_pillars`, 2026-12-25)
+
+- **[files]** `Obj_IronKnuckle_Pillar_A_01`, 18 in `SpiritTemple_Static`, 6 per room: 11 (Silver Gauntlets side,
+  `SpiritTemple_FromRightHand`), 24 (Mirror Shield side), 32 (Nabooru). No Presence. 10 give one heart by
+  `Drop__DropActor`, 8 three hearts by their drop table (`Drop__DropTable`). Only enemy attacks, the hammer and
+  explosives damage them. The 3 chairs (`Obj_IronKnuckle_Chair_A_02`) give a heart too and are not shuffled.
+- **[game]** (player, 2026-12-25) With a `Drop__DropActor` pickup on the six pillars of room 11, the items drop and
+  are picked up (`--test-drop`).
+- **[game]** (player, 2026-12-25) The tinted respawning copies (`_Tint*_Rup`) show the six colours (yellow, pink,
+  silver, purple, red, blue) on the pillars of room 11. Respawn of a pillar whose item was left, and the pillar staying
+  gone once taken, were not reported separately.
+
 ## Breakable looks by contents (`breakable_appearance`, game, 2026-12-22)
 
 Same copies as the yellow pot (`pot_tint.LOOKS`): one letter per colour in the model project and texture names

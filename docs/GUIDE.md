@@ -331,7 +331,7 @@ traps on, child Link can be frozen as well (the game never freezes him). In Arch
 trap is not a check. In game, a chest turned into a trap freezes Link, and a former
 trap chest of the Gerudo Training Ground opens.
 
-**Breakables** page (pots, crates, grass and rocks). **Warning: their logic is not finished yet; for now a seed
+**Breakables** page (pots, crates, grass, rocks and pillars). **Warning: their logic is not finished yet; for now a seed
 with any of them on may be impossible to beat.** Also PC-only: `shuffle_pots`: off / overworld / dungeons / all. A shuffled pot drops
 an item of the seed instead of its usual drop (hearts, rupees...), and its vanilla drop joins the item pool. Only
 items that can lie on the ground go in a pot (rupees, songs, medallions, bags...). Pots of dungeons only hold junk,
@@ -344,8 +344,13 @@ is tinted yellow. Every shuffled pot comes back when you reload the area, holdin
 up; then it stays gone (one saved flag per pot, also for progressive items such as the Golden Scale). Exceptions: a bow / slingshot step is tracked by the last step's flag, and a Piece of
 Heart or Heart Container pot keeps its item forever (it can be farmed).
 
-Also PC-only: `breakable_appearance` ("Breakable Looks (CSMC)"): with `contents`, a shuffled pot, crate, grass or
-rock shows what it holds: pink (Piece of Heart, Heart Container), silver (small key), purple (boss key), red (major
+Also PC-only: `shuffle_pillars` ("Spirit Pillars"). The 18 pillars of the three Iron Knuckle rooms of the Spirit
+Temple drop an item of the seed instead of their hearts. They only hold junk. Break them with the Megaton Hammer or
+explosives (the Iron Knuckle's axe works too). Like the pots, a pillar comes back until you pick up its item, and it is
+tinted by `unchecked_tint` and `breakable_appearance`; the pieces of a broken pillar keep their stone look.
+
+Also PC-only: `breakable_appearance` ("Breakable Looks (CSMC)"): with `contents`, a shuffled pot, crate, grass,
+rock or pillar shows what it holds: pink (Piece of Heart, Heart Container), silver (small key), purple (boss key), red (major
 item), blue (another player's item). Junk keeps its usual look (yellow with `unchecked_tint`).
 
 Also PC-only: `precompleted_dungeons` ("Pre-completed Dungeons" on the "Shuffle" page): None, 1 to 8, or Random (0 to

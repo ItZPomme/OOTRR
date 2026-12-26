@@ -5047,7 +5047,7 @@ class ModBuilder:
                     if key == "__pot":  # a shuffled pot becomes its yellow and / or respawning copy (pot_tint)
                         old = actor.get("Gyaml", "")
                         if not pot_tint.BREAKABLE_ACTOR.match(old):
-                            raise ValueError(f"{actor['Hash']}: {old} is not a pot, crate, grass or rock that can be "
+                            raise ValueError(f"{actor['Hash']}: {old} is not a pot, crate, grass, rock or pillar that can be "
                                              "copied")
                         tint, respawn = value.get("tint") or False, bool(value.get("respawn"))
                         if value.get("look") and pot_tint.can_tint(old):  # setting breakable_appearance

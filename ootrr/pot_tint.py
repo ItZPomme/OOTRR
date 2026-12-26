@@ -12,8 +12,9 @@ import re
 import struct
 
 POT_ACTOR = re.compile(r"^Obj_Pot_A_0[1-8]$")
-# every actor a shuffle can turn into a respawning copy: the pots, the wooden crate, the cuttable grass, the small rock
-BREAKABLE_ACTOR = re.compile(r"^(Obj_Pot_A_0[1-8]|Obj_BrokenBox_A_01|Obj_Plant_Grass_A_01|Obj_LiftRock_A_01)$")
+# every actor a shuffle can turn into a respawning copy: the pots, the wooden crate, the cuttable grass, the small rock, the Iron Knuckle pillar
+BREAKABLE_ACTOR = re.compile(r"^(Obj_Pot_A_0[1-8]|Obj_BrokenBox_A_01|Obj_Plant_Grass_A_01|Obj_LiftRock_A_01|"
+                             r"Obj_IronKnuckle_Pillar_A_01)$")
 SUFFIX = "_Tint"
 PROJECT = ("Obj_Pot_A", "Obj_Pot_Y")
 YELLOW = (0xFFFF, 0xDC00, 0x2000)  # R, G, B on 16 bits (sRGB texture)
@@ -42,7 +43,8 @@ COLOURED = {"junk": "Junk", "heart": "Heart", "key": "Small key", "boss": "Boss 
 JUNK_LOOK = "junk"
 # the breakable objects, each with colours of its own, as the app names them: key -> (name, actor the preview shows)
 OBJECTS = {"pot": ("Pots", "Obj_Pot_A_02"), "crate": ("Crates", "Obj_BrokenBox_A_01"),
-           "grass": ("Grass", "Obj_Plant_Grass_A_01"), "rock": ("Small Rocks", "Obj_LiftRock_A_01")}
+           "grass": ("Grass", "Obj_Plant_Grass_A_01"), "rock": ("Small Rocks", "Obj_LiftRock_A_01"),
+           "pillar": ("Spirit Pillars", "Obj_IronKnuckle_Pillar_A_01")}
 
 
 def object_of(actor: str) -> str:
@@ -97,6 +99,9 @@ OTHER_MODELS = {
     "Obj_BrokenBox_A_01": ("Obj_BrokenBox_A", "Obj_BrokenBox_A_04", "Obj_BrokenBox_A_04_Alb"),
     "Obj_LiftRock_A_01": ("Obj_Rock_A", "Obj_LiftRock_A_01", "MT_Rock_LiftRock_A_01_Alb"),
     "Obj_Plant_Grass_A_01": ("Obj_Plant_A", "Obj_Plant_Grass_A_02", "Plant_LiftGrass_A_02_Alb"),
+    # the pieces of a broken pillar come from another model and keep their stone look
+    "Obj_IronKnuckle_Pillar_A_01": ("Obj_IronKnuckle_A", "Obj_IronKnuckle_Pillar_A_01",
+                                    "Obj_IronKnuckle_Pillar_A_01_Alb"),
 }
 # other albedo textures of the same model file
 EXTRA_ALBEDO = {"Obj_Plant_Grass_A_01": ("Obj_Plant_A_BillBoard_Alb",)}
@@ -216,6 +221,28 @@ def _planks(texture):
     return out
 
 
+def _drawn_pillar(sides: int = 24):
+    """(draws, textures) of a stone column: like the crate, the pillar's model file holds no mesh to draw."""
+    import numpy as np
+
+    from . import preview3d
+
+    positions, normals, uvs, triangles = [], [], [], []
+    for i in range(sides):
+        start = len(positions)
+        for j, y in ((i, 0.0), (i + 1, 0.0), (i + 1, 1.0), (i, 1.0)):
+            angle = 2 * np.pi * j / sides
+            x, z = np.cos(angle), np.sin(angle)
+            positions.append([0.18 * x, y, 0.18 * z])
+            normals.append([x, 0.0, z])
+            uvs.append([j / sides, 1.0 - y])
+        triangles += [[start, start + 2, start + 1], [start, start + 3, start + 2]]
+    draw = preview3d.Draw(np.array(positions, np.float32), np.array(normals, np.float32), np.array(uvs, np.float32),
+                          np.array(triangles, np.int64), "pillar", "pillar")
+    stone = np.full((64, 64, 4), (168, 150, 122, 255), np.float32)
+    return [draw], {"pillar": stone}
+
+
 class Preview:
     """An object in each colour, side by side (the app's Breakables pages). Models and textures are read once."""
 
@@ -226,6 +253,8 @@ class Preview:
     def _load(self, actor: str):
         if actor == OBJECTS["crate"][1]:
             return _drawn_crate()
+        if actor == OBJECTS["pillar"][1]:
+            return _drawn_pillar()
         if actor not in self._loaded:
             from . import preview3d
             project, model, _ = model_info(actor)
@@ -255,7 +284,7 @@ class Preview:
             textures = dict(vanilla)
             if rgb:
                 solid = np.full((4, 4, 4), (*rgb, 255), np.float32)
-                textures.update({name: solid for name in textures if obj == "crate" or name in albedos(actor)})
+                textures.update({name: solid for name in textures if obj in ("crate", "pillar") or name in albedos(actor)})
             if obj == "crate":
                 textures = {name: _planks(np.resize(t, (64, 64, 4)) if t.shape[0] < 64 else t)
                             for name, t in textures.items()}

@@ -43,7 +43,8 @@ PRESETS = {
     "pots donjons": {"shuffle_pots": "dungeons", "small_keys": "own_dungeon"},
     "pots tous": {"shuffle_pots": "all", "shuffle_hearts": "all", "shuffle_scrubs": True},
     "pots caisses herbe roches": {"shuffle_pots": "all", "shuffle_crates": "all", "shuffle_grass": "all",
-                                  "shuffle_rocks": "all", "unchecked_tint": True},
+                                  "shuffle_rocks": "all", "shuffle_pillars": True,
+                                  "unchecked_tint": True},
     "ocarinas mélangés": {"shuffle_ocarinas": True, "skip_cutscenes": "safe", "open_door_of_time": True},
     "chants mélangés": {"shuffle_songs": "shuffle", "shuffle_rewards": "shuffled"},
     "chants aléatoires": {"shuffle_songs": "random", "shuffle_hearts": "all", "skip_child_zelda": True},
@@ -339,6 +340,18 @@ class GenerationTests(unittest.TestCase):
             self.assertTrue(any(c["__pot"]["tint"] for c in changes.values()))
             # every object has a flag saying its item was taken, hearts included: without one it would come back full
             self.assertTrue(all(c["__pot"]["flag"] for c in changes.values()), setting)
+
+    def test_shuffled_pillars(self):
+        """shuffle_pillars: the 18 pillars of the Iron Knuckle rooms, junk only, broken with the hammer or bombs."""
+        self.assertFalse([l for l in World(settings_mod.build({})).locations.values() if l.breakable == "pillar"])
+        world = World(settings_mod.build({"shuffle_pillars": True, "unchecked_tint": True}))
+        spots = [l for l in world.locations.values() if l.pot]
+        self.assertEqual(len(spots), 18)
+        self.assertTrue(all(l.breakable == "pillar" and l.shuffle and l.no_progression for l in spots))
+        patch = build_patch(world, generate(world, 3), "test")
+        changes = pot_changes(patch, {})
+        self.assertEqual(len(changes), 18)
+        self.assertTrue(all(c["__pot"]["flag"] and c["__pot"]["respawn"] for c in changes.values()))
 
     def test_skulltula_rewards(self):
         """House of Skulltula: each reward asks its number of Gold Skulltula tokens (one logic item per token,
