@@ -51,9 +51,14 @@ ICE_TRAP_LEVELS = {"chilly": 0.25, "frozen": 0.5, "blizzard": 0.75, "ice_age": 1
 MAGIC_JAR = "Tbox_MagicJar_Large"
 # breakables (PC-built mod only): setting -> data file; kind -> setting that shuffles it
 BREAKABLE_FILES = {"shuffle_pots": "pots.json", "shuffle_crates": "crates.json", "shuffle_grass": "grass.json",
-                   "shuffle_rocks": "rocks.json", "shuffle_pillars": "pillars.json"}
+                   "shuffle_rocks": "rocks.json", "shuffle_pillars": "pillars.json",
+                   "shuffle_boulders": "boulders.json", "shuffle_beehives": "beehives.json",
+                   "shuffle_palm_fruits": "palm_fruits.json", "shuffle_trees": "trees.json",
+                   "shuffle_ice": "ice_pillars.json"}
 BREAKABLE_SETTINGS = {"pot": "shuffle_pots", "crate": "shuffle_crates", "grass": "shuffle_grass",
-                      "rock": "shuffle_rocks", "pillar": "shuffle_pillars"}
+                      "rock": "shuffle_rocks", "pillar": "shuffle_pillars",
+                      "boulder": "shuffle_boulders", "hive": "shuffle_beehives", "palm": "shuffle_palm_fruits",
+                      "tree": "shuffle_trees", "ice": "shuffle_ice"}
 # réglage skip_child_zelda : ces lieux donnent leur objet dès la nouvelle partie
 SKIP_CHILD_ZELDA = ("HC Zeldas Letter", "Song from Impa")
 # scène de Rauru sautée : la récompense de la poche de Link est donnée au départ
@@ -1122,7 +1127,7 @@ class Location:
     scrub: bool = False  # Peste Mojo vendeuse : hashes = l'acteur Enemy_Scrub_Business (enfant / adulte)
     skulltula: bool = False  # Skulltula d'or : hashes = l'acteur Enemy_Skulltula_Gold, l'objet remplace le jeton
     pot: bool = False  # pot, crate, grass or rock (data/pots.json...): hashes = its actor, the item replaces its drop
-    breakable: str = "pot"  # which one: pot, crate, grass, rock or pillar (BREAKABLE_SETTINGS)
+    breakable: str = "pot"  # which one: a key of BREAKABLE_SETTINGS
     shop: int = 0  # article de boutique : rang (mélangé si rang <= shuffle_shops), hashes = l'acteur Shop_*
     shop_actor: str | None = None  # article d'origine (Shop_*)
     price: int = 0  # prix d'origine de l'article

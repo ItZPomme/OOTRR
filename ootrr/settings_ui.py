@@ -22,7 +22,8 @@ PAGES: list[tuple[str, list[str]]] = [
                  "ice_traps"]),
     ("Breakables", ["shuffle_pots", "shuffle_crates", "shuffle_grass", "shuffle_rocks", "shuffle_pillars",
                     "unchecked_tint",
-                    "breakable_appearance"]),
+                    "breakable_appearance", "shuffle_boulders", "shuffle_beehives", "shuffle_palm_fruits",
+                    "shuffle_trees", "shuffle_ice"]),
     ("Shops", ["shuffle_shops", "shop_prices", "shuffle_scrubs", "scrub_prices", "cheap_great_fairies"]),
     ("Dungeons", ["shuffle_dungeon_entrances", "shuffle_bosses", "maps_compasses", "small_keys", "boss_keys", "ganon_boss_key",
                   "ganon_boss_key_count", "skip_tower_collapse"]),
@@ -34,6 +35,8 @@ PAGES: list[tuple[str, list[str]]] = [
                "chest_appearance", "shuffle_master_sword", "swordless_adult"]),
 ]
 MAX_ROWS = 8
+# a page with more rows than that shows them on several sheets: page -> rows of the first one
+SHEETS = {"Breakables": 7}
 
 # settings that only the native module can apply (the generator refuses them for a PC-built mod): not shown
 NATIVE_ONLY: dict[str, str] = {}
@@ -149,6 +152,16 @@ APP_TEXTS: dict[str, tuple[str, str, dict[str, str]]] = {
     "easy_fishing": ("Easy Fishing", "A bass of any size wins the fishing pond's prize, and the bass bite sooner, tire "
                      "at once and are harder to lose. Still no prize with the sinking lure.", {}),
     # PC-only: same mechanism as the pots
+    "shuffle_boulders": ("Big Rocks", "The big breakable rocks drop an item of the seed (hammer or bombs). Never "
+                         "an item needed to finish."),
+    "shuffle_beehives": ("Beehives", "The beehives of Kakariko's hidden grotto drop an item of the seed. Never an "
+                         "item needed to finish."),
+    "shuffle_palm_fruits": ("Palm Fruits", "The palm fruits of the Desert Colossus drop an item of the seed. Never "
+                            "an item needed to finish."),
+    "shuffle_trees": ("Trees", "Rolling into a tree drops an item of the seed. The tree stays. Never an item "
+                      "needed to finish."),
+    "shuffle_ice": ("Ice Pillars", "The breakable ice of the Ice Cavern and Ganon's Castle drops an item of the "
+                    "seed. Never an item needed to finish."),
     "shuffle_pillars": ("Spirit Pillars", "The 18 pillars of the Spirit Temple's Iron Knuckle rooms drop an item of "
                         "the seed instead of hearts (junk only). Break them with the hammer or explosives. They come "
                         "back until the item is taken.", {}),

@@ -107,6 +107,16 @@ def _add_ice_trap(root: dict, chest: dict) -> None:
         root.setdefault(key, []).append([U64(chest["Hash"]), event])
 
 
+def taken_tree(tree: dict, actor: str, drop: str | None, presence: dict) -> dict:
+    """The clone (map change) standing in for a shuffled tree once its item is taken: the vanilla actor, with its
+    drop and its links (a palm tree holds its fruits)."""
+    clone_hash = (tree["Hash"] * 0x9E3779B1 + 7) & 0xFFFFFFFFFFFFFFFF
+    clone = {"Hash": clone_hash, "Gyaml": actor, "DropActor": drop, "Presence": presence}
+    if tree.get("Links"):
+        clone["Links"] = [{**link, "Src": clone_hash} for link in tree["Links"]]
+    return clone
+
+
 class ModBuilder:
     def __init__(self, romfs: Path | str) -> None:
         self.romfs = Path(romfs)
@@ -4697,6 +4707,14 @@ class ModBuilder:
             rsdb["GameActorInfo"][name] = {"__new": True, "__copy_from": row}
         return rsdb
 
+    @staticmethod
+    def _model_info_ref(sarc, param: dict) -> str:
+        """The ModelInfo of an actor, its own or inherited ($parent: Obj_Tree_A_02 has Obj_Tree_A_01's)."""
+        while "ModelInfoRef" not in param.get("Components", {}):
+            parent = param["$parent"].replace("Work/", "").replace(".gyml", ".bgyml")
+            param = read_byml(sarc.files[parent])
+        return param["Components"]["ModelInfoRef"].lstrip("?")
+
     def _write_tinted_pots(self, variants: list[tuple[str, bool, bool]],
                            out_romfs: Path) -> dict[str, dict[str, dict]]:
         """Copies of the pots (pot_tint), (pot, tint, respawn) each. Per copy, a pack whose ActorParam is its own;
@@ -4711,6 +4729,7 @@ class ModBuilder:
         models: set[tuple[str, bool | str]] = set()
         anim_copied: set[str] = set()
         death_files: dict[str, bytes] | None = None
+        drop_files: dict[str, bytes] | None = None
         for pot, tint, respawn in variants:
             name = pot_tint.variant_actor(pot, tint, respawn)
             raw = self.codec.decompress(self.romfs / "Pack" / "Actor" / f"{pot}.pack.zs")
@@ -4732,9 +4751,20 @@ class ModBuilder:
                 for path, data in death_files.items():
                     sarc.files[path] = data
                     sarc.align.setdefault(path, 8)
+            if pot_tint.NO_DROP_ACTOR.match(pot):
+                if drop_files is None:
+                    src = Sarc(self.codec.decompress(
+                        self.romfs / "Pack" / "Actor" / f"{pot_tint.DROP_DONOR}.pack.zs"))
+                    drop_files = {f: d for f, d in src.files.items()
+                                  if f.startswith(("Component/DropParam/", "Component/Blackboard/", "Drop/"))
+                                  and any(k in f for k in ("None", "Default", "Blackboard"))}
+                param["Components"]["DropRef"] = pot_tint.DROP_REF
+                for path, data in drop_files.items():
+                    sarc.files.setdefault(path, data)
+                    sarc.align.setdefault(path, 8)
             if tint:
                 project, model_name, albedo = pot_tint.model_info(pot)
-                old_model = param["Components"]["ModelInfoRef"].lstrip("?")
+                old_model = self._model_info_ref(sarc, param)
                 info = read_byml(sarc.files[old_model])
                 info["ModelProjectName"] = pot_tint.tinted_project(project, tint)
                 new_model = f"Component/ModelInfo/{name}.engine__component__ModelInfo.bgyml"
@@ -5030,6 +5060,7 @@ class ModBuilder:
                     added.append((actor, clone))
                 dyn = actor.setdefault("Dynamic", {})
                 was_trap = actor.get("Gyaml") == ICE_TRAP_ACTOR
+                vanilla_drop = dyn.get("Drop__DropActor")
                 # setting chest_appearance: first the chest of the look's size, so the keys below (a progressive
                 # chest is built on it) apply to it
                 look = change.get(chest_looks.LOOK)
@@ -5047,7 +5078,7 @@ class ModBuilder:
                     if key == "__pot":  # a shuffled pot becomes its yellow and / or respawning copy (pot_tint)
                         old = actor.get("Gyaml", "")
                         if not pot_tint.BREAKABLE_ACTOR.match(old):
-                            raise ValueError(f"{actor['Hash']}: {old} is not a pot, crate, grass, rock or pillar that can be "
+                            raise ValueError(f"{actor['Hash']}: {old} is not a breakable that can be "
                                              "copied")
                         tint, respawn = value.get("tint") or False, bool(value.get("respawn"))
                         if value.get("look") and pot_tint.can_tint(old):  # setting breakable_appearance
@@ -5062,7 +5093,11 @@ class ModBuilder:
                             flag = None
                         pot_variants.add((old, tint, respawn))
                         actor["Gyaml"] = pot_tint.variant_actor(old, tint, respawn)
-                        if flag:
+                        if flag and pot_tint.TREE_ACTOR.match(old):
+                            # a tree does not disappear: the vanilla one stands there once the item is taken
+                            actor["Presence"] = pot_tint.presence(flag, True)
+                            added.append((actor, taken_tree(actor, old, vanilla_drop, pot_tint.presence(flag, False))))
+                        elif flag:
                             # gone for good once the item is taken. Not lazy: a flag only read when the area loads let
                             # the broken object come back as the item was picked up. A grass tuft's drawing is its own
                             # actor (Reference link) and goes with it, or it would stay under Link

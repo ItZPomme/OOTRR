@@ -12,9 +12,20 @@ import re
 import struct
 
 POT_ACTOR = re.compile(r"^Obj_Pot_A_0[1-8]$")
-# every actor a shuffle can turn into a respawning copy: the pots, the wooden crate, the cuttable grass, the small rock, the Iron Knuckle pillar
+# the families whose copies are not told apart by their preview actor
+FAMILIES = {"boulder": r"Obj_BrokenRock_A_0[12]", "hive": r"Obj_Kokiri_Beehive_A_01",
+            "palm": r"Obj_Gerudo_PalmFruit_A_01",
+            "tree": r"Obj_(Tree_A_0[12]|Tree_Tutorial_A_01|Gerudo_PalmTree_A_01)",
+            "ice": r"Obj_BrokenIcePillar_A_0[1-4]"}
+# every actor a shuffle can turn into a respawning copy
 BREAKABLE_ACTOR = re.compile(r"^(Obj_Pot_A_0[1-8]|Obj_BrokenBox_A_01|Obj_Plant_Grass_A_01|Obj_LiftRock_A_01|"
-                             r"Obj_IronKnuckle_Pillar_A_01)$")
+                             r"Obj_IronKnuckle_Pillar_A_01|" + "|".join(FAMILIES.values()) + r")$")
+# a tree stays once its item is taken: the vanilla tree takes the place of the copy (ModBuilder)
+TREE_ACTOR = re.compile(f"^{FAMILIES['tree']}$")
+# actors without a drop component of their own: their copy gets the empty one of DROP_DONOR
+NO_DROP_ACTOR = re.compile(f"^{FAMILIES['ice']}$")
+DROP_DONOR = "Obj_BrokenRock_A_01"
+DROP_REF = "?Component/DropParam/Drop_Default.game__component__DropParam.bgyml"
 SUFFIX = "_Tint"
 PROJECT = ("Obj_Pot_A", "Obj_Pot_Y")
 YELLOW = (0xFFFF, 0xDC00, 0x2000)  # R, G, B on 16 bits (sRGB texture)
@@ -44,12 +55,16 @@ JUNK_LOOK = "junk"
 # the breakable objects, each with colours of its own, as the app names them: key -> (name, actor the preview shows)
 OBJECTS = {"pot": ("Pots", "Obj_Pot_A_02"), "crate": ("Crates", "Obj_BrokenBox_A_01"),
            "grass": ("Grass", "Obj_Plant_Grass_A_01"), "rock": ("Small Rocks", "Obj_LiftRock_A_01"),
-           "pillar": ("Spirit Pillars", "Obj_IronKnuckle_Pillar_A_01")}
+           "pillar": ("Spirit Pillars", "Obj_IronKnuckle_Pillar_A_01"),
+           "boulder": ("Big Rocks", "Obj_BrokenRock_A_01"), "hive": ("Beehives", "Obj_Kokiri_Beehive_A_01"),
+           "palm": ("Palm Fruits", "Obj_Gerudo_PalmFruit_A_01"), "tree": ("Trees", "Obj_Tree_A_01"),
+           "ice": ("Ice Pillars", "Obj_BrokenIcePillar_A_01")}
 
 
 def object_of(actor: str) -> str:
     """Key of OBJECTS of a tintable actor."""
-    return next((key for key, (_, shown) in OBJECTS.items() if shown == actor), "pot")
+    family = next((key for key, pattern in FAMILIES.items() if re.fullmatch(pattern, actor)), None)
+    return family or next((key for key, (_, shown) in OBJECTS.items() if shown == actor), "pot")
 
 
 def colour_part(obj: str, look: str) -> str:
@@ -102,9 +117,23 @@ OTHER_MODELS = {
     # the pieces of a broken pillar come from another model and keep their stone look
     "Obj_IronKnuckle_Pillar_A_01": ("Obj_IronKnuckle_A", "Obj_IronKnuckle_Pillar_A_01",
                                     "Obj_IronKnuckle_Pillar_A_01_Alb"),
+    **{f"Obj_BrokenRock_A_0{i}": ("Obj_BrokenRock_A", f"Obj_BrokenRock_A_0{i}", f"Obj_BrokenRock_A_0{i}_A_Alb")
+       for i in (1, 2)},
+    "Obj_Kokiri_Beehive_A_01": ("Obj_Kokiri_Beehive_A", "Obj_Kokiri_Beehive_A_01", "Obj_HidingHole_Beehive_A_Alb"),
+    "Obj_Gerudo_PalmFruit_A_01": ("Obj_Gerudo_PalmFruit_A", "Obj_Gerudo_PalmFruit_A_01",
+                                  "Tree_Gerudo_PalmFruit_A_Alb"),
+    # the field tree: its leaves (near and far), cut out by the texture's alpha; the palm tree: its trunk
+    **{name: ("Obj_Tree_A", "Obj_Tree_A_01", "Tree_SpruceLeaf_A_01_Alb")
+       for name in ("Obj_Tree_A_01", "Obj_Tree_A_02", "Obj_Tree_Tutorial_A_01")},
+    "Obj_Gerudo_PalmTree_A_01": ("Obj_Gerudo_PalmTree_A", "Obj_Gerudo_PalmTree_A_01",
+                                 "Obj_Gerudo_PalmTree_A_trunk_Alb"),
+    **{f"Obj_BrokenIcePillar_A_0{i}": ("Obj_BrokenIcePillar_A", f"Obj_BrokenIcePillar_A_0{i}",
+                                       "Obj_BrokenIcePillar_A_01_Alb") for i in range(1, 5)},
 }
 # other albedo textures of the same model file
-EXTRA_ALBEDO = {"Obj_Plant_Grass_A_01": ("Obj_Plant_A_BillBoard_Alb",)}
+EXTRA_ALBEDO = {"Obj_Plant_Grass_A_01": ("Obj_Plant_A_BillBoard_Alb",),
+                **{name: ("Obj_Tree_A_Billboard_01_Alb",)
+                   for name in ("Obj_Tree_A_01", "Obj_Tree_A_02", "Obj_Tree_Tutorial_A_01")}}
 
 
 def albedos(actor: str) -> tuple[str, ...]:
@@ -154,13 +183,19 @@ def solid_bc1_block(rgb: tuple[int, int, int] = YELLOW) -> bytes:
 
 
 def tint_bntx(raw: bytes, rgb: tuple[int, int, int] = YELLOW) -> bytes:
-    """Same BNTX with all texel data (the BRTD block) replaced by solid blocks: same size, so same RESTBL entry."""
+    """Same BNTX with all texel data (the BRTD block) replaced by solid blocks: same size, so same RESTBL entry.
+    BC3 (leaves): only the colour half of each block, the alpha keeps the shape."""
     at = raw.find(b"BRTD")
     if at < 0:
         raise ValueError("BRTD block not found")
     size = struct.unpack_from("<Q", raw, at + 8)[0]
     start, end = at + 0x10, at + size
     fmt = struct.unpack_from("<I", raw, raw.find(b"BRTI") + 0x1c)[0] >> 8
+    if fmt == 0x1c:
+        texels = bytearray(raw[start:end])
+        for at in range(0, len(texels) - 15, 16):
+            texels[at + 8:at + 16] = solid_bc1_block(rgb)
+        return raw[:start] + bytes(texels) + raw[end:]
     block = solid_bc1_block(rgb) if fmt == 0x1a else solid_astc_block(rgb)
     if (end - start) % len(block):
         raise ValueError("texel data is not a whole number of blocks")
@@ -285,6 +320,11 @@ class Preview:
             if rgb:
                 solid = np.full((4, 4, 4), (*rgb, 255), np.float32)
                 textures.update({name: solid for name in textures if obj in ("crate", "pillar") or name in albedos(actor)})
+                if obj == "tree":  # the leaves keep their shape
+                    for name in albedos(actor):
+                        if vanilla.get(name) is not None:
+                            textures[name] = vanilla[name].copy()
+                            textures[name][..., :3] = rgb
             if obj == "crate":
                 textures = {name: _planks(np.resize(t, (64, 64, 4)) if t.shape[0] < 64 else t)
                             for name, t in textures.items()}

@@ -230,6 +230,16 @@ SETTINGS: dict[str, tuple[Any, Any, str]] = {
                         "The 18 pillars of the Spirit Temple's Iron Knuckle rooms drop the item placed instead of "
                         "their hearts (junk only). Broken with the hammer or explosives. Tinted like the pots"),
     # PC-built mod only (start flags, map actors and scripts of the mod; ootrr/precompleted.py); added last
+    "shuffle_boulders": (False, bool,
+        "Big breakable rocks drop an item (never one the seed needs); PC-built mod only"),
+    "shuffle_beehives": (False, bool,
+        "Kakariko's beehives drop an item (never one the seed needs); PC-built mod only"),
+    "shuffle_palm_fruits": (False, bool,
+        "Desert Colossus palm fruits drop an item (never one the seed needs); PC-built mod only"),
+    "shuffle_trees": (False, bool,
+        "Trees drop an item when Link rolls into them (never one the seed needs); PC-built mod only"),
+    "shuffle_ice": (False, bool,
+        "Breakable ice pillars drop an item (never one the seed needs); PC-built mod only"),
     "precompleted_dungeons": ("0", ("0", "1", "2", "3", "4", "5", "6", "7", "8", "random"),
                               "Dungeons completed from the new game, among the 8 with a boss reward: their reward "
                               "is given at the start, their checks only hold junk (foolish), and the world changes "

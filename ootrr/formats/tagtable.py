@@ -19,8 +19,8 @@ def copy_actor_tags(table: dict, copies: dict[str, str], tag: str = "", tagged: 
     folder, extension = ACTOR_ROW
     for name, source in copies.items():
         key = (folder, source, extension)
-        if key not in rows:
-            raise KeyError(f"Tag table: no row for {source}")
+        if key not in rows:  # an actor without any tag (most rocks and trees): neither has its copy
+            continue
         rows[(folder, name, extension)] = rows[key]
     if tagged:
         bit = 1 << list(table["TagList"]).index(tag)

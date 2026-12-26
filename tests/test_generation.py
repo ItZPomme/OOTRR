@@ -44,6 +44,8 @@ PRESETS = {
     "pots tous": {"shuffle_pots": "all", "shuffle_hearts": "all", "shuffle_scrubs": True},
     "pots caisses herbe roches": {"shuffle_pots": "all", "shuffle_crates": "all", "shuffle_grass": "all",
                                   "shuffle_rocks": "all", "shuffle_pillars": True,
+                                  "shuffle_boulders": True, "shuffle_beehives": True, "shuffle_palm_fruits": True,
+                                  "shuffle_trees": True, "shuffle_ice": True,
                                   "unchecked_tint": True},
     "ocarinas mélangés": {"shuffle_ocarinas": True, "skip_cutscenes": "safe", "open_door_of_time": True},
     "chants mélangés": {"shuffle_songs": "shuffle", "shuffle_rewards": "shuffled"},
@@ -323,7 +325,9 @@ class GenerationTests(unittest.TestCase):
         result = generate(world, 3)
         patch = build_patch(world, result, "test")
         changes = pot_changes(patch, {})
-        self.assertEqual(len(changes), counts["all"])
+        every = World(settings_mod.build({"shuffle_pots": "all"})).locations.values()
+        # one check may stand for a child and an adult actor
+        self.assertEqual(len(changes), sum(len(l.hashes) for l in every if l.pot))
 
     def test_shuffled_crates_grass_rocks(self):
         """shuffle_crates / grass / rocks: each loads its own file only when on, and its locations are written to the
@@ -336,7 +340,7 @@ class GenerationTests(unittest.TestCase):
             result = generate(world, 3)
             patch = build_patch(world, result, "test")
             changes = pot_changes(patch, {})
-            self.assertEqual(len(changes), len(spots))
+            self.assertEqual(len(changes), sum(len(l.hashes) for l in spots))
             self.assertTrue(any(c["__pot"]["tint"] for c in changes.values()))
             # every object has a flag saying its item was taken, hearts included: without one it would come back full
             self.assertTrue(all(c["__pot"]["flag"] for c in changes.values()), setting)
@@ -352,6 +356,30 @@ class GenerationTests(unittest.TestCase):
         changes = pot_changes(patch, {})
         self.assertEqual(len(changes), 18)
         self.assertTrue(all(c["__pot"]["flag"] and c["__pot"]["respawn"] for c in changes.values()))
+
+    def test_shuffled_nature(self):
+        """shuffle_boulders, beehives, palm_fruits, trees, ice: each loads its own file only when on, holds junk only
+        and is written to the patch like the pots; a tree comes back as the vanilla one, linked as before."""
+        from ootrr import modbuild, pot_tint
+        for setting, kind, count in (("shuffle_boulders", "boulder", 68), ("shuffle_beehives", "hive", 7),
+                                     ("shuffle_palm_fruits", "palm", 20), ("shuffle_trees", "tree", 45),
+                                     ("shuffle_ice", "ice", 173)):
+            self.assertFalse([l for l in World(settings_mod.build({})).locations.values() if l.breakable == kind])
+            world = World(settings_mod.build({setting: True}))
+            spots = [l for l in world.locations.values() if l.pot]
+            self.assertEqual(len(spots), count, setting)
+            self.assertTrue(all(l.breakable == kind and l.shuffle and l.no_progression for l in spots))
+            changes = pot_changes(build_patch(world, generate(world, 3), "test"), {})
+            self.assertEqual(len(changes), sum(len(l.hashes) for l in spots))
+            self.assertTrue(all(c["__pot"]["flag"] and c["__pot"]["respawn"] for c in changes.values()))
+            actor = pot_tint.OBJECTS[kind][1]
+            self.assertTrue(pot_tint.BREAKABLE_ACTOR.match(actor) and pot_tint.can_tint(actor))
+            self.assertEqual(pot_tint.object_of(actor), kind)
+
+        tree = {"Hash": 13643357828974324733, "Links": [{"Src": 13643357828974324733, "Dst": 5}]}
+        clone = modbuild.taken_tree(tree, "Obj_Gerudo_PalmTree_A_01", None, {"FlagName": "f"})
+        self.assertNotEqual(clone["Hash"], tree["Hash"])
+        self.assertEqual(clone["Links"], [{"Src": clone["Hash"], "Dst": 5}])
 
     def test_skulltula_rewards(self):
         """House of Skulltula: each reward asks its number of Gold Skulltula tokens (one logic item per token,

@@ -331,13 +331,16 @@ traps on, child Link can be frozen as well (the game never freezes him). In Arch
 trap is not a check. In game, a chest turned into a trap freezes Link, and a former
 trap chest of the Gerudo Training Ground opens.
 
-**Breakables** page (pots, crates, grass, rocks and pillars). **Warning: their logic is not finished yet; for now a seed
+**Breakables** pages (pots, crates, grass, rocks and pillars, then big rocks, beehives, palm fruits, trees and ice). **Warning: their logic is not finished yet; for now a seed
 with any of them on may be impossible to beat.** Also PC-only: `shuffle_pots`: off / overworld / dungeons / all. A shuffled pot drops
 an item of the seed instead of its usual drop (hearts, rupees...), and its vanilla drop joins the item pool. Only
 items that can lie on the ground go in a pot (rupees, songs, medallions, bags...). Pots of dungeons only hold junk,
 and the respawning pots, large pots and the Dream World are left alone. A broken pot (crate, grass, rock) comes back
 until you pick up its item; after that it stays gone. A rupee from one of these objects is picked up without
 stopping Link (and without a message).
+
+A pot, crate, grass, rock or other breakable standing at the same place for the child and the adult is one check:
+take its item at either age and it is gone at both. The Market is the exception (two different places).
 
 Also PC-only: `unchecked_tint` ("Yellow unchecked pots", needs `shuffle_pots`). A pot that still holds its seed item
 is tinted yellow. Every shuffled pot comes back when you reload the area, holding its item, until you pick the item
@@ -349,8 +352,13 @@ Temple drop an item of the seed instead of their hearts. They only hold junk. Br
 explosives (the Iron Knuckle's axe works too). Like the pots, a pillar comes back until you pick up its item, and it is
 tinted by `unchecked_tint` and `breakable_appearance`; the pieces of a broken pillar keep their stone look.
 
-Also PC-only: `breakable_appearance` ("Breakable Looks (CSMC)"): with `contents`, a shuffled pot, crate, grass,
-rock or pillar shows what it holds: pink (Piece of Heart, Heart Container), silver (small key), purple (boss key), red (major
+Also PC-only, on the second Breakables page, all junk only: `shuffle_boulders` ("Big Rocks": hammer or bombs),
+`shuffle_beehives` (Kakariko's hidden grotto), `shuffle_palm_fruits` (Desert Colossus), `shuffle_trees` (roll into
+the tree; the tree stays) and `shuffle_ice` ("Ice Pillars": Ice Cavern and Ganon's Castle, not the stalactites).
+They take the same colours; trees are coloured by their leaves (palm trees by their trunk).
+
+Also PC-only: `breakable_appearance` ("Breakable Looks (CSMC)"): with `contents`, a shuffled breakable
+shows what it holds: pink (Piece of Heart, Heart Container), silver (small key), purple (boss key), red (major
 item), blue (another player's item). Junk keeps its usual look (yellow with `unchecked_tint`).
 
 Also PC-only: `precompleted_dungeons` ("Pre-completed Dungeons" on the "Shuffle" page): None, 1 to 8, or Random (0 to

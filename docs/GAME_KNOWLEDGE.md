@@ -2401,6 +2401,25 @@ reload not reported). The pickup copies of the token (Skulltula drops holding an
   silver, purple, red, blue) on the pillars of room 11. Respawn of a pillar whose item was left, and the pillar staying
   gone once taken, were not reported separately.
 
+## Big rocks, beehives, palm fruits, trees, ice (`shuffle_boulders` ... `shuffle_ice`, 2026-12-25)
+
+- **[game]** (player, 2026-12-25, `--test-drop` / `--test-set`) `Drop__DropActor` works on the big rocks
+  (`Obj_BrokenRock_A_0*`), beehives, palm fruits, trees (rolled into) and ice pillars (`Obj_BrokenIcePillar_A_0*`).
+  It does not on signs and guideposts: they are cut by their own AI, they do not die.
+- **[files]** The ice has no drop component: its copies get the empty `Drop_Default` of the cracked rock. Trees and
+  palm fruits inherit theirs from a parent actor file. `Obj_Tree_A_02` also inherits its model from `Obj_Tree_A_01`.
+- **[files]** Many of these actors have no row in the Tag table; neither has their copy.
+- **[files]** A shuffled tree must not vanish once its item is taken: the map holds the copy (presence: flag not set)
+  and a clone of the vanilla tree with the same links (presence: flag set). A palm tree links its fruits.
+- **[files]** The leaves' textures are BC3: only the colour half of each block is tinted, the alpha keeps the shape.
+- **[files]** Child and adult maps hold their own copy of an object: copies under 0.5 m apart (the real neighbours
+  are 0.6 m or more) are one location with several hashes and one flag (`tools.breakables.merge_ages`), except in
+  the Market. Pots 493 to 446, crates 37 to 33, grass 115 to 76, rocks 154 to 84.
+- **[game]** (player, 2026-12-25) The colours of the five families are right in game (`--set` build, before the
+  child / adult copies were merged).
+- **[game]** (player, 2026-12-25) A merged object taken at one age is gone / untinted at the other.
+- Not checked in game: the trees' swap once the item is taken, the respawn of an untaken object.
+
 ## Breakable looks by contents (`breakable_appearance`, game, 2026-12-22)
 
 Same copies as the yellow pot (`pot_tint.LOOKS`): one letter per colour in the model project and texture names

@@ -24,7 +24,8 @@ class SettingsTableTest(unittest.TestCase):
 
     def test_texts_and_labels(self):
         for title, names in settings_ui.PAGES:
-            self.assertLessEqual(len(names), settings_ui.MAX_ROWS, title)
+            first = settings_ui.SHEETS.get(title, len(names))
+            self.assertLessEqual(max(first, len(names) - first), settings_ui.MAX_ROWS, title)
             for name in names:
                 self.assertTrue(settings_ui.title(name))
                 self.assertTrue(settings_ui.caption(name))

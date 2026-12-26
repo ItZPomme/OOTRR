@@ -226,7 +226,7 @@ class App:
         self.items_shown: list[str] = []  # items of the rows of the available list
         # Chests tab picture: colours asked for / drawn, the renderer (romfs, chests.Preview), the Tk image
         self._chest_wanted = self._chest_shown = None
-        self.breakable_page = 0  # Breakables: 0 its settings, then the colours of each object (pot_tint.OBJECTS)
+        self.breakable_page = 0  # Breakables: 0 and 1 its settings, then the colours of each object (pot_tint.OBJECTS)
         self._pots_working, self._pots_shown, self._pots_image, self._pots_preview = False, None, None, None
         self._pots_message = ""
         self._chest_working = False
@@ -1095,19 +1095,19 @@ class App:
 
     # ---- Breakables pages: the settings, then the colours of each object ----------------------------------------
     def turn_breakables(self, d: int):
-        self.breakable_page = max(0, min(len(pot_tint.OBJECTS), self.breakable_page + d))
+        self.breakable_page = max(0, min(len(pot_tint.OBJECTS) + 1, self.breakable_page + d))
 
     def _breakable_pager(self):
         for box, label, rid, d, enabled, hint in (
                 ((330, 650, 386, 684), "\u25c0", "breakable_prev", -1, self.breakable_page > 0, "The previous page."),
-                ((452, 650, 508, 684), "\u25b6", "breakable_next", 1, self.breakable_page < len(pot_tint.OBJECTS),
-                 "The next page: the colours of each object.")):
+                ((452, 650, 508, 684), "\u25b6", "breakable_next", 1, self.breakable_page < len(pot_tint.OBJECTS) + 1,
+                 "The next page: more breakables, then the colours of each object.")):
             self._small_button(box, label, rid, lambda d=d: self.turn_breakables(d), enabled, hint)
-        self.text(419, 667, f"{self.breakable_page + 1} / {len(pot_tint.OBJECTS) + 1}", self.f_small, DIM,
+        self.text(419, 667, f"{self.breakable_page + 1} / {len(pot_tint.OBJECTS) + 2}", self.f_small, DIM,
                   anchor="center")
 
     def _breakable_colours(self):
-        obj = list(pot_tint.OBJECTS)[self.breakable_page - 1]
+        obj = list(pot_tint.OBJECTS)[self.breakable_page - 2]
         yellow = bool(self.values["unchecked_tint"])
         self._cell_row(244, "Colours", "breakable_object", h=36)
         self.text(460, 262, pot_tint.OBJECTS[obj][0], self.f_row, CREAM, anchor="center")
@@ -1412,15 +1412,18 @@ class App:
             self._sounds_page()
             return
         defaults = settings_ui.defaults()
+        names = PAGES[self.page][1]
         if PAGES[self.page][0] == "Breakables":
             self._breakable_pager()
-            if self.breakable_page:
+            if self.breakable_page > 1:
                 self._breakable_colours()
                 return
-        for i, name in enumerate(PAGES[self.page][1]):
+            first = settings_ui.SHEETS["Breakables"]
+            names = names[first:] if self.breakable_page else names[:first]
+        for i, name in enumerate(names):
             self._rune_row(ROW_Y + i * ROW_STEP, name, defaults)
         if PAGES[self.page][0] == "Breakables":  # its pager takes the swirl's place
-            self.text(345, ROW_Y + len(PAGES[self.page][1]) * ROW_STEP + 30, BREAKABLES_WARNING, self.f_small, RED,
+            self.text(345, ROW_Y + len(names) * ROW_STEP + 30, BREAKABLES_WARNING, self.f_small, RED,
                       anchor="center", width=540)
         else:
             self.swirl(345, 660)
