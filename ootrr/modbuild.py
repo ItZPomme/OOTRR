@@ -353,13 +353,19 @@ class ModBuilder:
                 new, gift_report = self._progressive_gift(new, self.gift_progressive[flow], name=flow)
                 report += [f"{flow}: {r}" for r in gift_report]
             for scene, codes in self._gift_hooks(flow):  # scenes that this script plays: balloon after them
-                from .formats.evfl import find_action_events
+                from .formats.evfl import find_action_events, following_action
 
                 steps = find_action_events(new, "EventSystemActor", "EventTransition", "EventName", scene)
                 if not steps:
                     raise KeyError(f"{flow}: no EventTransition to {scene}")
                 for step in steps:
-                    new, r = self._gift_balloon_end(new, step, codes, after=True)
+                    # a balloon of the game asked for later replaces ours (Din's fountain: "to Hyrule Castle",
+                    # the item was never said [game]): ours is asked for in its place
+                    own = following_action(new, step, "Npc_Navi", "EventNaviRequestBallonMessage")
+                    if own is None:
+                        new, r = self._gift_balloon_end(new, step, codes, after=True)
+                    else:
+                        new, r = self._gift_balloon_end(new, own, codes, instead=True)
                     report += [f"{flow}: {x}" for x in r]
             if flow in self.event_ints:
                 # minigame counts (cucco_count, big_poe_count): integer parameters of precise events
@@ -1586,9 +1592,11 @@ class ModBuilder:
                  "set": {"MessageId": f"EventFlowMsg/NaviChat:{label}"}})
 
     def _gift_balloon_end(self, flow: bytes, end: int, codes: dict[str, int],
-                          after: bool = False, talk: bool = False) -> tuple[bytes, list[str]]:
+                          after: bool = False, talk: bool = False,
+                          instead: bool = False) -> tuple[bytes, list[str]]:
         """Before the step `end` that closes a script (after it: `after`, the step is copied first): if
-        GIFT_BALLOON_INT holds a code, Navi's balloon of its item, and the Int goes back to 0."""
+        GIFT_BALLOON_INT holds a code, Navi's balloon of its item, and the Int goes back to 0. `instead`: that balloon
+        replaces the step `end` (the script goes on after it); without a code `end` runs as before."""
         from .formats.evfl import ensure_actor_member, find_action, find_query, insert_flow
 
         flow = ensure_actor_member(flow, "GameDataActor", "query", "EventQueryGameDataIntBranch")
@@ -1599,6 +1607,7 @@ class ModBuilder:
             raise KeyError(f"{self.INT_BRANCH_TEMPLATE}: no EventQueryGameDataIntBranch to copy")
         o = 1  # the first node comes before the question
         back = "after" if after else "old"
+        done = "after" if instead else back  # where a balloon of ours goes on
         if after:  # the copy of `end` comes first
             nodes: list[dict] = [{"copy_event": end, "next": 1}]
         else:
@@ -1621,9 +1630,10 @@ class ModBuilder:
             else:
                 flow, navi = self._fast_navi_node(flow, self._balloon_key("gift", item))
             nodes += [dict(navi, next=o + 2 * code),
-                      dict(set_int, set={"GameDataName": self.GIFT_BALLOON_INT, "Value": 0}, next=back)]
+                      dict(set_int, set={"GameDataName": self.GIFT_BALLOON_INT, "Value": 0}, next=done)]
         flow, _ = insert_flow(flow, f"GiftBalloon{end}", nodes, before=end)
-        return flow, [f"gift balloons {'after' if after else 'before'} the step {end}: {', '.join(codes)}"]
+        where = "after" if after else "instead of" if instead else "before"
+        return flow, [f"gift balloons {where} the step {end}: {', '.join(codes)}"]
     event_ints: dict = {}  # {flow: [(event, parameter, vanilla value, new value)]}
     event_bools: dict[str, list[tuple[int, str, bool, bool]]] = {}
     event_strings: dict[str, list[tuple[int, str, str, str]]] = {}

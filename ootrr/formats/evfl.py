@@ -429,6 +429,26 @@ def _successors(d: bytes, i: int) -> list[int] | None:
     return None
 
 
+def following_action(d: bytes, event: int, actor: str, action: str) -> int | None:
+    """The first "actor.action" step that `event` always leads to (a chain of single successors), else None."""
+    reloc, _ = _header(d)
+    fc = _flowchart_full(d)
+    seen = {event}
+    nxt = _successors(d, event)
+    while nxt and len(nxt) == 1 and nxt[0] not in seen:
+        i = nxt[0]
+        seen.add(i)
+        o = fc["events"] + i * EVENT_SIZE
+        if d[o + 8] == EV_ACTION:
+            ai, aai = struct.unpack_from("<HH", d, o + 0x0C)
+            a = fc["actors"] + ai * ACTOR_SIZE
+            if _string_at(d, _q(d, a), reloc) == actor and \
+                    _string_at(d, _q(d, _q(d, a + 0x18) + 8 * aai), reloc) == action:
+                return i
+        nxt = _successors(d, i)
+    return None
+
+
 def tail_ends(d: bytes, event: int) -> list[int] | None:
     """The steps where the script ends after `event`: actions and subflow calls without a next step, reached from the
     step that follows `event`. A step that only ends a fork branch is not the end of the script: the script goes on

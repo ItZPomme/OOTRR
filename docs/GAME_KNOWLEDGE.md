@@ -643,7 +643,10 @@ confirmed.
   the scene. The gift sets the saved Int `OoTRR.GiftBalloon` to a code of its item. **Scenes played by another script's
   `EventTransition`** (`ModBuilder.GIFT_PARENTS`: Lost Woods target, Great Fairies, Goron Ruby, Spirit, Time Temple
   scenes): the parent script asks for the balloon right after the transition (Int branch, then the Int is cleared)
-  **[game]** (Lost Woods target, 2026-12-04: Navi spoke; the others not tested yet). **Other gifts** (NPC and minigame
+  **[game]** (Lost Woods target, 2026-12-04: Navi spoke; the others not tested yet). At Din's fountain (DMT)
+  `TriForcePoint` then asks for a balloon of the game (index 96, "to Hyrule Castle"), which replaced ours: the item
+  was never said (player report 2026-12-25 **[game]**). The mod's balloon is now asked for in its place when a
+  shuffled item was given; **validated in game** (Longshot, 2026-12-25: Navi said the Hookshot). **Other gifts** (NPC and minigame
   scripts): neither Navi's balloon (with the camera sent back to Link) nor `Npc_Navi.EventTalk` works there **[game]**
   (Skull Mask Deku theater, Longshot 2026-12-04: no text, the Int stayed set, the script stopped at the Navi action:
   Navi is not one of the event's actors). The same Int branch is put before each last step of the script
