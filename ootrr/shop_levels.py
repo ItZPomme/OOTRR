@@ -7,7 +7,7 @@ The game already swaps a merchant's list without code: the Kokiri shop has two m
 stays the first one's, so it talks with the same scripts; the map shows one or the other by `Presence`. It also has
 its own RSDB `Tag` row, which our copies need too (`ModBuilder._write_actor_tags`).
 For a place p of a chain with n steps:
-- one article per step k (`Shop_OoTRR_<p>_<k>`, selling step k), all at the place's position, each present while
+- one article per step k (`ZZ_OoTRR_Shop_<p>_<k>`, selling step k), all at the place's position, each present while
   "Link's next step is k" (a BoolExp over the `IsGet` flags, `IsGet.Weapon_*` for the weapon) and the place is
   not sold; the vanilla article stays, present once the place is sold;
 - one copy of the merchant per combination of the states of its chain places (a step, or sold), present for that
@@ -41,7 +41,7 @@ TALKING = {
 }
 SOLD_FLAG = "OoTRR.ShopSold.{}"
 EXP_PREFIX = "OoTRR_ShopLevel"
-ARTICLE = "Shop_OoTRR_{:02d}_{}"
+ARTICLE = "ZZ_OoTRR_Shop_{:02d}_{}"
 MAX_COMBOS = 16  # merchant copies per shop: beyond, the places keep one article (patch fallback)
 
 

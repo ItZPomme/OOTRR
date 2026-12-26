@@ -162,7 +162,7 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
     # objets ramassables de test ajoutés à la main (hors logique) : HASH=OBJET
     for i, entry in enumerate(test_pickups or []):
         h, item = entry.split("=", 1)
-        name = f"Obj_OoTRR_Test_{i:03d}"
+        name = f"ZZ_OoTRR_Test_{i:03d}"
         pickups[name] = item.strip()
         ground_changes[int(h)] = {"Gyaml": name}
         print(f"Test : acteur {h} -> {name} (donne {item.strip()}, hors logique)")
@@ -180,7 +180,7 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
     # butin d'un ennemi (ex. Skulltula d'or) : HASH=OBJET -> objet ramassable sur mesure qui donne OBJET
     for i, entry in enumerate(test_drops or []):
         h, item = entry.split("=", 1)
-        name = f"Obj_OoTRR_Drop_{i:03d}"
+        name = f"ZZ_OoTRR_Drop_{i:03d}"
         pickups[name] = item.strip()
         changes.setdefault(int(h), {})["Drop__DropActor"] = name
         print(f"Test : butin de {h} -> {name} (donne {item.strip()}, hors logique)")
@@ -295,6 +295,8 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
             "Item_Ocarina_Fairy", "Item_Ocarina_Fairy") if patch.get("saria_quiet") else None)
         from .patch import progressive_songs
         builder.song_progressive = progressive_songs(patch)
+        from .patch import progressive_moat
+        builder.moat_progressive = progressive_moat(patch)
         builder.gift_edits = {f: [tuple(e) for e in v] for f, v in (patch.get("gift_changes") or {}).items()}
         builder.gift_progressive = patch.get("gift_progressive") or {}
         builder.ground_chains = patch.get("ground_chains") or []

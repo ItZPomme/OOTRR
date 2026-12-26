@@ -10,7 +10,7 @@ from . import chests as chests_mod
 from . import bosses as bosses_mod
 from .fill import Result
 from . import keys as keys_mod
-from .world import BOMB_ITEM_PREFIX, ICE_TRAP, SONG_OF_TIME_LOCATION, Location, World
+from .world import BOMB_ITEM_PREFIX, ICE_TRAP, OCARINA_OF_TIME_LOCATION, SONG_OF_TIME_LOCATION, Location, World
 
 PATCH_FORMAT = "ootrr-patch"
 PATCH_VERSION = 4
@@ -264,11 +264,14 @@ ICE_TRAP_CHEST = "__ice_trap"
 
 
 def _source(chest: dict) -> str | None:
-    """How a PC-built mod makes this location progressive: "start", "gift", "song", "chest", "ground", "scrub", or
-    None. The Song of Time's location is also given directly at the moat (World.moat_items): not progressive.
+    """How a PC-built mod makes this location progressive: "start", "gift", "song", "chest", "ground", "scrub",
+    "moat", or None. The Song of Time's location is also given directly at the moat (World.moat_items): not progressive.
     A location given by the intro (World.start_location_names) gives the chain's first steps (progressive_start)."""
     if chest.get("start"):
         return "start"
+    # the Ocarina of Time's location (ModBuilder.moat_progressive); not the ocarinas, which its scenes give as placed
+    if chest.get("location") == OCARINA_OF_TIME_LOCATION and not chest["item"].startswith("Item_Ocarina_"):
+        return "moat"
     if chest.get("gift"):
         return "gift"
     if chest.get("song"):
@@ -308,6 +311,14 @@ def progressive_songs(patch: dict[str, Any]) -> dict[str, list[list[str]]]:
     chains = {item: chain for chain in progressive_chains(patch) for item in chain}
     return {c["vanilla"]: [[s, pouch.get(s, s)] for s in chains[c["item"]]] for c in patch["chests"]
             if _source(c) == "song" and c["item"] in chains}
+
+
+def progressive_moat(patch: dict[str, Any]) -> list[list[str]]:
+    """[[step, pouch name], ...] if the Ocarina of Time's location holds an item of a progressive chain, else []."""
+    pouch = patch.get("progressive_pouch") or {}
+    chains = {item: chain for chain in progressive_chains(patch) for item in chain}
+    return next(([[s, pouch.get(s, s)] for s in chains[c["item"]]] for c in patch["chests"]
+                 if _source(c) == "moat" and c["item"] in chains), [])
 
 
 def _sources(patch: dict[str, Any], chain: list[str]) -> list[str | None]:
@@ -669,7 +680,7 @@ def progressive_drops(patch: dict[str, Any], pickups: dict[str, str]) -> tuple[l
     return drops, changes
 
 
-PICKUP_PREFIX = "Obj_OoTRR_Pickup_"
+PICKUP_PREFIX = "ZZ_OoTRR_Pickup_"
 
 
 def ground_item(loc: dict[str, Any], patch: dict[str, Any] | None = None) -> str:

@@ -296,6 +296,7 @@ class ModBuilder:
             | ({self.GANON_FLOW} if (self.hints or {}).get("ganon") else set())
             | ({self.START_FLOW} if start_items or start_warp else set())
             | ({self.MOAT_FLOW} if moat_gate or self._fast_moat_on() else set())
+            | ({self.MOAT_SCENE} if self.moat_progressive else set())
             | ({self.SCRUB_FLOW} if scrub_sales else set())
         )
         if self.entrance_scripts.get("returns"):
@@ -505,8 +506,19 @@ class ModBuilder:
                 new, spawn_report = insert_flow(new, self.START_ENTRY, spawn_nodes)
                 report += spawn_report + [f"{flow}: {len(self.spawn_branch)} points d'apparition selon {self.spawn_branch_entry}"]
             if moat_gate and flow == self.MOAT_FLOW:
-                new, moat_report = insert_flow(new, self.MOAT_ENTRY, self._moat_gate(new))
+                from .formats.evfl import _flowchart_full
+
+                nodes = self._moat_gate(new)
+                gift_at = _flowchart_full(new)["n_events"]  # the ocarina location's add, appended first
+                new, moat_report = insert_flow(new, self.MOAT_ENTRY, nodes)
                 report += moat_report
+                if self.moat_progressive:
+                    new, moat_report = self._progressive_gift(
+                        new, [[gift_at, "Actor", self.moat_items[0], self.moat_progressive]])
+                    report += [f"{flow}: {r}" for r in moat_report]
+            if flow == self.MOAT_SCENE and self.moat_progressive:
+                new, moat_report = self._progressive_moat_scene(new, moat_gate)
+                report += [f"{flow}: {r}" for r in moat_report]
             if flow == self.MOAT_FLOW and self._fast_moat_on():
                 new, moat_report = self._fast_moat(new, moat_gate)
                 report += [f"{flow}: {r}" for r in moat_report]
@@ -3841,6 +3853,48 @@ class ModBuilder:
     FAST_MOAT_SCENE, FAST_MOAT_STEP05 = "Dm_MelodyGet_Time", 4
     FAST_MOAT_FLAGS = ("HavePlayedEvent.Dm_MelodyGet_Time", "MelodyGet_Time_EndConversationWithZelda")
 
+    # the moat's scene, and the steps of the progressive chain whose item is at the Ocarina of Time's location
+    # (patch.progressive_moat), else []
+    MOAT_SCENE = "Dm_MelodyGet_Time"
+    moat_progressive: list = []
+
+    def _progressive_moat_scene(self, flow: bytes, door_open: bool) -> tuple[bytes, list[str]]:
+        """The scene adds the item when it starts, and shows its get window much later. With the door open the moat
+        has already given it (_moat_gate): the scene's add is skipped, or Link would get two steps. Otherwise the add
+        gives the next step. The window names the best step Link has, the one just given."""
+        from .formats.evfl import (ensure_actor_member, find_action_event, find_query, find_subflow_events,
+                                   insert_flow)
+
+        item = self.moat_items[0]
+        add = find_action_event(flow, *self.POUCH_ACTION, "Actor", item)
+        shown = find_subflow_events(flow, "GetPouchContent", "DisplayGetByActorName", "ActorName", item)
+        if add is None or len(shown) != 1:
+            raise KeyError(f"{self.MOAT_SCENE}: gift of {item} not found")
+        template = self.codec.decompress(self.romfs / "Event" / "EventFlow" / f"{self.DAMPE_FLOW}.bfevfl.zs")
+        ask = (template, find_query(template, "PouchSystemActor", "EventQueryIsExistInPouch"))
+        flow = ensure_actor_member(flow, "PouchSystemActor", "query", "EventQueryIsExistInPouch")
+
+        def owns(pouch_name: str, yes, no) -> dict:
+            return {"actor": "PouchSystemActor", "query": "EventQueryIsExistInPouch", "template": ask,
+                    "set": {"Actor": pouch_name}, "cases": {0: yes, 1: no}}
+
+        report = []
+        if door_open:  # Link owns at least the first step: past the add. The other answer never happens; a question
+            # keeps one real case, as the game's own scripts
+            step, pouch_name = self.moat_progressive[0]
+            flow, _ = insert_flow(flow, "ProgressiveMoatAdd", [
+                owns(pouch_name, "after", 1), {"copy_event": add, "set": {"Actor": step}, "next": "after"}], before=add)
+            report.append(f"{item}: already given at the moat, the scene's add skipped")
+        else:
+            flow, report = self._progressive_gift(flow, [[add, "Actor", item, self.moat_progressive]])
+        nodes: list[dict] = []
+        for k, (step, pouch_name) in enumerate(reversed(self.moat_progressive[1:])):
+            nodes.append(owns(pouch_name, 2 * k + 1, 2 * k + 2))
+            nodes.append({"copy_event": shown[0], "set": {"ActorName": step}, "next": "after"})
+        nodes.append({"copy_event": shown[0], "set": {"ActorName": self.moat_progressive[0][0]}, "next": "after"})
+        flow, _ = insert_flow(flow, "ProgressiveMoatShow", nodes, before=shown[0])
+        return flow, report
+
     def _fast_moat_on(self) -> bool:
         return "Item_Melody_TimeSong" in (self.fast_songs or {})
 
@@ -3867,6 +3921,8 @@ class ModBuilder:
                        "template": (pouch, find_action(pouch, *self.POUCH_ACTION)), "set": {"Actor": item}}
                       for item in self.moat_items]
         flow, navi = self._fast_navi_node(flow, self.FAST_MOAT_KEY)
+        from .formats.evfl import _flowchart_full
+        gift_at = _flowchart_full(flow)["n_events"] + 1  # the ocarina location's add, after Link joins
         nodes.append(navi)
         nodes += [{"actor": gd, "action": "EventTriggerSetGameDataBool",
                    "template": (door, find_action(door, gd, "EventTriggerSetGameDataBool")),
@@ -3876,6 +3932,8 @@ class ModBuilder:
         for k, node in enumerate(nodes):
             node["next"] = k + 1 if k + 1 < len(nodes) else "after"
         flow, _ = insert_flow(flow, "FastMoat", nodes, before=steps[0])
+        if self.moat_progressive and not door_open:
+            flow, _ = self._progressive_gift(flow, [[gift_at, "Actor", self.moat_items[0], self.moat_progressive]])
         return flow, [f"{self.FAST_MOAT_SCENE}: step {steps[0]} -> {' + '.join(self.moat_items)} given directly"]
 
     def _moat_gate(self, flow: bytes) -> list[dict]:

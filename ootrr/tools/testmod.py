@@ -80,17 +80,17 @@ TESTS["9"] = {}
 
 # test 10 : objets ramassables sur mesure (copies du réceptacle) à la place des quarts de cœur de Kakariko
 TESTS["10"] = {
-    13389209437182306002: {"Gyaml": "Obj_OoTRR_Pickup_000"},   # moulin
-    17926402522258180222: {"Gyaml": "Obj_OoTRR_Pickup_001"},   # second quart de cœur au sol
+    13389209437182306002: {"Gyaml": "ZZ_OoTRR_Pickup_000"},   # moulin
+    17926402522258180222: {"Gyaml": "ZZ_OoTRR_Pickup_001"},   # second quart de cœur au sol
 }
 TESTS["11"] = dict(TESTS["10"])
 # test 12 : réceptacle de Gohma remplacé par un objet sur mesure + nouvelles catégories, à des quarts
 # de cœur faciles à atteindre en enfant (plaine d'Hyrule, rivière Zora)
 TESTS["12"] = {
-    9814903750835309225: {"Gyaml": "Obj_OoTRR_Pickup_000"},    # plaine d'Hyrule, près des ruines de Lon Lon (enfant)
-    4189391771527808272: {"Gyaml": "Obj_OoTRR_Pickup_001"},    # rivière Zora (1)
-    11455676800795329345: {"Gyaml": "Obj_OoTRR_Pickup_003"},   # rivière Zora (2)
-    17948245526767051747: {"Gyaml": "Obj_OoTRR_Pickup_002"},   # réceptacle de Gohma
+    9814903750835309225: {"Gyaml": "ZZ_OoTRR_Pickup_000"},    # plaine d'Hyrule, près des ruines de Lon Lon (enfant)
+    4189391771527808272: {"Gyaml": "ZZ_OoTRR_Pickup_001"},    # rivière Zora (1)
+    11455676800795329345: {"Gyaml": "ZZ_OoTRR_Pickup_003"},   # rivière Zora (2)
+    17948245526767051747: {"Gyaml": "ZZ_OoTRR_Pickup_002"},   # réceptacle de Gohma
     # de quoi faire sauter les rochers de la rivière Zora : sac de bombes + bracelet dans la maison de Mido
     10831981390482426294: {"Drop__DropActor": "Item_BombBag_Small"},
     4555665598794293658: {"Drop__DropActor": "Item_Gauntlet_Goron"},
@@ -130,12 +130,12 @@ START_WARPS = {
     "14": ("Graveyard_Child", "GraveYard_KakarikoSide"),
 }
 PICKUP_TESTS = {
-    "10": {"Obj_OoTRR_Pickup_000": "Item_Range_Bow", "Obj_OoTRR_Pickup_001": "Item_HoverBoot"},
+    "10": {"ZZ_OoTRR_Pickup_000": "Item_Range_Bow", "ZZ_OoTRR_Pickup_001": "Item_HoverBoot"},
     # test 11 : mêmes emplacements, objets d'enfant (visibles dans l'inventaire de Link enfant)
-    "11": {"Obj_OoTRR_Pickup_000": "Item_Boomerang", "Obj_OoTRR_Pickup_001": "Item_Range_SlingShot"},
+    "11": {"ZZ_OoTRR_Pickup_000": "Item_Boomerang", "ZZ_OoTRR_Pickup_001": "Item_Range_SlingShot"},
     # test 12 : Boot (équipement), KeyItem spécial (bracelet), Material (masse) dans la salle du boss
-    "12": {"Obj_OoTRR_Pickup_000": "Item_HoverBoot", "Obj_OoTRR_Pickup_001": "Item_Melody_SunSong",
-           "Obj_OoTRR_Pickup_002": "Item_Hammer", "Obj_OoTRR_Pickup_003": "Item_Scale_Silver"},
+    "12": {"ZZ_OoTRR_Pickup_000": "Item_HoverBoot", "ZZ_OoTRR_Pickup_001": "Item_Melody_SunSong",
+           "ZZ_OoTRR_Pickup_002": "Item_Hammer", "ZZ_OoTRR_Pickup_003": "Item_Scale_Silver"},
 }
 
 # modifications des tables RSDB par test : {table: {__RowId: {champ: valeur}}}

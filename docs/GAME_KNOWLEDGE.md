@@ -243,6 +243,12 @@ confirmed.
   through the Longshot bridge gets it from `mw_items.WITH` (simulated on the game's GameData: `IsGet` + `StockNum`
   of the bag, 30 seeds / arrows). Reported 2026-11-29: a slingshot sent to another player came without its bag
   (his bridge log not seen; the bridge writes the bag, cause not found).
+- **The Ocarina of Time's location is progressive** (2026-12-25; **[game]** with the door open, no fast songs: Silver Scale bought, then Golden at the moat; door
+  closed and fast songs **[files]** only). It was not, so a
+  chain item placed there made the whole chain give its items as placed: a shop sold the Golden Scale first
+  (reported by a player, seed 526394369). `patch._source` "moat": with the door open the moat's add gives the next
+  step and the add of `Dm_MelodyGet_Time` is skipped (else two steps); with the door closed the scene's add does;
+  with fast songs the direct add does. The scene's get window names the best step Link has. Ocarinas excluded.
 - **Progressive song locations, PC-built mod** (2026-11-28, `shuffle_songs = random`; **[game]**: with the Hookshot given at
   the start, Malon's song with a Hookshot gave the Longshot, window included; Saria's not tested, see below): a
   chain item on a song location is given as the next step, like the gifts. `Dm_SY_Ocarina`: the copy of the song's
@@ -417,6 +423,9 @@ confirmed.
   rows, none; first 36, shown; all 48 renamed `ZZZ_...` so they sort last, none; the 4 `Obj_OoTRR_Pickup_*` rows alone, none.
   Fix: `multiworld.remote_actor` names the rows `ZZ_OoTRR_MW_A<rank>`, checked in game (no Ice Arrow with the rebuilt mod).
   Any new row of a table the Items tab reads should sort after `Weapon_Sword_Master`.
+  The single-player rows had the same fault until 2026-12-25 (`Obj_OoTRR_Pickup_*`, `Shop_OoTRR_*`: about 313
+  rows ahead of the bow with `shuffle_pots = dungeons`; a player reported Ice Arrows with a bow from a shop):
+  now `ZZ_OoTRR_*`, `tests/test_pouch_rows.py`. **[game]** (2026-12-25, Longshot: a bow from a shop, no Ice Arrow).
 - **Ice Arrows lost as child [game]** (2026-11-13): Ice Arrows from a chest (Graveyard shield grave, no bow) as
   child, with nothing else to put on the item buttons: the game equips the bow with Ice Arrows by itself, then the
   arrows are missing from the Items tab, child and adult, although `IsGet.Item_Arrow_Ice` is set in the save. Same
@@ -811,7 +820,7 @@ The five bottles that exist in the game files (scan of every `Event/EventFlow` s
 - **Shuffled shops, PC-built mod [game]** (2026-11-28, Longshot, plando `output/plando/shops.json`: Kokiri shop and
   Market bazaar sold their shuffled articles once at 10 rupees, the Sun's Song with the Fairy Ocarina's look; `__main__._shop_changes`,
   `shops.pc_item_changes` / `pc_shopkeeper_changes`): the seed is known at build time, so no token or flag. Each
-  shuffled item becomes its own article `Shop_OoTRR_<n>`, a copy of `Shop_Weapon_Shield_Deku` (always shown, as the
+  shuffled item becomes its own article `ZZ_OoTRR_Shop_<n>`, a copy of `Shop_Weapon_Shield_Deku` (always shown, as the
   native tokens) selling the placed item with its model (`ModBuilder._write_pickups` "ITEM@Shop_..."), sold once
   (`NoRespawn`), priced in its RSDB `PouchActorInfo.BuyingPrice` (`shop_price`, as the native module). The map's
   item actor takes that type (the merchant's ForSale / Reference links still point at it); its quantity boards
@@ -849,7 +858,7 @@ The five bottles that exist in the game files (scan of every `Event/EventFlow` s
   merchant's list without code: `Npc_Kokiri_001_Shop_Child_ShortStock` is an ActorParam whose `$parent` is
   `Npc_Kokiri_001_Shop_Child` and which only sets `ShopRef` (its own ShopParam); its RSDB `ActorInfo.ActorName` stays
   the merchant's (same talk scripts), and only `ActorInfo` / `GameActorInfo` have its rows. So a chain's place gets
-  one article per step (`Shop_OoTRR_<place>_<step>`, at the vanilla article's position, present while BoolExp
+  one article per step (`ZZ_OoTRR_Shop_<place>_<step>`, at the vanilla article's position, present while BoolExp
   "next step is k" over `IsGet` flags, `IsGet.Weapon_*` for the weapon, and not sold), the vanilla article stays for
   "sold", and each merchant gets a copy per combination of its chain places' states (`<merchant>_OoTRR<n>`, own list
   and links, present for that combination; the vanilla merchant for "all sold"). The shop adds the article itself

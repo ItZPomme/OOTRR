@@ -206,7 +206,7 @@ def bombchu_keeper_hashes(romfs: Path, codec) -> list[int]:
 # PC_TOKEN_BASE selling the placed item, ModBuilder._write_pickups "ITEM@Shop_..."), the map actor takes that
 # type (the merchant's ForSale / Reference links keep pointing at it) and the merchant's list names it.
 PC_TOKEN_BASE = "Shop_Weapon_Shield_Deku"  # always shown, sold one at a time (as the native menu's tokens)
-PC_TOKEN_PREFIX = "Shop_OoTRR_"
+PC_TOKEN_PREFIX = "ZZ_OoTRR_Shop_"
 
 
 def same_item_prices(places: list[tuple]) -> list[int]:

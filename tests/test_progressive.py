@@ -208,5 +208,34 @@ class ProgressiveChestTests(unittest.TestCase):
         self.assertEqual(chest_changes({"chests": [chest], "progressive": self.chains}), {})
 
 
+
+class MoatProgressive(unittest.TestCase):
+    """A chain item at the Ocarina of Time's location keeps its whole chain progressive: before, every other copy was
+    given as placed, and a shop sold the Golden Scale to a Link without the Silver one (reported by a player)."""
+
+    def patch(self, moat: str, shop: str) -> dict:
+        def chest(location, item, **extra):
+            return {"location": location, "item": item, "hashes": [], **extra}
+
+        return {"progressive": [["Item_Scale_Silver", "Item_Scale_Gold"], ["Item_Ocarina_Fairy", "Item_Ocarina_Time"]],
+                "progressive_logic": ["Item_Scale_Silver"], "progressive_whole": ["Item_Ocarina_Fairy"],
+                "chests": [chest("HF Ocarina of Time Item", moat, ocarina=True),
+                           chest("KF Shop Item 1", shop, shop=1)]}
+
+    def test_scale_at_the_moat(self):
+        from ootrr.patch import progressive_chains, progressive_moat
+
+        patch = self.patch("Item_Scale_Silver", "Item_Scale_Gold")
+        self.assertIn(["Item_Scale_Silver", "Item_Scale_Gold"], progressive_chains(patch))
+        self.assertEqual([s for s, _ in progressive_moat(patch)], ["Item_Scale_Silver", "Item_Scale_Gold"])
+
+    def test_ocarinas_stay_as_placed(self):
+        from ootrr.patch import progressive_chains, progressive_moat
+
+        patch = self.patch("Item_Ocarina_Time", "Item_Ocarina_Fairy")
+        self.assertNotIn(["Item_Ocarina_Fairy", "Item_Ocarina_Time"], progressive_chains(patch))
+        self.assertEqual(progressive_moat(patch), [])
+
+
 if __name__ == "__main__":
     unittest.main()
