@@ -688,6 +688,9 @@ DEKU_MOUTH_FLAG = "KokiriForest_Meet_DekuTree_OpenDekuTreeMouth"  # read by the 
 LOCATIONS_NEVER_ANNOUNCED = LOCATIONS_SHOWN_IN_DEMO + ("HountedWasteland", "InsideGanonCastle", "LostWood")
 # skip_cutscenes=safe : drapeaux « déjà fait » pour des interruptions sans objet
 SKIP_FLAGS = (
+    # the first Great Fairy ever met, at Din's fountain (DMT), gets an introduction that cannot be skipped
+    # (Dm_FairyFountain_Din FirstTime, C01-C03, when this Bool is false); the fairy then appears as at a later visit
+    "GreatFairy_MeetFirst",
     # forêt Kokiri déjà découverte : pas de carte « Forêt Kokiri » à la sortie de la maison (sa scène
     # Dm_Kokiri_0045 est passée, le jeu montrerait la carte à la première entrée)
     "IsVisitLocation.KokiriForest",

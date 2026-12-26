@@ -236,13 +236,16 @@
       "locations": {
         "LH Underwater Item":  {"rule": "is_child and can_dive", "vanilla": "Item_Bottle_Letter", "hashes": [474136620438465634], "pickup": "item", "actor": "Obj_Bottle_Letter"},
         "LH Child Fishing":    {"rule": "is_child", "vanilla": "Obj_Heart_Piece", "gift": true},
-        "LH Adult Fishing":    {"rule": "is_adult", "vanilla": "Item_Scale_Gold", "gift": true},
+        "LH Adult Fishing":    {"rule": "(is_adult and LH_Bean_Planted) or (is_adult and can_use(Progressive_Hookshot) and can_call_scarecrow)", "vanilla": "Item_Scale_Gold", "gift": true},
         "LH Lab Dive":         {"rule": "has_gold_scale", "vanilla": "Obj_Heart_Piece", "gift": true},
         "LH Sun":              {"rule": "is_adult and Water_Medallion and can_use(Bow)", "vanilla": "Item_Arrow_Fire", "hashes": [4598657944866228526], "pickup": "item", "actor": "Obj_Arrow_Fire"},
-        "LH Freestanding PoH": {"rule": "can_use_longshot", "vanilla": "Obj_Heart_Piece", "hashes": [13469300937852836203], "pickup": "freestanding"}
+        "LH Freestanding PoH": {"rule": "(can_use_longshot and can_call_scarecrow) or (is_adult and LH_Bean_Planted)", "vanilla": "Obj_Heart_Piece", "hashes": [13469300937852836203], "pickup": "freestanding"}
       },
       "events": {
-        "Trade_Eyedrops": "is_adult and Trade_Eyeball_Frog"
+        "Trade_Eyedrops": "is_adult and Trade_Eyeball_Frog",
+        "Scarecrow_Recorded": "is_child and Ocarina",
+        "Scarecrow_Song": "is_adult and Scarecrow_Recorded and Ocarina",
+        "LH_Bean_Planted": "is_child and Magic_Bean"
       },
       "exits": {
         "Hyrule Field": "True",

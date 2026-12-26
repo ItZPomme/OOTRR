@@ -34,6 +34,7 @@
     "forest_exit_open":      "setting_is(open_forest, 'closed_deku') or setting_is(open_forest, 'open') or Deku_Tree_Clear",
     "deku_tree_open":        "setting_is(open_forest, 'open') or (can_use(Kokiri_Sword) and has_deku_shield)",
     "great_fairy":           "can_play(Zeldas_Lullaby)",
+    "can_call_scarecrow":    "Ocarina and (free_scarecrow or Scarecrow_Song)",
     "gc_chests":             "is_adult and (can_use(Megaton_Hammer) or has_strength2) and has_explosives",
     "gpg_lava_silver_rupees":   "count(GPG_Silver_Rupee_Lava_Start_Platform, GPG_Silver_Rupee_Lava_To_Water_Platform, GPG_Silver_Rupee_Lava_To_Back_1, GPG_Silver_Rupee_Lava_To_Back_2, GPG_Silver_Rupee_Lava_Flame_Circle) >= 5",
     "gpg_slopes_silver_rupees": "count(GPG_Silver_Rupee_Slopes_Bottom_Right, GPG_Silver_Rupee_Slopes_Bottom_Left, GPG_Silver_Rupee_Slopes_Ledge, GPG_Silver_Rupee_Slopes_Top_Left, GPG_Silver_Rupee_Slopes_Ceiling) >= 5",

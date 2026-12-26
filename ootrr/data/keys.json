@@ -40,11 +40,11 @@
       "small": [
         {"hash": 3949488292768750868, "room": 1, "name": "Fire Temple Small Key Chest 3", "rule": "is_adult and can_use(Goron_Tunic) and has(Small_Key_Fire_Temple, 1)"},
         {"hash": 5634724236470386190, "room": 2, "name": "Fire Temple Small Key Chest 1", "rule": "is_adult and can_use(Goron_Tunic)"},
-        {"hash": 16785682308850448108, "room": 4, "name": "Fire Temple Small Key Chest 6", "rule": "is_adult and can_use(Goron_Tunic) and ((can_use(Hover_Boots) and has(Small_Key_Fire_Temple, 3) and can_blast_or_smash) or (can_blast_or_smash and has(Small_Key_Fire_Temple, 4)))"},
-        {"hash": 9634924691849556346, "room": 5, "name": "Fire Temple Small Key Chest 5", "rule": "is_adult and can_use(Goron_Tunic) and ((can_use(Hover_Boots) and has(Small_Key_Fire_Temple, 3)) or has(Small_Key_Fire_Temple, 4))"},
+        {"hash": 16785682308850448108, "room": 4, "name": "Fire Temple Small Key Chest 6", "rule": "is_adult and can_use(Goron_Tunic) and ((can_use(Hover_Boots) and can_use(Progressive_Hookshot) and has(Small_Key_Fire_Temple, 3) and can_blast_or_smash) or (can_blast_or_smash and has(Small_Key_Fire_Temple, 4)))"},
+        {"hash": 9634924691849556346, "room": 5, "name": "Fire Temple Small Key Chest 5", "rule": "is_adult and can_use(Goron_Tunic) and ((can_use(Hover_Boots) and can_use(Progressive_Hookshot) and has(Small_Key_Fire_Temple, 3)) or has(Small_Key_Fire_Temple, 4))"},
         {"hash": 12567412825200613393, "room": 5, "name": "Fire Temple Small Key Chest 4", "rule": "is_adult and can_use(Goron_Tunic) and has(Small_Key_Fire_Temple, 3)"},
-        {"hash": 12945617941305968586, "room": 10, "name": "Fire Temple Small Key Chest 7", "rule": "is_adult and can_use(Goron_Tunic) and ((can_use(Hover_Boots) and has(Small_Key_Fire_Temple, 4)) or has(Small_Key_Fire_Temple, 5))"},
-        {"hash": 10521366928524045067, "room": 11, "name": "Fire Temple Small Key Chest 8", "rule": "is_adult and can_use(Goron_Tunic) and ((can_use(Hover_Boots) and can_use(Megaton_Hammer) and has(Small_Key_Fire_Temple, 5) and can_play(Song_of_Time)) or (can_use(Megaton_Hammer) and has(Small_Key_Fire_Temple, 6) and can_play(Song_of_Time)))"}
+        {"hash": 12945617941305968586, "room": 10, "name": "Fire Temple Small Key Chest 7", "rule": "is_adult and can_use(Goron_Tunic) and ((can_use(Hover_Boots) and can_use(Progressive_Hookshot) and has(Small_Key_Fire_Temple, 4)) or has(Small_Key_Fire_Temple, 5))"},
+        {"hash": 10521366928524045067, "room": 11, "name": "Fire Temple Small Key Chest 8", "rule": "is_adult and can_use(Goron_Tunic) and ((can_use(Hover_Boots) and can_use(Progressive_Hookshot) and can_use(Megaton_Hammer) and has(Small_Key_Fire_Temple, 5) and can_play(Song_of_Time)) or (can_use(Megaton_Hammer) and has(Small_Key_Fire_Temple, 6) and can_play(Song_of_Time)))"}
       ],
       "freestanding": [],
       "boss_key": {"hash": 14060099092170010696, "room": 17, "rule": "is_adult and can_use(Goron_Tunic) and can_use(Megaton_Hammer)"},
@@ -123,7 +123,7 @@
         {"hash": 4709724720801091788, "room": 7, "region": "Gerudo Proving Grounds", "name": "GPG Beamos Room Chest", "rule": "has_explosives and has(Small_Key_Gerudo_Proving_Grounds, 0)"},
         {"hash": 1883068192328530224, "room": 8, "region": "GPG Right Maze", "name": "GPG Right Maze Chest 2", "rule": "True"},
         {"hash": 4320448574091221496, "room": 8, "region": "Gerudo Proving Grounds", "name": "GPG Maze Hidden Ceiling Chest", "rule": "can_see_invisible and has(Small_Key_Gerudo_Proving_Grounds, 3)"},
-        {"hash": 9911316961118170383, "room": 8, "region": "GPG Eye Statue Upper", "name": "GPG Over the Maze Chest", "rule": "can_use(Bow)"},
+        {"hash": 9911316961118170383, "room": 8, "region": "GPG Eye Statue Upper", "name": "GPG Over the Maze Chest", "rule": "can_use(Bow) and can_use(Progressive_Hookshot) and can_call_scarecrow"},
         {"hash": 3717705376223508790, "room": 9, "region": "GPG Water Room", "name": "GPG Water Room Chest", "rule": "gpg_water_silver_rupees and has(Small_Key_Gerudo_Proving_Grounds, 0)"},
         {"hash": 5329807728555596183, "room": 10, "region": "GPG Like Like Room", "name": "GPG Invisible Chest", "rule": "True"}
       ],

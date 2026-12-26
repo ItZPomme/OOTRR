@@ -512,8 +512,10 @@ confirmed.
 - **`free_scarecrow`** (`ModBuilder._free_scarecrow`): the same question is inserted at the start of `EntryPoint0`;
   in a call area it jumps straight to `AppearPierreEventTransition` (event 134), otherwise free play as usual.
   **[game]** (2026-11-29, test mod, adult at Lake Hylia, spot `LAKE_HYLIA_01`): Pierre appeared when the ocarina was
-  taken out; the other 15 spots not tried. The logic never asks for the Scarecrow's Song (no
-  rule names it), with or without the setting.
+  taken out; the other 15 spots not tried.
+- **Logic**: the checks that need Pierre (rules naming `can_call_scarecrow`) ask for it (an ocarina, and `free_scarecrow` or the event
+  `Scarecrow_Song`: recorded by the child, then learnt by the adult from `Npc_Bonooru` at Lake Hylia; the lake is
+  part of the `HyruleField_*_Static` maps, with no area change from the field **[files]**).
 
 ## Songs
 
@@ -662,6 +664,14 @@ confirmed.
   `TriForcePoint` asks which fairy it is (`EventQueryFairyFountainSelectSpecialAbility`); all but Din's then test
   `IsGet.Item_DinFire` (event 3), else Navi only talks. Event 3 now reads `UI_IsFinishChallengeMenuOpenEvent` (true
   from the start; `world.GREAT_FAIRY_*`). **Not validated in game yet.**
+  - Only Din's fountain has a first-ever introduction: `Dm_FairyFountain_Din` plays `FirstTime` (C01-C03, no skip
+    calls, no flag set in it) while `GreatFairy_MeetFirst` is false; the others never ask. `skip_cutscenes=safe` sets
+    that Bool from the start (`world.SKIP_FLAGS`; only the Din flow and `TriForcePoint:Check_MeetFirst` name it), so the
+    fairy appears as at a later visit (`VisitedNoAbility`) **[files]** (reported unskippable by a player 2026-12-25).
+  - The appearance after the payment (`GreatFairy_Appear`, C06-C09) is skippable at the five other fountains
+    (`EventTriggerSkipAcceptStart` / `SkipEnd` around it) but not at Din's. `skip_cutscenes=safe` replaces Din's call
+    with the setup the script runs after a skipped appearance (`ModBuilder._skip_din_appearance`); **validated in game**
+    (Longshot, 2026-12-25).
   - The fountain flows tell "reward taken" (free magic refill, `RecoverSequence`) from "visited, no reward" by the
     vanilla reward (`IsGet.<item>`, event 4; Din: event 21, once `GreatFairy_MeetFirst` is set), so owning that item from
     another check hid the fountain's check (reported 2026-12-10), and a shuffled reward left the fountain repeatable.

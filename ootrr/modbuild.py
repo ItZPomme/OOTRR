@@ -285,7 +285,7 @@ class ModBuilder:
             | set(event_entry_gates)
             | {self.FIELD_ARRIVE_FLOW}
             | set(self.scene_stubs)
-            | ({self.ESCAPE_FLOW, self.SMALL_CHEST_FLOW} if self.reward_skip else set())
+            | ({self.ESCAPE_FLOW, self.SMALL_CHEST_FLOW, self.DIN_FAIRY_FLOW} if self.reward_skip else set())
             | ({self.SARIA_SCENE} if self.saria_balloon else set())
             | ({self.COLLAPSE_FLOW} if self.skip_collapse else set())
             | ({self.SCARECROW_FLOW} if self.free_scarecrow else set())
@@ -400,6 +400,9 @@ class ModBuilder:
             if self.ocarina_guard and flow == self.OCARINA_GUARD[0]:
                 new, guard_report = self._guard_fairy_ocarina(new)
                 report += guard_report
+            if flow == self.DIN_FAIRY_FLOW and self.reward_skip:
+                new, fairy_report = self._skip_din_appearance(new)
+                report += [f"{flow}: {r}" for r in fairy_report]
             if flow == self.SMALL_CHEST_FLOW and self.reward_skip:
                 new, chest_report = self._quick_chest(new)
                 report += chest_report
@@ -2915,6 +2918,40 @@ class ModBuilder:
     WINDMILL_GIVEN = ("OoTRR.Given.Windmill.Storms", (55, "Dm_MelodyGet_Storm"),
                       {4: "IsGet.Item_Melody_StormSong", 17: "IsGet.Item_Melody_StormSong",
                        51: "IsGet.Item_Melody_StormSong", 54: "IsGet.Item_Melody_StormSong"})
+
+    # skip_cutscenes=safe: Din's fountain (DMT) plays the fairy's appearance after the payment with no skip calls (the
+    # other fountains accept a skip around it). The call of GreatFairy_Appear is replaced by the steps that leave the
+    # scene as it does: those the script itself runs after a skipped appearance (C10-1: fairy, camera, Link, Navi,
+    # effects, sound, wind), plus the warp of the fairy's locator (C07). {step: what its line must hold}
+    DIN_FAIRY_FLOW = "Dm_FairyFountain_Din"
+    DIN_APPEARANCE_CALL = "(ce fichier):GreatFairy_Appear "
+    DIN_APPEARED_STEPS = {
+        309: "Dm_Locator.EventWarpToTargetActor", 481: "EventSetAdvancedDoF", 480: "EventCamera.EventMoveToTarget",
+        483: "Dm_Npc_GreatFairy_002.EventWarpToTargetActor", 482: "Dm_Npc_GreatFairy_002.EventPlayAS",
+        491: "EventWait", 475: "EventPlayerPlayASForFlowchart", 476: "EventTriggerPlayerLookAtObject",
+        477: "Dm_Locator.EventPlayAS", 478: "EventNaviMoveAroundToPlayer", 479: "EventNaviLookAtObject",
+        484: "Courage_Splash", 485: "Courage_Bubble", 486: "Courage_Wind", 487: "Courage_Impact", 490: "EventWait",
+        494: "EventSoundReleaseDucking", 493: "EventTriggerStartInGameBgm", 492: "BGM_GreatFairyFountain",
+        546: "Event_SetChangeWindSpeed",
+    }
+
+    def _skip_din_appearance(self, flow: bytes) -> tuple[bytes, list[str]]:
+        from .formats.evfl import _flowchart_full, insert_flow
+        from .tools.events import event_line
+
+        calls = [i for i in range(_flowchart_full(flow)["n_events"])
+                 if self.DIN_APPEARANCE_CALL in event_line(flow, i)[0]]
+        if len(calls) != 1:
+            raise KeyError(f"{self.DIN_FAIRY_FLOW}: {len(calls)} calls of GreatFairy_Appear")
+        for step, text in self.DIN_APPEARED_STEPS.items():
+            if text not in event_line(flow, step)[0]:
+                raise KeyError(f"{self.DIN_FAIRY_FLOW}: step {step} is not {text}")
+        steps = list(self.DIN_APPEARED_STEPS)
+        nodes = [{"copy_event": step, "next": k + 1 if k + 1 < len(steps) else "after"}
+                 for k, step in enumerate(steps)]
+        # inserted before the call, its last step going on after it: the call is no longer reached
+        flow, _ = insert_flow(flow, None, nodes, before=calls[0])
+        return flow, [f"step {calls[0]}: the fairy's appearance replaced with {len(steps)} setup steps"]
 
     def _given_flag(self, flow: bytes, name: str, flag: str, gives: tuple[int, str],
                     questions: dict[int, str]) -> tuple[bytes, list[str]]:

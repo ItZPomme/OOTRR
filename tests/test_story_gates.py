@@ -110,6 +110,12 @@ class StoryGateTests(unittest.TestCase):
         self.assertEqual(self.world.event_strings()["TriForcePoint"], [edit])
         self.assertTrue(self.world.start_flags()[edit[3]])
 
+    def test_dins_fountain_introduction_skipped(self):
+        """skip_cutscenes=safe: the first Great Fairy counts as met, so her unskippable introduction never plays."""
+        self.assertNotIn("GreatFairy_MeetFirst", self.world.start_flags())
+        world = World(settings_mod.build({"skip_cutscenes": "safe"}))
+        self.assertTrue(world.start_flags()["GreatFairy_MeetFirst"])
+
     def test_great_fairy_rewards_use_their_own_flags(self):
         """A fountain's "reward taken" test reads a flag of ours, not "Link owns the vanilla reward"."""
         import json

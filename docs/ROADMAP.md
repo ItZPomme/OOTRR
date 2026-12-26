@@ -312,7 +312,7 @@ chests). Another OoTRR player's dungeon key now shows a key (`Obj_Dungeon_SmallK
   hero" areas), the native menu. Foolish hints (`hints=items_foolish`, race format 17): verified in the files, **to validate in game**.
 - `free_scarecrow` (Pierre appears when the ocarina is out in a call area, `ModBuilder._free_scarecrow`): PC-built mod
   only, in the app (Comfort page, race format 10), **validated in game** at Lake Hylia (adult, 2026-11-29); the
-  other spots not tried. To do: the native menu; the logic does not model the Scarecrow's Song at all.
+  other spots not tried. To do: the native menu; the logic asks for the Scarecrow's Song where a rule names `can_call_scarecrow`.
 - `short_memory_game` (first phase of the Lost Woods memory game pays the final reward,
   `ModBuilder._short_memory_game`): PC-built mod only, in the app (Minigames page, race format 13), **validated in
   game** (2026-12-01). Step 201 (phase-1 Blue Rupee) is redirected to step 161 (phase-3 reward).
