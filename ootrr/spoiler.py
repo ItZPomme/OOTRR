@@ -23,6 +23,8 @@ def seed_hash(world: World, result: Result) -> str:
         data["e"] = result.entrances
     if result.bosses:
         data["b"] = result.bosses
+    if result.grottos:
+        data["g"] = result.grottos
     blob = json.dumps(data, sort_keys=True)
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:10].upper()
 
@@ -81,6 +83,7 @@ def build(world: World, result: Result) -> dict[str, Any]:
         "locations": areas,
         "entrances": result.entrances,
         "bosses": result.bosses,
+        "grottos": result.grottos,
         "precompleted": list(world.precompleted),
     }
 
@@ -110,6 +113,10 @@ def to_text(spoiler: dict[str, Any]) -> str:
         out += ["", "== Dungeon entrances (entrance -> dungeon behind it) =="]
         for entrance, dungeon in spoiler["entrances"].items():
             out.append(f"  {entrance:<26} -> {dungeon}")
+    if spoiler.get("grottos"):
+        out += ["", "== Grottos (hole -> room behind it) =="]
+        for mouth, room in spoiler["grottos"].items():
+            out.append(f"  {mouth:<26} -> {room}")
     if spoiler.get("bosses"):
         out += ["", "== Bosses (dungeon -> boss behind its boss door) =="]
         for door, guest in spoiler["bosses"].items():

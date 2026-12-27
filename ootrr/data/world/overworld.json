@@ -180,7 +180,6 @@
     "Hyrule Field": {
       "locations": {
         "HF Ocarina of Time Item":   {"rule": "is_child and has_all_stones", "vanilla": "Item_Ocarina_Time", "ocarina": true},
-        "HF Deku Scrub Heart Piece": {"rule": "is_child and can_open_grotto", "vanilla": "Obj_Heart_Piece", "hashes": [10364468093017215295, 1888007325063123154], "scrub": true, "price": 40, "_note": "Peste Mojo vendeuse (objet unique) ; règle à confirmer en jeu"},
         "Song from Ocarina of Time": {"kind": "song", "rule": "is_child and has_all_stones", "vanilla": "Item_Melody_TimeSong"}
       },
       "events": {
@@ -293,7 +292,6 @@
     },
     "LW Beyond Mido": {
       "locations": {
-        "LW Deku Scrub Nut Upgrade":      {"rule": "can_open_grotto", "vanilla": "Item_NutBag_Medium", "hashes": [4328741615941752705, 5764461665617243979], "scrub": true, "price": 40},
         "LW Deku Theater Skull Mask":     {"rule": "is_child and Zeldas_Letter", "vanilla": "Item_StickBag_Large", "gift": true},
         "LW Deku Theater Mask of Truth":  {"rule": "is_child and Zeldas_Letter", "vanilla": "Item_NutBag_Large", "gift": true}
       },
@@ -401,5 +399,9 @@
         "Zora River": "has_explosives"
       }
     }
+  },
+  "locations": {
+    "HF Deku Scrub Heart Piece": {"region": "Grotto: Hyrule Field 9", "rule": "is_child", "vanilla": "Obj_Heart_Piece", "hashes": [10364468093017215295, 1888007325063123154], "scrub": true, "price": 40, "_note": "Peste Mojo vendeuse (objet unique) ; règle à confirmer en jeu"},
+    "LW Deku Scrub Nut Upgrade": {"region": "Grotto: Lost Woods 3", "rule": "True", "vanilla": "Item_NutBag_Medium", "hashes": [4328741615941752705, 5764461665617243979], "scrub": true, "price": 40}
   }
 }

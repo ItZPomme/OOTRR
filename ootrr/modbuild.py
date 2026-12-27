@@ -20,6 +20,7 @@ from .formats.gamedata import flag_hash
 from .formats.restbl import Restbl
 from .formats.sarc import Sarc
 from . import boss_rooms
+from . import grottos
 from .world import DATA_DIR, FAIRY_GIVEN, KING_ZORA_MOVED_EXP, LETTER_SHOWN_FLAG, SONG_SCENES
 
 TITLE_ID = "0400486024DEC000"
@@ -121,6 +122,8 @@ class ModBuilder:
     def __init__(self, romfs: Path | str) -> None:
         self.romfs = Path(romfs)
         self.codec = ZsCodec(self.romfs)
+        self.grotto_swap: str | None = None  # --test-grotto between two maps, ootrr/grottos.py
+        self.grottos: dict[str, str] = {}  # shuffle_grottos: {mouth: room behind it}
         self.boss_rooms: dict[str, str] = {}  # {door dungeon: boss's dungeon}, ootrr/boss_rooms.py
         self.entrance_scripts: dict[str, list] = {}  # entrances.script_changes
         self.restbl_path = next((self.romfs / "System" / "Resource").glob("ResourceSizeTable*.rsizetable.zs"))
@@ -1241,6 +1244,11 @@ class ModBuilder:
                     row.update({k: v for k, v in by_id[src].items()})
                     row["__RowId"] = row_id
                     report.append(f"RSDB {table} {row_id} : copie de {src}")
+                # A pickup's row copied from an assignable item took that item's button slot: the game looks the row
+                # up by AssignableItem, and Link could no longer use his own Hammer or Longshot (Longshot, 2026-12-26
+                # [game]). An added pouch row is never equipped itself.
+                if is_new and table == "PouchActorInfo":
+                    row.pop("AssignableItem", None)
                 for key, value in fields.items():
                     old = row.get(key)
                     if isinstance(value, dict) and "add" in value:  # relative change of a number
@@ -1308,6 +1316,7 @@ class ModBuilder:
     # progressive gifts (PC-built mod, patch.progressive_gifts): {flow: [[event, parameter, vanilla text,
     # [[item, pouch name], ...]]]}
     gift_progressive: dict = {}
+    title_word: str = title_logo.WORD  # the word added to the title logo
     mw_own_gifts: dict = {}  # Archipelago: {flow: [[gift event, saved Int]]} (multiworld._report_own)
     mw_event_keys: dict = {}  # Archipelago: {own chest event: [key kind, game dungeon]} counted by that event too
     mw_keep_entries: dict = {}  # Archipelago: {flow: [[entry point, saved Int]]} of the chests keeping their event
@@ -5093,8 +5102,8 @@ class ModBuilder:
                             flag = None
                         pot_variants.add((old, tint, respawn))
                         actor["Gyaml"] = pot_tint.variant_actor(old, tint, respawn)
-                        if flag and pot_tint.TREE_ACTOR.match(old):
-                            # a tree does not disappear: the vanilla one stands there once the item is taken
+                        if flag and (pot_tint.KEPT_ACTOR.match(old) or vanilla_drop == pot_tint.BUG_DROP):
+                            # a tree (and what hides bugs) comes back: the vanilla one stands there once the item is taken
                             actor["Presence"] = pot_tint.presence(flag, True)
                             added.append((actor, taken_tree(actor, old, vanilla_drop, pot_tint.presence(flag, False))))
                         elif flag:
@@ -5378,7 +5387,7 @@ class ModBuilder:
         report += self._write_ap_model(out_romfs)
         report += self._write_child_ice_walk(out_romfs)
         report += cosmetics.write(self.romfs, out_romfs, self.codec, self.restbl, self.colours)
-        report += title_logo.write(self.romfs, out_romfs, self.codec)
+        report += title_logo.write(self.romfs, out_romfs, self.codec, self.title_word)
         report += music.write(self.romfs, out_romfs, self.codec, self.music, self.music_seed, self.music_choices,
                               self.music_folder)
         report += sounds.write(self.romfs, out_romfs, self.codec, self.sound_seed, self.sound_choices, self.sound_folder)
@@ -5391,6 +5400,9 @@ class ModBuilder:
         if self.reward_skip:
             for table, rows in self._quick_chest_rows().items():
                 rsdb_all.setdefault(table, {}).update(rows)
+        if self.grotto_swap or self.grottos:
+            for table, rows in grottos.table_rows(self.romfs, self.grotto_swap or self.grottos).items():
+                rsdb_all.setdefault(table, {}).update(rows)
         if rsdb_all:
             report += self._write_rsdb(rsdb_all, out_romfs)
         report += self._write_pouch_table(out_romfs)
@@ -5399,6 +5411,8 @@ class ModBuilder:
             report += self._write_no_choice_cancel(out_romfs)
         if self.boss_rooms:  # after every map and script edit: it edits what the mod already holds
             report += boss_rooms.write(self, self.boss_rooms, out_romfs)
+        if self.grotto_swap or self.grottos:
+            report += grottos.write(self, self.grotto_swap or self.grottos, out_romfs)
 
         rel = self.restbl_path.relative_to(self.romfs)
         dest = out_romfs / rel

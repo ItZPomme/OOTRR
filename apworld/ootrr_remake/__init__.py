@@ -226,7 +226,8 @@ class OoTRRWorld(World):
             try:
                 placements, _shuffled, self.free_pool = core_fill.prefill(
                     self.core, rng, entrances=dict(slot_data.get("entrances") or {}),
-                    bosses=dict(slot_data.get("bosses") or {}))
+                    bosses=dict(slot_data.get("bosses") or {}),
+                    grottos=dict(slot_data.get("grottos") or {}))
                 break
             except core_fill.FillError as exc:
                 last = exc
@@ -392,7 +393,8 @@ class OoTRRWorld(World):
     def fill_slot_data(self) -> dict[str, Any]:
         """`apootrr`: the seed data the client builds the player's mod from (an `.apootrr` file's content)."""
         return {"ootrr_version": _core.__version__, "settings": self.core_settings, "seed": self.core_seed,
-                "entrances": dict(self.core.entrances), "bosses": dict(self.core.bosses), "apootrr": self.output_data()}
+                "entrances": dict(self.core.entrances), "bosses": dict(self.core.bosses),
+                "grottos": dict(self.core.grottos), "apootrr": self.output_data()}
 
     def generate_output(self, output_directory: str) -> None:
         """`<name>.apootrr` (read by `ootrr_core/ap_slot.py`): the same data as the client gets in its slot data,
@@ -402,7 +404,12 @@ class OoTRRWorld(World):
             json.dump(self.output_data(), fh, indent=1, ensure_ascii=False)
 
     def write_spoiler(self, spoiler_handle) -> None:
-        """The bosses behind this player's boss doors (option `shuffle_bosses`)."""
+        """The rooms behind this player's grotto holes (option `shuffle_grottos`) and the bosses behind their boss
+        doors (option `shuffle_bosses`)."""
+        if self.core.grottos:
+            spoiler_handle.write(f"\n\nGrottos ({self.player_name}):\n\n")
+            for mouth, room in self.core.grottos.items():
+                spoiler_handle.write(f"{mouth}: {room}\n")
         if self.core.bosses:
             spoiler_handle.write(f"\n\nBosses ({self.player_name}):\n\n")
             for door, guest in self.core.bosses.items():
@@ -455,6 +462,7 @@ class OoTRRWorld(World):
             "seed": self.core_seed,
             "entrances": dict(self.core.entrances),
             "bosses": dict(self.core.bosses),
+            "grottos": dict(self.core.grottos),
             "placements": placements,
             "fixed": {name: actor for name, actor in self.locked.items()
                       if not self.core.locations[name].shuffle},

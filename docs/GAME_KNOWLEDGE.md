@@ -358,6 +358,10 @@ confirmed.
 - A chest's "GetEventName" may belong to the item (Kokiri Sword: the sword appears on the back) -> `event: drop` when
   the item changes; or to the location (Dampé, Ruto) -> `keep`.
 - `Obj_TBox_A_06` chests: conditional content (`Drop__CheckActor` / `Drop__DropActor_Substitute`).
+- **An added `PouchActorInfo` row must not keep `AssignableItem` [game]** (2026-12-26, Longshot): the game looks a
+  button item's row up by that field. A pickup row copied from the Hammer or the Longshot took its place: the item
+  showed in the quick menu, then vanished when selected (the Hookshot, not copied in that seed, still worked).
+  `ModBuilder._write_rsdb` drops the field from every added row; with the fix, both work on the same save.
 - **Custom ground items**: copy of `Obj_Heart_Container` (renamed archive) + RSDB rows (`ActorInfo.ActorName` = item
   given, `PouchActorInfo` copied from the item). Works for simple items, songs, Pieces of Heart **[game]**. Model and
   animation copied from the item, inventory parameters (`PouchContentRef`) too.
@@ -2451,3 +2455,39 @@ tests the visit flag (entrance of the door's dungeon) and every way out ends the
   `ainb_graph.open_goron_cell`, two nodes copied from the Goron's module); the cage still opens with its own switch.
   **[game]** (2026-12-25, Longshot, test mod OoTRR-essai-gorons: reported working by the player).
 
+## Grottos (2026-12-26)
+
+Inventory of every hole (cover, room content): [GROTTOS.md](GROTTOS.md).
+
+- **[game]** (2026-12-26) Setting `shuffle_grottos`: 15 to 20 shuffled holes tried by the player, all seemed fine
+  (holes and ages not noted).
+
+- **[files]** (2026-12-26) Hyrule Castle 1 and Kakariko 2 leave by `HidingHole_Exit_02`, the same steps as `_01` (map
+  change in front of step 53 instead of 28). Hyrule Field 8 and 10, Zora's Domain 1 and Sacred Forest Meadow 1 link
+  no bean leaf at the mouth actor, only at the exit actor: the prototype pairs them by distance. Hyrule Castle has one
+  map without an age suffix. The prototype now handles all 35 child holes; **[game]** (2026-12-26) Zora's Domain 1 = Kakariko 2,
+  child: the bombed mouth (no leaf link) leads to Kakariko's open room, and `Exit_02` brings Link back beside it.
+  The other direction and the other unusual holes are not tried.
+
+- **[files]** A grotto is a hole and its room in the same map (`HidingHole`), with no loading. Each has an
+  `EventRequestActor` `HidingHole_Entry_01` at the mouth and one `HidingHole_Exit_01` in the room (scripts in
+  `GimmickFlow_Common`). Both link to the room's platform `Obj_Plant_MagicBeanLeaf_A_02` and to `DestinationAnchor`s
+  the scripts find by name: `HidingHole_HoleEntrance` (room), `HidingHole_HoleExit` / `HoleExitGo` / `HoseMovePos`
+  (mouth), `HidingHole_FieldEntranceGo` / `FieldExitGo` (cameras).
+- **[files]** Changing those links swaps rooms (`ootrr/grottos.py`, `--test-grotto LostWood`: the three Lost Woods
+  holes rotate). Links cannot take Link to another map (that needs a map change).
+- **[game]** (2026-12-26, Longshot) With the Lost Woods rotation, child Link jumped into a hole, landed in another
+  hole's room and came out of the hole he had entered. Not reported on: the other two holes, adult Link.
+- **[files]** Between two maps (`--test-grotto LostWood:1=KokiriForest:1`): each mouth and room actor asks for its own
+  copy of `GimmickFlow_Common`, with a map change before the step that moves Link (entry 147, exit 28), to an added
+  start point in the other room or beside the other mouth.
+- **[game]** (2026-12-26) The swap works both ways for a child. With the blue warp's map change step (`FadePattern` 2)
+  the fade was white and Link appeared standing in the room. Since then: `FadePattern` 1 and a boot event
+  `OoTRR_GrottoIn_<map>` for the fall and landing.
+- **[game]** (2026-12-26) With that boot event built on a copy of `GimmickFlow_Common` and the start point on the
+  room's anchor, no fall was seen: Link stood on the platform and went straight back up. Cause not settled (the boot
+  event probably never ran). Then built on the boss arrival's script, start point 3 higher.
+- **[game]** (2026-12-26) That one ran: Link fell, landed on the platform and left at once by the way out. The player
+  chose to drop the fall: arrival standing beside the platform, facing away from it, no boot event.
+- **[game]** (2026-12-26) With that arrival (black fade, child Link), the Lost Woods / Kokiri Forest swap works both
+  ways and Link faces the right way. Not tried: the Kokiri mouth, adult Link, other pairs of maps.

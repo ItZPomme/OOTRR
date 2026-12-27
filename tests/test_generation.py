@@ -329,6 +329,15 @@ class GenerationTests(unittest.TestCase):
         # one check may stand for a child and an adult actor
         self.assertEqual(len(changes), sum(len(l.hashes) for l in every if l.pot))
 
+    def test_merged_breakables_take_the_nearest_copy(self):
+        """Two objects closer than SAME_PLACE: each takes the other map's copy at its own spot, not the first one."""
+        from ootrr.tools import breakables
+        where = {1: ("KokiriForest", "Child", [0.0, 0, 0]), 2: ("KokiriForest", "Child", [0.45, 0, 0]),
+                 3: ("KokiriForest", "Adult", [0.45, 0, 0]), 4: ("KokiriForest", "Adult", [0.0, 0, 0])}
+        locations = {f"KF Rock {h}": {"hashes": [h], "rule": "True"} for h in where}
+        merged = breakables.merge_ages(locations, where)
+        self.assertEqual([b["hashes"] for b in merged.values()], [[1, 4], [2, 3]])
+
     def test_shuffled_crates_grass_rocks(self):
         """shuffle_crates / grass / rocks: each loads its own file only when on, and its locations are written to the
         patch like the pots (tinted too)."""
@@ -358,17 +367,17 @@ class GenerationTests(unittest.TestCase):
         self.assertTrue(all(c["__pot"]["flag"] and c["__pot"]["respawn"] for c in changes.values()))
 
     def test_shuffled_nature(self):
-        """shuffle_boulders, beehives, palm_fruits, trees, ice: each loads its own file only when on, holds junk only
+        """shuffle_boulders, beehives, palm_fruits, trees, ice: each loads its own file only when on
         and is written to the patch like the pots; a tree comes back as the vanilla one, linked as before."""
         from ootrr import modbuild, pot_tint
-        for setting, kind, count in (("shuffle_boulders", "boulder", 68), ("shuffle_beehives", "hive", 7),
-                                     ("shuffle_palm_fruits", "palm", 20), ("shuffle_trees", "tree", 45),
+        for setting, kind, count in (("shuffle_boulders", "boulder", 56), ("shuffle_beehives", "hive", 7),
+                                     ("shuffle_palm_fruits", "palm", 20), ("shuffle_trees", "tree", 31),
                                      ("shuffle_ice", "ice", 173)):
             self.assertFalse([l for l in World(settings_mod.build({})).locations.values() if l.breakable == kind])
             world = World(settings_mod.build({setting: True}))
             spots = [l for l in world.locations.values() if l.pot]
             self.assertEqual(len(spots), count, setting)
-            self.assertTrue(all(l.breakable == kind and l.shuffle and l.no_progression for l in spots))
+            self.assertTrue(all(l.breakable == kind and l.shuffle for l in spots))
             changes = pot_changes(build_patch(world, generate(world, 3), "test"), {})
             self.assertEqual(len(changes), sum(len(l.hashes) for l in spots))
             self.assertTrue(all(c["__pot"]["flag"] and c["__pot"]["respawn"] for c in changes.values()))

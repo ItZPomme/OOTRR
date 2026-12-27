@@ -1,21 +1,40 @@
-"""Actors that get a PouchActorInfo row must sort after the vanilla ones: the game reads per-item state by row
-position, and rows ahead of the bow showed an Ice Arrow with it (GAME_KNOWLEDGE "Rows added to PouchActorInfo")."""
-
+import tempfile
 import unittest
+from pathlib import Path
 
-from ootrr import keys, multiworld, patch, shop_levels, shops
+from ootrr.formats.byml import read_byml, write_byml
+from ootrr.modbuild import ModBuilder
 
-LAST_VANILLA_ROW = "Weapon_Sword_Master"
+FILE = "PouchActorInfo.Product.111.rstbl.byml.zs"
 
 
-class PouchRowNames(unittest.TestCase):
-    def test_added_rows_sort_last(self):
-        names = [patch.PICKUP_PREFIX + "000", shops.PC_TOKEN_PREFIX + "00", shop_levels.ARTICLE.format(0, 0),
-                 multiworld.remote_actor(0), multiworld.remote_pickup_actor(0),
-                 keys.key_actor(keys.SMALL, "ForestTemple")]
-        for name in names:
-            with self.subTest(name=name):
-                self.assertGreater(name, LAST_VANILLA_ROW)
+class _Codec:
+    def decompress(self, path):
+        return Path(path).read_bytes()
+
+    def compress(self, name, data):
+        return data
+
+
+class _Restbl:
+    def resize_like(self, *args):
+        pass
+
+
+class AddedPouchRowTest(unittest.TestCase):
+    def test_a_copied_row_takes_no_button_slot(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "RSDB").mkdir()
+            rows = [{"__RowId": "Item_Hammer", "AssignableItem": "Hammer", "PouchTabCategory": "Item"}]
+            (Path(tmp) / "RSDB" / FILE).write_bytes(write_byml(rows, 7))
+            builder = object.__new__(ModBuilder)
+            builder.romfs, builder.codec, builder.restbl = Path(tmp), _Codec(), _Restbl()
+            builder._write_rsdb({"PouchActorInfo": {"ZZ_Pickup": {"__new": True, "__copy_from": "Item_Hammer"}}},
+                                Path(tmp) / "out")
+            new = {r["__RowId"]: r for r in read_byml((Path(tmp) / "out" / "RSDB" / FILE).read_bytes())}
+        self.assertEqual(new["Item_Hammer"]["AssignableItem"], "Hammer")
+        self.assertNotIn("AssignableItem", new["ZZ_Pickup"])
+        self.assertEqual(new["ZZ_Pickup"]["PouchTabCategory"], "Item")
 
 
 if __name__ == "__main__":

@@ -152,7 +152,8 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
               test_give: list[str] | None = None, test_scrubs: list[str] | None = None,
               colours: dict | None = None, music: str = "vanilla",
               music_choices: dict | None = None, music_folder: Path | None = None,
-              sound_choices: dict | None = None, sound_folder: Path | None = None) -> None:
+              sound_choices: dict | None = None, sound_folder: Path | None = None,
+              test_grotto: str | None = None) -> None:
     from .longshot_profile import enable_control, enable_mod, is_profile, resolve_romfs
     from .modbuild import ModBuilder, TITLE_ID, emulator_root
 
@@ -226,6 +227,12 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
         print(f"Test : acteur {h} : {key} = {value}")
     for h, change in (patch.get("actor_changes") or {}).items():
         changes.setdefault(int(h), {}).update(change)
+    if test_grotto and "=" not in test_grotto:  # one area; two holes of two maps are written by the builder
+        from .grottos import test_changes
+        swapped = test_changes(romfs, test_grotto)
+        for h, change in swapped.items():
+            changes.setdefault(h, {}).update(change)
+        print(f"Test: grottos of {test_grotto} trade rooms ({len(swapped)} actors, outside logic)")
     pickups.update(patch.get("extra_pickups") or {})
     removed = patch.get("removed_actors") or []
     for h in removed:
@@ -275,6 +282,7 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
         builder.sound_choices = sound_choices or {}  # {sound: random / vanilla / sound / custom:FILE} (sounds.py)
         builder.sound_folder = sound_folder  # where the custom: sounds are (default sounds.custom_dir)
         builder.scrub_secret = secret
+        builder.grotto_swap = test_grotto if test_grotto and "=" in test_grotto else None
         builder.skip_collapse = bool(patch.get("skip_tower_collapse"))
         builder.free_scarecrow = bool(patch.get("free_scarecrow"))
         builder.short_memory_game = bool(patch.get("short_memory_game"))
@@ -288,6 +296,7 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
         if patch.get("moat_items"):
             builder.moat_items = tuple(patch["moat_items"])
         builder.ocarina_guard = bool(patch.get("ocarina_guard", True))
+        builder.title_word = patch.get("title_word") or builder.title_word
         builder.master_sword = patch.get("master_sword")
         builder.song_gives = patch.get("song_gives") or None
         builder.fast_songs = patch.get("fast_songs") or {}
@@ -326,6 +335,7 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
         builder.event_strings = {f: [tuple(e) for e in v] for f, v in (patch.get("event_strings") or {}).items()}
         builder.schedule_flags = patch.get("schedule_flags") or {}
         builder.boss_rooms = dict(patch.get("bosses") or {})
+        builder.grottos = dict(patch.get("grottos") or {})
         builder.scene_stubs = dict(patch.get("scene_stubs") or {})
         builder.build(changes, mod_dir / "romfs", flags, event_changes=event_changes or None,
                                 event_skips=skips, pickups=pickups or None,
@@ -438,6 +448,9 @@ def main(argv: list[str] | None = None) -> int:
                    help="test : la nouvelle partie commence ailleurs, ex. HyruleField_Child=HyruleField_FrontOfMarket")
     p.add_argument("--test-boss", action="append", default=[], metavar="DOOR=BOSS",
                    help="test: another dungeon's boss behind a boss door, e.g. \"Deku Tree=Water Temple\" (outside logic)")
+    p.add_argument("--test-grotto", metavar="SPEC",
+                   help="test: the grottos of an area trade rooms (LostWood), or two holes of two maps do "
+                        "(LostWood:1=KokiriForest:1); outside logic")
     p.add_argument("--test-scrub", action="append", default=[], metavar="HASH=OBJET[:PRIX]",
                    help="test : la Peste Mojo HASH vend OBJET une seule fois (hors logique)")
     p.add_argument("--test-give", action="append", default=[], metavar="OBJET",
@@ -569,7 +582,7 @@ def main(argv: list[str] | None = None) -> int:
                   Path(args.mod_out) if args.mod_out else None, args.test_pickup, args.test_chest, args.test_set, args.test_flag, args.test_drop, args.test_start, args.test_give, args.test_scrub,
                   cosmetics.resolve(colours, seed),  # colours set to random: drawn by the seed
                   args.music, music_choices, music_folder=args.music_folder,
-                  sound_choices=sound_choices, sound_folder=args.sound_folder)
+                  sound_choices=sound_choices, sound_folder=args.sound_folder, test_grotto=args.test_grotto)
     return 0
 
 

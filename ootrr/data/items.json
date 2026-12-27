@@ -21,6 +21,7 @@
     "Zora_Tunic":             {"use": {"age": "adult"}},
     "Kokiri_Sword":           {"use": {"age": "child"}},
     "Master_Sword":           {"_doc": "only matters with shuffle_master_sword"},
+    "Biggoron_Sword":         {"use": {"age": "adult"}},
     "Dins_Fire":              {"use": {"needs": ["Magic_Meter"]}},
     "Fire_Arrows":            {"use": {"age": "adult", "needs": ["Bow", "Magic_Meter"]}},
     "Light_Arrows":           {"use": {"age": "adult", "needs": ["Bow", "Magic_Meter"]}},
@@ -98,7 +99,7 @@
     "Item_Medal_Shadow":      {"logic": "Shadow_Medallion"},
     "Item_Medal_Light":       {"logic": "Light_Medallion"},
 
-    "Item_FaroreWind": {}, "Item_NayruLove": {}, "Item_AgonyStone": {}, "Item_Sword_Biggoron": {},
+    "Item_FaroreWind": {}, "Item_NayruLove": {}, "Item_AgonyStone": {}, "Item_Sword_Biggoron": {"logic": "Biggoron_Sword"},
     "Item_Wallet_Medium": {}, "Item_Wallet_Large": {}, "Item_FairyBless_DefenseDouble": {},
     "Item_Quiver_Medium": {}, "Item_Quiver_Large": {}, "Item_BulletBag_Medium": {}, "Item_BulletBag_Large": {},
     "Item_StickBag_Medium": {}, "Item_StickBag_Large": {}, "Item_NutBag_Medium": {}, "Item_NutBag_Large": {},

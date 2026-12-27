@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 
 from . import bosses as bosses_mod
 from . import entrances as entrances_mod
+from . import grottos as grottos_mod
 from . import keys as keys_mod
 from .search import State
 from .world import ICE_TRAP, JUNK_REPLACEMENT, Location, World
@@ -38,6 +39,7 @@ class Result:
     unreachable: list[str] = field(default_factory=list)
     entrances: dict[str, str] = field(default_factory=dict)  # shuffle_dungeon_entrances: {entrance: dungeon}
     bosses: dict[str, str] = field(default_factory=dict)  # shuffle_bosses: {dungeon: boss's home dungeon}
+    grottos: dict[str, str] = field(default_factory=dict)  # shuffle_grottos: {mouth: room behind it}
 
 
 def _candidates(world: World, item: str, locations: list[Location], placements: dict[str, str],
@@ -85,8 +87,19 @@ def _draw_entrances(world: World, rng: random.Random, starting_items: list[str])
     even with every item of the pool. What stays at its place is not given: it has to be reached (e.g. the Goron Ruby
     opens the Door of Time, so with fixed rewards Dodongo's Cavern cannot be behind an adult door). Shuffled rewards
     and songs are given."""
-    if not world.settings.get(entrances_mod.SETTING):
-        return  # no random draw: other seeds do not change
+    if world.settings.get(entrances_mod.SETTING):  # else no random draw: other seeds do not change
+        _draw_fitting(world, rng, starting_items, lambda: world.set_entrances(entrances_mod.draw(rng)),
+                      "dungeon entrance")
+
+
+def _draw_grottos(world: World, rng: random.Random, starting_items: list[str]) -> None:
+    """shuffle_grottos: the same, with the dungeon entrances of this attempt in place."""
+    world.set_grottos(None)
+    if world.settings.get(grottos_mod.SETTING):
+        _draw_fitting(world, rng, starting_items, lambda: world.set_grottos(grottos_mod.draw(rng)), "grotto")
+
+
+def _draw_fitting(world: World, rng: random.Random, starting_items: list[str], draw, what: str) -> None:
     moved = []
     if world.settings.get("shuffle_rewards") == "shuffled":
         moved += world.reward_locations()
@@ -96,7 +109,7 @@ def _draw_entrances(world: World, rng: random.Random, starting_items: list[str])
     everything = [item for item, _ in world.pool()] + [l.vanilla for l in moved] + starting_items
     fixed = {l.name: l.vanilla for l in world.fixed_locations() if l.name not in names}
     for _ in range(200):
-        world.set_entrances(entrances_mod.draw(rng))
+        draw()
         if world.settings.get("logic") == "none":
             return
         state = State(world, everything).sweep(fixed)
@@ -104,7 +117,7 @@ def _draw_entrances(world: World, rng: random.Random, starting_items: list[str])
         if state.beaten() and (world.settings["accessibility"] != "all"
                                or all(state.can_reach(l) for l in world.locations.values() if l.name not in skipped)):
             return
-    raise FillError("no dungeon entrance shuffle fits these settings")
+    raise FillError(f"no {what} shuffle fits these settings")
 
 
 def _draw_bosses(world: World, rng: random.Random, starting_items: list[str]) -> None:
@@ -268,18 +281,23 @@ def prefill_fits(world: World, placements: dict[str, str], free_pool: list[str])
 
 def prefill(world: World, rng: random.Random, starting_items: list[str] = (),
             entrances: dict[str, str] | None = None,
-            bosses: dict[str, str] | None = None) -> tuple[dict[str, str], list[Location], list[str]]:
+            bosses: dict[str, str] | None = None, grottos: dict[str, str] | None = None) -> tuple[dict[str, str], list[Location], list[str]]:
     """Everything placed before the free pool: fixed locations, shuffled rewards and songs, plando, dungeon keys,
     maps and compasses. Returns (placements, shuffled locations, items of the pool left to place). Also used per
     world by the multiworld fill (`ootrr.multiworld`): these items always stay in their own world. `entrances`: a
     dungeon entrance mapping already drawn (Archipelago's Universal Tracker replays the real seed's), not drawn again;
-    `bosses`: the same for the bosses."""
+    `bosses`, `grottos`: the same for the bosses and the grottos."""
     no_logic = world.settings.get("logic") == "none"
     starting_items = list(starting_items)
+    world.set_grottos(None)  # the previous attempt's: the entrances are drawn over the data's own rules
     if entrances is None:
         _draw_entrances(world, rng, starting_items)
     else:
         world.set_entrances(entrances)
+    if grottos is None:
+        _draw_grottos(world, rng, starting_items)
+    else:
+        world.set_grottos(grottos)
     if bosses is None:
         _draw_bosses(world, rng, starting_items)
     else:
@@ -358,7 +376,7 @@ def generate(world: World, seed: int, max_attempts: int = 20, starting_items: li
     rng = random.Random(seed)
     starting_items = list(starting_items)
     last_error: Exception | None = None
-    if world.settings.get(entrances_mod.SETTING) or world.settings.get(bosses_mod.SETTING):
+    if any(world.settings.get(s) for s in (entrances_mod.SETTING, grottos_mod.SETTING, bosses_mod.SETTING)):
         max_attempts = max(max_attempts, ENTRANCE_ATTEMPTS)
     for attempt in range(1, max_attempts + 1):
         try:
@@ -369,7 +387,7 @@ def generate(world: World, seed: int, max_attempts: int = 20, starting_items: li
         beaten, unreachable = check(world, placements, starting_items)
         if world.settings.get("logic") == "none":
             return Result(seed, attempt, placements, starting_items, unreachable, dict(world.entrances),
-                          dict(world.bosses))
+                          dict(world.bosses), dict(world.grottos))
         if not beaten:
             last_error = FillError("seed non finissable")
             continue
@@ -377,5 +395,5 @@ def generate(world: World, seed: int, max_attempts: int = 20, starting_items: li
             last_error = FillError(f"{len(unreachable)} lieux inaccessibles, ex. {unreachable[0]}")
             continue
         return Result(seed, attempt, placements, starting_items, unreachable, dict(world.entrances),
-                          dict(world.bosses))
+                          dict(world.bosses), dict(world.grottos))
     raise FillError(f"échec après {max_attempts} tentatives : {last_error}")

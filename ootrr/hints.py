@@ -159,7 +159,8 @@ def area_of(loc) -> str:
     """Area key of a World Location (its dungeon, else its region)."""
     if loc.dungeon:
         return DUNGEON_AREAS.get(loc.dungeon, loc.dungeon)
-    return REGION_AREAS.get(loc.region, loc.region)
+    region = loc.grotto_area or loc.region  # a grotto's checks are named after the mouth leading to them
+    return REGION_AREAS.get(region, region)
 
 
 def area_name(key: str, french: bool = False) -> str:

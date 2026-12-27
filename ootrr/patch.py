@@ -111,6 +111,7 @@ def build_patch(world: World, result: Result, seed_hash: str, remote_chains: boo
         "collision_removals": world.collision_removals(),
         "entrance_scripts": world.script_changes(),
         "bosses": dict(bosses),  # {door dungeon: boss's dungeon} (boss_rooms)
+        "grottos": dict(result.grottos),  # {mouth: room behind it} (grottos)
         "start_items": world.start_items(result.placements) + result.starting_items,
         "start_with": world.starting_with,  # those of start_items that left the pool (progressive_chains)
         "reward_skip": world.settings.get("skip_cutscenes") == "safe",

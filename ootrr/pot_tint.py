@@ -13,17 +13,25 @@ import struct
 
 POT_ACTOR = re.compile(r"^Obj_Pot_A_0[1-8]$")
 # the families whose copies are not told apart by their preview actor
-FAMILIES = {"boulder": r"Obj_BrokenRock_A_0[12]", "hive": r"Obj_Kokiri_Beehive_A_01",
+FAMILIES = {"rock": r"Obj_LiftRock_A_0[13]", "grass": r"Obj_Plant_Grass_A_0(1(_Respawn)?|3)", "boulder": r"Obj_BrokenRock_A_0[12]", "hive": r"Obj_Kokiri_Beehive_A_01",
             "palm": r"Obj_Gerudo_PalmFruit_A_01",
             "tree": r"Obj_(Tree_A_0[12]|Tree_Tutorial_A_01|Gerudo_PalmTree_A_01)",
             "ice": r"Obj_BrokenIcePillar_A_0[1-4]"}
 # every actor a shuffle can turn into a respawning copy
-BREAKABLE_ACTOR = re.compile(r"^(Obj_Pot_A_0[1-8]|Obj_BrokenBox_A_01|Obj_Plant_Grass_A_01|Obj_LiftRock_A_01|"
+BREAKABLE_ACTOR = re.compile(r"^(Obj_Pot_A_0[1-8]|Obj_BrokenBox_A_01|"
                              r"Obj_IronKnuckle_Pillar_A_01|" + "|".join(FAMILIES.values()) + r")$")
-# a tree stays once its item is taken: the vanilla tree takes the place of the copy (ModBuilder)
-TREE_ACTOR = re.compile(f"^{FAMILIES['tree']}$")
+# a map's own drop making a plain tuft hide a bug (the Lost Woods grotto)
+BUG_DROP = "Animal_Insect"
+# the rock and the tuft hiding bugs
+BUG_ACTOR = "Obj_(LiftRock|Plant_Grass)_A_03"
+# the game's own tuft that grows back
+REGROWING_ACTOR = "Obj_Plant_Grass_A_01_Respawn"
+# a tree, a regrowing tuft, and a rock or tuft hiding bugs, stays once its item is taken: the vanilla actor takes the place of the
+# copy (ModBuilder)
+KEPT_ACTOR = re.compile(f"^({FAMILIES['tree']}|{BUG_ACTOR}|{REGROWING_ACTOR})$")
 # actors without a drop component of their own: their copy gets the empty one of DROP_DONOR
-NO_DROP_ACTOR = re.compile(f"^{FAMILIES['ice']}$")
+# (the bug rock and tuft drop bugs through their own component, so their copy gets that one too)
+NO_DROP_ACTOR = re.compile(f"^({FAMILIES['ice']}|{BUG_ACTOR})$")
 DROP_DONOR = "Obj_BrokenRock_A_01"
 DROP_REF = "?Component/DropParam/Drop_Default.game__component__DropParam.bgyml"
 SUFFIX = "_Tint"
@@ -113,7 +121,11 @@ def presence(flag: str, negation: bool) -> dict:
 OTHER_MODELS = {
     "Obj_BrokenBox_A_01": ("Obj_BrokenBox_A", "Obj_BrokenBox_A_04", "Obj_BrokenBox_A_04_Alb"),
     "Obj_LiftRock_A_01": ("Obj_Rock_A", "Obj_LiftRock_A_01", "MT_Rock_LiftRock_A_01_Alb"),
+    # the rock hiding bugs shares the small rock's model
+    "Obj_LiftRock_A_03": ("Obj_Rock_A", "Obj_LiftRock_A_01", "MT_Rock_LiftRock_A_01_Alb"),
     "Obj_Plant_Grass_A_01": ("Obj_Plant_A", "Obj_Plant_Grass_A_02", "Plant_LiftGrass_A_02_Alb"),
+    "Obj_Plant_Grass_A_01_Respawn": ("Obj_Plant_A", "Obj_Plant_Grass_A_02", "Plant_LiftGrass_A_02_Alb"),
+    "Obj_Plant_Grass_A_03": ("Obj_Plant_A", "Obj_Plant_Grass_A_02", "Plant_LiftGrass_A_02_Alb"),
     # the pieces of a broken pillar come from another model and keep their stone look
     "Obj_IronKnuckle_Pillar_A_01": ("Obj_IronKnuckle_A", "Obj_IronKnuckle_Pillar_A_01",
                                     "Obj_IronKnuckle_Pillar_A_01_Alb"),
@@ -131,7 +143,7 @@ OTHER_MODELS = {
                                        "Obj_BrokenIcePillar_A_01_Alb") for i in range(1, 5)},
 }
 # other albedo textures of the same model file
-EXTRA_ALBEDO = {"Obj_Plant_Grass_A_01": ("Obj_Plant_A_BillBoard_Alb",),
+EXTRA_ALBEDO = {**{f"Obj_Plant_Grass_A_0{i}": ("Obj_Plant_A_BillBoard_Alb",) for i in ("1", "1_Respawn", "3")},
                 **{name: ("Obj_Tree_A_Billboard_01_Alb",)
                    for name in ("Obj_Tree_A_01", "Obj_Tree_A_02", "Obj_Tree_Tutorial_A_01")}}
 

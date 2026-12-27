@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import shutil
 import subprocess
-import wave
 from pathlib import Path
 
 import numpy as np
@@ -19,6 +18,10 @@ class AudioError(ValueError):
 
 
 def _wav(path: Path) -> tuple[int, np.ndarray]:
+    try:
+        import wave  # not shipped by Archipelago's frozen Python, where this module is still imported
+    except ImportError:
+        return _ffmpeg(path)
     try:
         with wave.open(str(path), "rb") as w:
             channels, width, rate, frames = w.getnchannels(), w.getsampwidth(), w.getframerate(), w.getnframes()

@@ -12,6 +12,7 @@ from typing import Any
 
 from . import bosses as bosses_mod
 from . import entrances as entrances_mod
+from . import grottos as grottos_mod
 from . import keys as keys_mod
 from . import precompleted as precompleted_mod
 from .rules import Rule, RuleCompiler, RuleError
@@ -1137,6 +1138,7 @@ class Location:
     key_dungeon: str | None = None  # dungeon with keys (data/keys.json) the location belongs to, if keys are on
     key_spot: bool = False  # small_keys=own_dungeon: chest of a small key room that may hold a small key
     key_room: int | None = None  # room of the chest in the dungeon map (DefaultDungeonRoomIndex), if known
+    grotto_area: str | None = None  # shuffle_grottos: region of the mouth leading to its room (hints)
 
     @property
     def is_chest(self) -> bool:
@@ -1290,6 +1292,14 @@ class World:
         if self.GOAL_EVENT not in event_names:
             raise DataError(f"aucun événement « {self.GOAL_EVENT} » (condition de victoire)")
 
+        # grotto rooms (data/grottos.json): one region each, behind the mouth in the region the hole is in
+        for name, hole in grottos_mod.holes().items():
+            inside = grottos_mod.room_region(name)
+            regions_raw[inside] = {"exits": {hole["region"]: "True"}}
+            body = dict(regions_raw[hole["region"]])
+            body["exits"] = {**body.get("exits", {}), inside: hole["open"]}
+            regions_raw[hole["region"]] = body
+
         usable = {n: b["use"] for n, b in self.logic_items.items() if b.get("use")}
         from .starting import add_spawn_exits
         regions_raw = add_spawn_exits(regions_raw)  # Root -> point d'apparition (spawn_point)
@@ -1307,6 +1317,31 @@ class World:
         self.moved_bosses = False  # set by build_patch: this mod moves bosses (shuffle_bosses or --test-boss)
         self._vanilla_bosses: dict = {}  # the locations and events set_bosses moves, as the data wrote them
         self.starting_with: list[str] = self._starting_with()
+        self.grottos: dict[str, str] = {}  # {hole whose mouth it is: hole whose room is behind it}, see set_grottos
+        self._grotto_mouths: dict[str, tuple[int, Exit]] = {}  # {hole: (place of its mouth's exit, the exit)}
+        for name, hole in grottos_mod.holes().items():
+            exits = self.regions[hole["region"]].exits
+            index = next(i for i, ex in enumerate(exits) if ex.target == grottos_mod.room_region(name))
+            self._grotto_mouths[name] = (index, exits[index])
+        self._apply_grottos()
+
+    # ------------------------------------------------------------------ grottos (data/grottos.json)
+    def set_grottos(self, mapping: dict[str, str] | None) -> None:
+        """Puts `mapping` ({mouth: room behind it}, grottos.draw) in the region graph; None or {}: every room behind
+        its own mouth."""
+        if mapping:
+            grottos_mod.check_mapping(mapping)
+        self.grottos = dict(mapping or {})
+        self._apply_grottos()
+
+    def _apply_grottos(self) -> None:
+        for mouth, hole in grottos_mod.holes().items():
+            outside, inside = hole["region"], grottos_mod.room_region(self.grottos.get(mouth, mouth))
+            index, exit_ = self._grotto_mouths[mouth]
+            self.regions[outside].exits[index] = Exit(outside, inside, exit_.rule, exit_.rule_src)
+            self.regions[inside].exits[:] = [Exit(inside, outside, self.compiler.compile("True"), "True")]
+            for loc in self.regions[inside].locations:
+                loc.grotto_area = outside  # hints
 
     # ------------------------------------------------------------------ boss rooms (data/bosses.json)
     def set_bosses(self, mapping: dict[str, str] | None) -> None:
@@ -1356,6 +1391,7 @@ class World:
         original entrances. The fill draws a new one at each attempt (setting shuffle_dungeon_entrances)."""
         for name, exits in self._vanilla_exits.items():
             self.regions[name].exits[:] = exits
+        self._apply_grottos()  # the exits above are the data's: put the rooms' swap back
         self.entrances = dict(mapping or {})
         if not self.entrances:
             return

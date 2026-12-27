@@ -19,7 +19,7 @@ PAGES: list[tuple[str, list[str]]] = [
                "bridge", "bridge_count", "skip_trials", "gerudo_fortress"]),
     ("Shuffle", ["shuffle_rewards", "shuffle_songs", "shuffle_ocarinas", "shuffle_skulltulas",
                  "adult_trade_sequence", "gerudo_card", "precompleted_dungeons",
-                 "ice_traps"]),
+                 "ice_traps", "shuffle_grottos"]),
     ("Breakables", ["shuffle_pots", "shuffle_crates", "shuffle_grass", "shuffle_rocks", "shuffle_pillars",
                     "unchecked_tint",
                     "breakable_appearance", "shuffle_boulders", "shuffle_beehives", "shuffle_palm_fruits",
@@ -36,7 +36,7 @@ PAGES: list[tuple[str, list[str]]] = [
 ]
 MAX_ROWS = 8
 # a page with more rows than that shows them on several sheets: page -> rows of the first one
-SHEETS = {"Breakables": 7}
+SHEETS = {"Breakables": 7, "Shuffle": 8}
 
 # settings that only the native module can apply (the generator refuses them for a PC-built mod): not shown
 NATIVE_ONLY: dict[str, str] = {}
@@ -191,6 +191,8 @@ APP_TEXTS: dict[str, tuple[str, str, dict[str, str]]] = {
     "shuffle_dungeon_entrances": ("Dungeon Entrances", "A dungeon's door may lead to another dungeon; going back out "
                                   "returns you to that door. Each dungeon stays behind a door your age can use. "
                                   "Blue warps return you to that door too. Ganon's Castle does not change.", {}),
+    "shuffle_grottos": ("Grottos", "A hole may lead to the room of another one, after a loading screen. Going back "
+                        "out returns you to the hole you used.", {}),
     # PC-only: start flags, map actors and scripts of the mod (the native menu's mod is built once and has no row)
     "shuffle_bosses": ("Bosses", "A boss door may lead to another dungeon's boss. The heart, the stone or medallion and "
                        "the way out are those of the dungeon you are in.", {}),

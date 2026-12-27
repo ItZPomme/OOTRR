@@ -242,8 +242,8 @@
     "Spirit Temple": {
       "dungeon": "Spirit Temple",
       "locations": {
-        "Spirit Temple Twinrova Heart": {"rule": "spirit_adult and spirit_boss and has(Small_Key_Spirit_Temple, 5)", "vanilla": "Obj_Heart_Container", "hashes": [4720088048159616469], "pickup": "boss"},
-        "Twinrova":                     {"kind": "reward", "rule": "spirit_adult and spirit_boss and has(Small_Key_Spirit_Temple, 5)", "vanilla": "Item_Medal_Spirit"}
+        "Spirit Temple Twinrova Heart": {"rule": "spirit_adult and spirit_boss and Boss_Key_Spirit_Temple and has(Small_Key_Spirit_Temple, 5)", "vanilla": "Obj_Heart_Container", "hashes": [4720088048159616469], "pickup": "boss"},
+        "Twinrova":                     {"kind": "reward", "rule": "spirit_adult and spirit_boss and Boss_Key_Spirit_Temple and has(Small_Key_Spirit_Temple, 5)", "vanilla": "Item_Medal_Spirit"}
       },
       "exits": {
         "Desert Colossus": "True"

@@ -1,7 +1,10 @@
 """sounds: the BWAV blocks of the sound archives, on audio built here (no game files)."""
 
 import struct
+import subprocess
+import sys
 import unittest
+from pathlib import Path
 
 import numpy as np
 
@@ -86,6 +89,13 @@ class SoundBlockTest(unittest.TestCase):
             self.assertTrue(s["entries"], key)
             for archive, entry in s["entries"]:
                 self.assertTrue(archive and entry.startswith(("SE_", "NV_")), (key, entry))
+
+
+class NoWaveModuleTest(unittest.TestCase):
+    def test_import_without_wave(self):
+        """Archipelago's frozen Python has no `wave`: the client still imports the sounds to build the mod."""
+        code = "import sys; sys.modules['wave'] = None; from ootrr import music, sounds"
+        subprocess.run([sys.executable, "-c", code], check=True, cwd=Path(__file__).resolve().parent.parent)
 
 
 if __name__ == "__main__":

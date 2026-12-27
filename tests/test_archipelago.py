@@ -341,6 +341,7 @@ class ApSlotTest(unittest.TestCase):
         data = ap_slot.from_json(raw).data
         patch = multiworld.slot_patch(data, report_own=True)
         watch = patch["multiworld"]["locations"]
+        self.assertEqual(patch["title_word"], "ARCHIPELAGO")  # under "OCARINA OF TIME"
         self.assertTrue(set(remote[:2]) <= set(watch.values()))
         own = {c["location"]: c for c in patch["chests"] if c.get("own_event")}
         self.assertTrue(own, "no own chest reported")

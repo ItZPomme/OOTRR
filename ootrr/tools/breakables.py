@@ -30,8 +30,8 @@ BREAK = "can_blast_or_smash"
 RANGED = "(child_ranged or can_use(Bow) or can_use(Progressive_Hookshot))"
 KINDS = {
     "crate": (("Obj_BrokenBox_A_01",), "crates.json", "Crate", None),
-    "grass": (("Obj_Plant_Grass_A_01",), "grass.json", "Grass", None),
-    "rock": (("Obj_LiftRock_A_01",), "rocks.json", "Rock", None),
+    "grass": (("Obj_Plant_Grass_A_01", "Obj_Plant_Grass_A_03", "Obj_Plant_Grass_A_01_Respawn"), "grass.json", "Grass", None),
+    "rock": (("Obj_LiftRock_A_01", "Obj_LiftRock_A_03"), "rocks.json", "Rock", None),
     "boulder": (("Obj_BrokenRock_A_01", "Obj_BrokenRock_A_02"), "boulders.json", "Boulder", BREAK),
     "hive": (("Obj_Kokiri_Beehive_A_01",), "beehives.json", "Beehive", f"{BREAK} and {RANGED}"),
     "palm": (("Obj_Gerudo_PalmFruit_A_01",), "palm_fruits.json", "Palm Fruit", RANGED),
@@ -121,8 +121,9 @@ def merge_ages(locations: dict, where: dict) -> dict:
     groups: list[tuple[str, str, set, list, list[str]]] = []  # first name, folder, maps, position, names
     for name, body in locations.items():
         folder, map_name, at = where[body["hashes"][0]]
-        group = next((g for g in groups if folder != "Market" and g[1] == folder and map_name not in g[2]
-                      and math.dist(g[3], at) < SAME_PLACE), None)
+        near = [g for g in groups if folder != "Market" and g[1] == folder and map_name not in g[2]
+                and math.dist(g[3], at) < SAME_PLACE]
+        group = min(near, key=lambda g: math.dist(g[3], at), default=None)  # two objects can be closer than that
         if group is None:
             groups.append((name, folder, {map_name}, at, [name]))
         else:
