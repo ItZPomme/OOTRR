@@ -328,7 +328,7 @@ chests). Another OoTRR player's dungeon key now shows a key (`Obj_Dungeon_SmallK
   honours a custom pickup in `Drop__DropActor` (103 vanilla pots already use a native drop actor), and that it
   ignores its `Drop__DropTable` once a drop actor is set. Not shuffled: respawning pots, pots with a presence flag,
   the Dream World, the collapsing tower, other pot-like actors (large pots, flying pots, skull pots). Rooms and
-  hidden pots are not modelled: dungeon pots only hold junk (`no_progression`). To do: the native menu.
+  hidden pots are in the rules, written by hand (any breakable may hold progression): to validate in game. To do: the native menu.
 - `unchecked_tint` (yellow pot while it holds its item, `pot_tint.py`, `ModBuilder._write_tinted_pots`): PC-built
   mod, **validated in game** (2026-12-02). Every shuffled pot is a respawning copy (`_Rup`, AlwaysRespawn with the
   DeathParam files of `Obj_Pot_A_02_Respawn`). It comes back with its item until the item is taken, then it is gone

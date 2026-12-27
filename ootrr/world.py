@@ -1354,17 +1354,19 @@ class World:
             for dungeon, boss in data.items():
                 locs = [self.locations[n] for n in boss["locations"]]
                 event = events[boss["event"]] if boss.get("event") else None
+                room = [self.locations[n] for n in boss.get("room_locations", ()) if n in self.locations]
                 self._vanilla_bosses[dungeon] = (
                     [(l, l.region, l.rule, l.rule_src) for l in locs],
-                    (event, event.region, event.rule, event.rule_src) if event else None)
+                    (event, event.region, event.rule, event.rule_src) if event else None,
+                    [(l, l.region, l.rule, l.rule_src) for l in room])
 
         def place(thing, kind: str, region: str, rule, src: str) -> None:
             getattr(self.regions[thing.region], kind).remove(thing)
             thing.region, thing.rule, thing.rule_src = region, rule, src
             getattr(self.regions[region], kind).append(thing)
 
-        for locs, event in self._vanilla_bosses.values():
-            for loc, region, rule, src in locs:
+        for locs, event, room in self._vanilla_bosses.values():
+            for loc, region, rule, src in locs + room:
                 place(loc, "locations", region, rule, src)
             if event:
                 place(event[0], "events", *event[1:])
@@ -1376,7 +1378,11 @@ class World:
             if door == guest:
                 continue
             # the door's dungeon keeps its heart, reward and clear event; the guest only brings its fight
-            locs, event = self._vanilla_bosses[door]
+            locs, event, _ = self._vanilla_bosses[door]
+            # what lies in the guest's room is reached through this door, before any fight
+            _, door_region, door_rule, door_src = locs[0]
+            for loc, *_ in self._vanilla_bosses[guest][2]:
+                place(loc, "locations", door_region, door_rule, door_src)
             for loc, region, _, door_src in locs:
                 src = f"({door_src}) and ({data[guest]['fight']})"
                 place(loc, "locations", region, self.compiler.compile(src, f"boss {guest} behind {door}"), src)

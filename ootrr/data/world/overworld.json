@@ -57,7 +57,7 @@
         "Colossus_Bean_Planted": "is_child and Magic_Bean"
       },
       "exits": {
-        "Haunted Wasteland": "is_adult and trick(reverse_wasteland)",
+        "Haunted Wasteland": "trick(reverse_wasteland)",
         "Spirit Temple": "True"
       }
     },
@@ -138,7 +138,7 @@
       "exits": {
         "Death Mountain Trail": "True",
         "Lost Woods": "True",
-        "DMC Lower": "can_play(Zeldas_Lullaby) or (is_adult and (has_explosives or can_use(Bow) or Progressive_Strength))"
+        "DMC Lower": "is_adult and (has_explosives or Progressive_Strength)"
       }
     },
     "Graveyard": {

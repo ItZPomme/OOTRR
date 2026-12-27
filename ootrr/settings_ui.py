@@ -64,22 +64,22 @@ APP_TEXTS: dict[str, tuple[str, str, dict[str, str]]] = {
                            {"off": "Off", "overworld": "Overworld", "dungeons": "Dungeons", "all": "All"}),
     # PC-only: the PC-built mod sets the pots' Drop__DropActor
     "shuffle_pots": ("Pots", "Off: vanilla pots. Overworld: pots outside dungeons drop an item of the seed. Dungeons: "
-                     "pots in dungeons (junk only). All: both. Only items that can lie on the ground go in a pot.",
+                     "pots in dungeons. All: both. Only items that can lie on the ground go in a pot.",
                      {"off": "Off", "overworld": "Overworld", "dungeons": "Dungeons", "all": "All"}),
     # PC-only: a yellow copy of the shuffled pots' actor and model (the native menu's mod is built once)
     "unchecked_tint": ("Yellow Unchecked Pots", "Pots that still hold an item of the seed are yellow; breaking one "
                        "removes it. Needs the Pots shuffle. Crates, grass, rocks and pillars are tinted too.", {}),
     # PC-only: same mechanism as the pots (the PC-built mod sets Drop__DropActor and makes them respawn)
     "shuffle_crates": ("Crates", "Off: vanilla wooden crates. Overworld: crates outside dungeons drop an item of the "
-                       "seed. Dungeons: crates in dungeons (junk only). All: both. Only items that can lie on the "
+                       "seed. Dungeons: crates in dungeons. All: both. Only items that can lie on the "
                        "ground. They come back until the item is taken.",
                        {"off": "Off", "overworld": "Overworld", "dungeons": "Dungeons", "all": "All"}),
     "shuffle_grass": ("Grass", "Off: vanilla grass. Overworld: cuttable grass outside dungeons drops an item of the "
-                      "seed. Dungeons: grass in dungeons (junk only). All: both. Only items that can lie on the "
+                      "seed. Dungeons: grass in dungeons. All: both. Only items that can lie on the "
                       "ground. It comes back until the item is taken.",
                       {"off": "Off", "overworld": "Overworld", "dungeons": "Dungeons", "all": "All"}),
     "shuffle_rocks": ("Small Rocks", "Off: vanilla small rocks. Overworld: liftable rocks outside dungeons drop an "
-                      "item of the seed. Dungeons: rocks in dungeons (junk only). All: both. Only items that can "
+                      "item of the seed. Dungeons: rocks in dungeons. All: both. Only items that can "
                       "lie on the ground. They come back until the item is taken.",
                       {"off": "Off", "overworld": "Overworld", "dungeons": "Dungeons", "all": "All"}),
     # PC-only: the PC-built mod patches the count in the game files; the native menu has no row (its mod is
@@ -152,18 +152,14 @@ APP_TEXTS: dict[str, tuple[str, str, dict[str, str]]] = {
     "easy_fishing": ("Easy Fishing", "A bass of any size wins the fishing pond's prize, and the bass bite sooner, tire "
                      "at once and are harder to lose. Still no prize with the sinking lure.", {}),
     # PC-only: same mechanism as the pots
-    "shuffle_boulders": ("Big Rocks", "The big breakable rocks drop an item of the seed (hammer or bombs). Never "
-                         "an item needed to finish."),
-    "shuffle_beehives": ("Beehives", "The beehives of Kakariko's hidden grotto drop an item of the seed. Never an "
-                         "item needed to finish."),
-    "shuffle_palm_fruits": ("Palm Fruits", "The palm fruits of the Desert Colossus drop an item of the seed. Never "
-                            "an item needed to finish."),
-    "shuffle_trees": ("Trees", "Rolling into a tree drops an item of the seed. The tree stays. Never an item "
-                      "needed to finish."),
+    "shuffle_boulders": ("Big Rocks", "The big breakable rocks drop an item of the seed (hammer or bombs)."),
+    "shuffle_beehives": ("Beehives", "The beehives of Kakariko's hidden grotto drop an item of the seed."),
+    "shuffle_palm_fruits": ("Palm Fruits", "The palm fruits of the Desert Colossus drop an item of the seed."),
+    "shuffle_trees": ("Trees", "Rolling into a tree drops an item of the seed. The tree stays."),
     "shuffle_ice": ("Ice Pillars", "The breakable ice of the Ice Cavern and Ganon's Castle drops an item of the "
-                    "seed. Never an item needed to finish."),
+                    "seed."),
     "shuffle_pillars": ("Spirit Pillars", "The 18 pillars of the Spirit Temple's Iron Knuckle rooms drop an item of "
-                        "the seed instead of hearts (junk only). Break them with the hammer or explosives. They come "
+                        "the seed instead of hearts. Break them with the hammer or explosives. They come "
                         "back until the item is taken.", {}),
     # PC-only: chest actors of the maps (the native menu's mod is built once and has no row)
     "ice_traps": ("Ice Traps", "Chests that freeze Link instead of giving an item. Normal: the six traps of the game. "

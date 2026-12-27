@@ -7,8 +7,8 @@ from pathlib import Path
 try:
     import zstandard
 except ModuleNotFoundError:  # message clair plutôt qu'une trace Python
-    raise SystemExit("Erreur : la bibliothèque « zstandard » est requise pour lire les fichiers du jeu.\n"
-                     "Installe-la avec :  python -m pip install -r requirements.txt") from None
+    raise SystemExit("Error: the « zstandard » library is needed to read the game files.\n"
+                     "Install it with:  python -m pip install -r requirements.txt") from None
 
 from .sarc import read_sarc
 

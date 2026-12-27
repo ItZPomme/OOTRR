@@ -1,12 +1,14 @@
 {
   "_doc": [
     "Boss shuffle (setting shuffle_bosses, ootrr/bosses.py). One entry per dungeon boss. locations / event: what the dungeon of this boss gives (heart, reward, clear event); they stay with the dungeon whichever boss waits behind its door (player, 2026-12-20). fight: what beating it takes, per age (player's tests and word, 2026-12-19; Morpha as a child checked in game).",
+    "room_locations: what lies in the boss room itself (pots); it follows the boss to whichever door leads there and asks for what reaches that door.",
     "Behind the boss door of dungeon A, boss B only brings its fight: A's heart, reward and clear event ask for A's original rule (everything it takes to get there) AND B's fight rule."
   ],
   "bosses": {
     "Deku Tree": {"boss": "Queen Gohma", "locations": ["Deku Tree Queen Gohma Heart", "Queen Gohma"], "event": "Deku_Tree_Clear",
       "fight": "(is_child and can_use(Slingshot)) or (is_adult and has_fire and (can_use(Progressive_Hookshot) or can_use(Bow)))"},
     "Dodongos Cavern": {"boss": "King Dodongo", "locations": ["Dodongos Cavern King Dodongo Heart", "King Dodongo"], "event": "Dodongos_Cavern_Clear",
+      "room_locations": ["Dodongos Cavern Pot 18", "Dodongos Cavern Pot 19", "Dodongos Cavern Pot 37"],
       "fight": "dc_explosives"},
     "Jabu Jabus Belly": {"boss": "Barinade", "locations": ["Jabu Jabus Belly Barinade Heart", "Barinade"], "event": "Jabu_Jabus_Belly_Clear",
       "fight": "can_use(Boomerang)"},
@@ -17,6 +19,7 @@
     "Water Temple": {"boss": "Morpha", "locations": ["Water Temple Morpha Heart", "Morpha"], "event": "Water_Temple_Clear",
       "fight": "(is_adult and can_use_longshot) or (is_child and can_use(Boomerang) and can_use(Kokiri_Sword))"},
     "Shadow Temple": {"boss": "Bongo Bongo", "locations": ["Shadow Temple Bongo Bongo Heart", "Bongo Bongo"],
+      "room_locations": ["Shadow Temple Pot 12", "Shadow Temple Pot 22", "Shadow Temple Pot 45"],
       "fight": "(is_adult and shadow_boss) or (is_child and (can_use(Slingshot) or can_use(Boomerang)) and can_use(Kokiri_Sword))"},
     "Spirit Temple": {"boss": "Twinrova", "locations": ["Spirit Temple Twinrova Heart", "Twinrova"],
       "fight": "is_adult and spirit_boss"}

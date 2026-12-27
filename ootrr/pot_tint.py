@@ -11,22 +11,22 @@ from __future__ import annotations
 import re
 import struct
 
-POT_ACTOR = re.compile(r"^Obj_Pot_A_0[1-8]$")
+POT_ACTOR = re.compile(r"^Obj_Pot_A_0[1-8](_Respawn)?$")
 # the families whose copies are not told apart by their preview actor
 FAMILIES = {"rock": r"Obj_LiftRock_A_0[13]", "grass": r"Obj_Plant_Grass_A_0(1(_Respawn)?|3)", "boulder": r"Obj_BrokenRock_A_0[12]", "hive": r"Obj_Kokiri_Beehive_A_01",
             "palm": r"Obj_Gerudo_PalmFruit_A_01",
             "tree": r"Obj_(Tree_A_0[12]|Tree_Tutorial_A_01|Gerudo_PalmTree_A_01)",
             "ice": r"Obj_BrokenIcePillar_A_0[1-4]"}
 # every actor a shuffle can turn into a respawning copy
-BREAKABLE_ACTOR = re.compile(r"^(Obj_Pot_A_0[1-8]|Obj_BrokenBox_A_01|"
+BREAKABLE_ACTOR = re.compile(r"^(Obj_Pot_A_0[1-8](_Respawn)?|Obj_BrokenBox_A_01|"
                              r"Obj_IronKnuckle_Pillar_A_01|" + "|".join(FAMILIES.values()) + r")$")
 # a map's own drop making a plain tuft hide a bug (the Lost Woods grotto)
 BUG_DROP = "Animal_Insect"
 # the rock and the tuft hiding bugs
 BUG_ACTOR = "Obj_(LiftRock|Plant_Grass)_A_03"
-# the game's own tuft that grows back
-REGROWING_ACTOR = "Obj_Plant_Grass_A_01_Respawn"
-# a tree, a regrowing tuft, and a rock or tuft hiding bugs, stays once its item is taken: the vanilla actor takes the place of the
+# the game's own tuft and pots that grow back
+REGROWING_ACTOR = "Obj_(Plant_Grass_A_01|Pot_A_0[1-8])_Respawn"
+# a tree, a regrowing tuft or pot, and a rock or tuft hiding bugs, stays once its item is taken: the vanilla actor takes the place of the
 # copy (ModBuilder)
 KEPT_ACTOR = re.compile(f"^({FAMILIES['tree']}|{BUG_ACTOR}|{REGROWING_ACTOR})$")
 # actors without a drop component of their own: their copy gets the empty one of DROP_DONOR
@@ -160,7 +160,8 @@ def model_info(actor: str) -> tuple[str, str, str]:
     """(model project, model name, albedo texture) of a tintable actor."""
     if actor in OTHER_MODELS:
         return OTHER_MODELS[actor]
-    return PROJECT[0], actor, albedo_name(actor)
+    base = actor.removesuffix("_Respawn")  # a respawning pot is drawn with its plain pot's model
+    return PROJECT[0], base, albedo_name(base)
 
 
 def tinted_project(project: str, tint: bool | str = True) -> str:

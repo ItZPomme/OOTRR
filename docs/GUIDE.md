@@ -331,11 +331,9 @@ traps on, child Link can be frozen as well (the game never freezes him). In Arch
 trap is not a check. In game, a chest turned into a trap freezes Link, and a former
 trap chest of the Gerudo Training Ground opens.
 
-**Breakables** pages (pots, crates, grass, rocks and pillars, then big rocks, beehives, palm fruits, trees and ice). **Warning: their logic is not finished yet; for now a seed
-with any of them on may be impossible to beat.** Also PC-only: `shuffle_pots`: off / overworld / dungeons / all. A shuffled pot drops
+**Breakables** pages (pots, crates, grass, rocks and pillars, then big rocks, beehives, palm fruits, trees and ice). Also PC-only: `shuffle_pots`: off / overworld / dungeons / all. A shuffled pot drops
 an item of the seed instead of its usual drop (hearts, rupees...), and its vanilla drop joins the item pool. Only
-items that can lie on the ground go in a pot (rupees, songs, medallions, bags...). Pots of dungeons only hold junk,
-and the respawning pots, large pots and the Dream World are left alone. A broken pot (crate, grass, rock) comes back
+items that can lie on the ground go in a pot (rupees, songs, medallions, bags...). The respawning pots, large pots and the Dream World are left alone. A broken pot (crate, grass, rock) comes back
 until you pick up its item; after that it stays gone. A rupee from one of these objects is picked up without
 stopping Link (and without a message).
 
@@ -348,11 +346,11 @@ up; then it stays gone (one saved flag per pot, also for progressive items such 
 Heart or Heart Container pot keeps its item forever (it can be farmed).
 
 Also PC-only: `shuffle_pillars` ("Spirit Pillars"). The 18 pillars of the three Iron Knuckle rooms of the Spirit
-Temple drop an item of the seed instead of their hearts. They only hold junk. Break them with the Megaton Hammer or
+Temple drop an item of the seed instead of their hearts. Break them with the Megaton Hammer or
 explosives (the Iron Knuckle's axe works too). Like the pots, a pillar comes back until you pick up its item, and it is
 tinted by `unchecked_tint` and `breakable_appearance`; the pieces of a broken pillar keep their stone look.
 
-Also PC-only, on the second Breakables page, all junk only: `shuffle_boulders` ("Big Rocks": hammer or bombs),
+Also PC-only, on the second Breakables page: `shuffle_boulders` ("Big Rocks": hammer or bombs),
 `shuffle_beehives` (Kakariko's hidden grotto), `shuffle_palm_fruits` (Desert Colossus), `shuffle_trees` (roll into
 the tree; the tree stays) and `shuffle_ice` ("Ice Pillars": Ice Cavern and Ganon's Castle, not the stalactites).
 They take the same colours; trees are coloured by their leaves (palm trees by their trunk).

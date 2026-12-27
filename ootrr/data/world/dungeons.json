@@ -71,11 +71,11 @@
     "Fire Temple": {
       "dungeon": "Fire Temple",
       "locations": {
-        "Fire Temple Volvagia Heart": {"rule": "can_use(Goron_Tunic) and can_use(Megaton_Hammer) and Boss_Key_Fire_Temple and (can_use(Hover_Boots) or can_play(Song_of_Time)) and has(Small_Key_Fire_Temple, 0)", "vanilla": "Obj_Heart_Container", "hashes": [9478330070473364248], "pickup": "boss"},
-        "Volvagia":                   {"kind": "reward", "rule": "can_use(Goron_Tunic) and can_use(Megaton_Hammer) and Boss_Key_Fire_Temple and (can_use(Hover_Boots) or can_play(Song_of_Time)) and has(Small_Key_Fire_Temple, 0)", "vanilla": "Item_Medal_Fire"}
+        "Fire Temple Volvagia Heart": {"rule": "can_use(Goron_Tunic) and can_use(Megaton_Hammer) and Boss_Key_Fire_Temple and (can_use(Hover_Boots) or (has(Small_Key_Fire_Temple, 7) and can_play(Song_of_Time)))", "vanilla": "Obj_Heart_Container", "hashes": [9478330070473364248], "pickup": "boss"},
+        "Volvagia":                   {"kind": "reward", "rule": "can_use(Goron_Tunic) and can_use(Megaton_Hammer) and Boss_Key_Fire_Temple and (can_use(Hover_Boots) or (has(Small_Key_Fire_Temple, 7) and can_play(Song_of_Time)))", "vanilla": "Item_Medal_Fire"}
       },
       "events": {
-        "Fire_Temple_Clear": "can_use(Goron_Tunic) and can_use(Megaton_Hammer) and Boss_Key_Fire_Temple and (can_use(Hover_Boots) or can_play(Song_of_Time)) and has(Small_Key_Fire_Temple, 0)"
+        "Fire_Temple_Clear": "can_use(Goron_Tunic) and can_use(Megaton_Hammer) and Boss_Key_Fire_Temple and (can_use(Hover_Boots) or (has(Small_Key_Fire_Temple, 7) and can_play(Song_of_Time)))"
       },
       "exits": {
         "DMC Central": "True",
@@ -88,6 +88,16 @@
         "Sheik in Ice Cavern":         {"kind": "song", "rule": "has_bottle or blue_fire_arrows_usable", "vanilla": "Item_Melody_WaterSerenade"}
       },
       "events": {
+        "Ice_Cavern_Blades_Silver_Rupee_1": "True",
+        "Ice_Cavern_Blades_Silver_Rupee_2": "True",
+        "Ice_Cavern_Blades_Silver_Rupee_3": "True",
+        "Ice_Cavern_Blades_Silver_Rupee_4": "True",
+        "Ice_Cavern_Blades_Silver_Rupee_5": "True",
+        "Ice_Cavern_Block_Silver_Rupee_1": "True",
+        "Ice_Cavern_Block_Silver_Rupee_2": "True",
+        "Ice_Cavern_Block_Silver_Rupee_3": "True",
+        "Ice_Cavern_Block_Silver_Rupee_4": "True",
+        "Ice_Cavern_Block_Silver_Rupee_5": "True",
         "Blue_Fire": "has_bottle or blue_fire_arrows_usable"
       },
       "exits": {
@@ -97,11 +107,11 @@
     "Water Temple": {
       "dungeon": "Water Temple",
       "locations": {
-        "Water Temple Morpha Heart": {"rule": "water_tunic and is_adult and can_play(Zeldas_Lullaby) and can_use_longshot and Boss_Key_Water_Temple and has(Small_Key_Water_Temple, 3)", "vanilla": "Obj_Heart_Container", "hashes": [14426685265732353862], "pickup": "boss"},
-        "Morpha":                    {"kind": "reward", "rule": "water_tunic and is_adult and can_play(Zeldas_Lullaby) and can_use_longshot and Boss_Key_Water_Temple and has(Small_Key_Water_Temple, 3)", "vanilla": "Item_Medal_Water"}
+        "Water Temple Morpha Heart": {"rule": "water_tunic and is_adult and can_use(Iron_Boots) and can_play(Zeldas_Lullaby) and can_use_longshot and Boss_Key_Water_Temple and has(Small_Key_Water_Temple, 3)", "vanilla": "Obj_Heart_Container", "hashes": [14426685265732353862], "pickup": "boss"},
+        "Morpha":                    {"kind": "reward", "rule": "water_tunic and is_adult and can_use(Iron_Boots) and can_play(Zeldas_Lullaby) and can_use_longshot and Boss_Key_Water_Temple and has(Small_Key_Water_Temple, 3)", "vanilla": "Item_Medal_Water"}
       },
       "events": {
-        "Water_Temple_Clear": "water_tunic and is_adult and can_play(Zeldas_Lullaby) and can_use_longshot and Boss_Key_Water_Temple and has(Small_Key_Water_Temple, 3)"
+        "Water_Temple_Clear": "water_tunic and is_adult and can_play(Zeldas_Lullaby) and can_use(Iron_Boots) and can_use_longshot and Boss_Key_Water_Temple and has(Small_Key_Water_Temple, 3)"
       },
       "exits": {
         "Lake Hylia": "True"
@@ -116,6 +126,23 @@
     },
     "Shadow Temple Main": {
       "dungeon": "Shadow Temple",
+      "events": {
+        "Shadow_Blades_Silver_Rupee_1": "True",
+        "Shadow_Blades_Silver_Rupee_2": "True",
+        "Shadow_Blades_Silver_Rupee_3": "True",
+        "Shadow_Blades_Silver_Rupee_4": "True",
+        "Shadow_Blades_Silver_Rupee_5": "True",
+        "Shadow_Pit_Silver_Rupee_1": "True",
+        "Shadow_Pit_Silver_Rupee_2": "True",
+        "Shadow_Pit_Silver_Rupee_3": "True",
+        "Shadow_Pit_Silver_Rupee_4": "True",
+        "Shadow_Pit_Silver_Rupee_5": "True",
+        "Shadow_Spikes_Silver_Rupee_1": "True",
+        "Shadow_Spikes_Silver_Rupee_2": "True",
+        "Shadow_Spikes_Silver_Rupee_3": "True",
+        "Shadow_Spikes_Silver_Rupee_4": "True",
+        "Shadow_Spikes_Silver_Rupee_5": "True"
+      },
       "locations": {
         "Shadow Temple Bongo Bongo Heart": {"rule": "is_adult and shadow_boss and Boss_Key_Shadow_Temple and has(Small_Key_Shadow_Temple, 5)", "vanilla": "Obj_Heart_Container", "hashes": [17599164808183510748], "pickup": "boss"},
         "Bongo Bongo":                     {"kind": "reward", "rule": "is_adult and shadow_boss and Boss_Key_Shadow_Temple and has(Small_Key_Shadow_Temple, 5)", "vanilla": "Item_Medal_Shadow"}
@@ -126,6 +153,13 @@
     },
     "Bottom of the Well": {
       "dungeon": "Bottom of the Well",
+      "events": {
+        "BotW_Silver_Rupee_1": "True",
+        "BotW_Silver_Rupee_2": "True",
+        "BotW_Silver_Rupee_3": "True",
+        "BotW_Silver_Rupee_4": "True",
+        "BotW_Silver_Rupee_5": "True"
+      },
       "exits": {
         "Kakariko Village": "True"
       }
@@ -241,6 +275,23 @@
     },
     "Spirit Temple": {
       "dungeon": "Spirit Temple",
+      "events": {
+        "Spirit_Child_Silver_Rupee_1": "True",
+        "Spirit_Child_Silver_Rupee_2": "True",
+        "Spirit_Child_Silver_Rupee_3": "True",
+        "Spirit_Child_Silver_Rupee_4": "True",
+        "Spirit_Child_Silver_Rupee_5": "True",
+        "Spirit_Sun_Block_Silver_Rupee_1": "True",
+        "Spirit_Sun_Block_Silver_Rupee_2": "True",
+        "Spirit_Sun_Block_Silver_Rupee_3": "True",
+        "Spirit_Sun_Block_Silver_Rupee_4": "True",
+        "Spirit_Sun_Block_Silver_Rupee_5": "True",
+        "Spirit_Boulders_Silver_Rupee_1": "True",
+        "Spirit_Boulders_Silver_Rupee_2": "True",
+        "Spirit_Boulders_Silver_Rupee_3": "True",
+        "Spirit_Boulders_Silver_Rupee_4": "True",
+        "Spirit_Boulders_Silver_Rupee_5": "True"
+      },
       "locations": {
         "Spirit Temple Twinrova Heart": {"rule": "spirit_adult and spirit_boss and Boss_Key_Spirit_Temple and has(Small_Key_Spirit_Temple, 5)", "vanilla": "Obj_Heart_Container", "hashes": [4720088048159616469], "pickup": "boss"},
         "Twinrova":                     {"kind": "reward", "rule": "spirit_adult and spirit_boss and Boss_Key_Spirit_Temple and has(Small_Key_Spirit_Temple, 5)", "vanilla": "Item_Medal_Spirit"}
@@ -265,6 +316,11 @@
     "Ganons Castle Forest Trial": {
       "dungeon": "Ganons Castle",
       "events": {
+        "Ganon_Forest_Silver_Rupee_1": "can_play(Song_of_Time) and can_use(Hover_Boots) and can_use(Progressive_Hookshot)",
+        "Ganon_Forest_Silver_Rupee_2": "can_play(Song_of_Time) and can_use(Hover_Boots) and can_use(Progressive_Hookshot)",
+        "Ganon_Forest_Silver_Rupee_3": "can_play(Song_of_Time) and can_use(Hover_Boots) and can_use(Progressive_Hookshot)",
+        "Ganon_Forest_Silver_Rupee_4": "can_play(Song_of_Time) and can_use(Hover_Boots) and can_use(Progressive_Hookshot)",
+        "Ganon_Forest_Silver_Rupee_5": "can_play(Song_of_Time) and can_use(Hover_Boots) and can_use(Progressive_Hookshot)",
         "Ganon_Forest_Trial_Clear": "has_fire and can_play(Song_of_Time) and can_use(Hover_Boots) and can_use(Progressive_Hookshot) and can_use(Light_Arrows)"
       },
       "exits": {
@@ -292,6 +348,11 @@
     "Ganons Castle Fire Trial": {
       "dungeon": "Ganons Castle",
       "events": {
+        "Ganon_Fire_Silver_Rupee_1": "True",
+        "Ganon_Fire_Silver_Rupee_2": "True",
+        "Ganon_Fire_Silver_Rupee_3": "True",
+        "Ganon_Fire_Silver_Rupee_4": "True",
+        "Ganon_Fire_Silver_Rupee_5": "True",
         "Ganon_Fire_Trial_Clear": "can_use(Light_Arrows) and can_use(Goron_Tunic) and can_use_longshot and has_strength3 and can_use(Hover_Boots)"
       },
       "exits": {
@@ -301,7 +362,12 @@
     "Ganons Castle Light Trial": {
       "dungeon": "Ganons Castle",
       "events": {
-        "Ganon_Light_Trial_Clear": "can_use(Light_Arrows) and has(Small_Key_Ganons_Castle, 1) and can_use(Progressive_Hookshot) and can_see_invisible"
+        "Ganon_Light_Silver_Rupee_1": "can_use(Progressive_Hookshot)",
+        "Ganon_Light_Silver_Rupee_2": "can_use(Progressive_Hookshot)",
+        "Ganon_Light_Silver_Rupee_3": "can_use(Progressive_Hookshot)",
+        "Ganon_Light_Silver_Rupee_4": "can_use(Progressive_Hookshot)",
+        "Ganon_Light_Silver_Rupee_5": "can_use(Progressive_Hookshot)",
+        "Ganon_Light_Trial_Clear": "can_use(Light_Arrows) and has(Small_Key_Ganons_Castle, 1)"
       },
       "exits": {
         "Ganons Castle Lobby": "True"
@@ -310,7 +376,12 @@
     "Ganons Castle Spirit Trial": {
       "dungeon": "Ganons Castle",
       "events": {
-        "Ganon_Spirit_Trial_Clear": "can_use(Light_Arrows) and can_use(Mirror_Shield) and can_use(Progressive_Hookshot) and has_fire and has_explosives"
+        "Ganon_Spirit_Silver_Rupee_1": "can_use(Progressive_Hookshot)",
+        "Ganon_Spirit_Silver_Rupee_2": "can_use(Progressive_Hookshot)",
+        "Ganon_Spirit_Silver_Rupee_3": "can_use(Progressive_Hookshot)",
+        "Ganon_Spirit_Silver_Rupee_4": "can_use(Progressive_Hookshot)",
+        "Ganon_Spirit_Silver_Rupee_5": "can_use(Progressive_Hookshot)",
+        "Ganon_Spirit_Trial_Clear": "can_use(Light_Arrows) and can_use(Mirror_Shield) and has_fire and has_explosives"
       },
       "exits": {
         "Ganons Castle Lobby": "True"

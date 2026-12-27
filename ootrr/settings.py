@@ -209,7 +209,7 @@ SETTINGS: dict[str, tuple[Any, Any, str]] = {
     # PC-built mod only (actor field Drop__DropActor of the pots, data/pots.json); added last
     "shuffle_pots": ("off", ("off", "overworld", "dungeons", "all"),
                      "Pots that drop the item placed instead of their usual drop: overworld = those outside "
-                     "dungeons; dungeons = those in dungeons (junk only); all = both. Only items that can lie on "
+                     "dungeons; dungeons = those in dungeons; all = both. Only items that can lie on "
                      "the ground go in a pot"),
     # PC-built mod only (a yellow copy of the pot's actor and model, ootrr/pot_tint.py); added last
     "unchecked_tint": (False, bool,
@@ -233,18 +233,18 @@ SETTINGS: dict[str, tuple[Any, Any, str]] = {
     # PC-built mod only (same mechanism as the pots: data/pillars.json)
     "shuffle_pillars": (False, bool,
                         "The 18 pillars of the Spirit Temple's Iron Knuckle rooms drop the item placed instead of "
-                        "their hearts (junk only). Broken with the hammer or explosives. Tinted like the pots"),
+                        "their hearts. Broken with the hammer or explosives. Tinted like the pots"),
     # PC-built mod only (start flags, map actors and scripts of the mod; ootrr/precompleted.py); added last
     "shuffle_boulders": (False, bool,
-        "Big breakable rocks drop an item (never one the seed needs); PC-built mod only"),
+        "Big breakable rocks drop an item; PC-built mod only"),
     "shuffle_beehives": (False, bool,
-        "Kakariko's beehives drop an item (never one the seed needs); PC-built mod only"),
+        "Kakariko's beehives drop an item; PC-built mod only"),
     "shuffle_palm_fruits": (False, bool,
-        "Desert Colossus palm fruits drop an item (never one the seed needs); PC-built mod only"),
+        "Desert Colossus palm fruits drop an item; PC-built mod only"),
     "shuffle_trees": (False, bool,
-        "Trees drop an item when Link rolls into them (never one the seed needs); PC-built mod only"),
+        "Trees drop an item when Link rolls into them; PC-built mod only"),
     "shuffle_ice": (False, bool,
-        "Breakable ice pillars drop an item (never one the seed needs); PC-built mod only"),
+        "Breakable ice pillars drop an item; PC-built mod only"),
     "precompleted_dungeons": ("0", ("0", "1", "2", "3", "4", "5", "6", "7", "8", "random"),
                               "Dungeons completed from the new game, among the 8 with a boss reward: their reward "
                               "is given at the start, their checks only hold junk (foolish), and the world changes "

@@ -116,9 +116,6 @@ CHESTS_HINT = ("With Chest Looks on, a chest shows what it holds. Click a colour
 BREAKABLES_HINT = ("Click a colour to change it (your game only); right-click: Random, then the default. Junk: the "
                    "other shuffled objects (yellow with Yellow Unchecked Pots); the others: Breakable Looks.")
 BREAKABLE_PREVIEW = (60, 488, 630, 640)  # the picture of the pots
-# shown under the shuffle settings of the Breakables page until their logic is finished
-BREAKABLES_WARNING = ("Warning: the logic of Pots, Crates, Grass and Small Rocks is not finished. For now, a seed with "
-                      "any of them on may be impossible to beat.")
 CHEST_PREVIEW = (60, 490, 630, 630)  # the picture of the five chests
 MUSIC_HINT = ("The song of each zone, for your game only: it changes neither the seed nor the race hash. Click a zone to pick "
               "its song (Random, Original or another zone's); right-click: Random, then Original. Zones left at Random "
@@ -1422,10 +1419,7 @@ class App:
             names = names[first:] if self.breakable_page else names[:first]
         for i, name in enumerate(names):
             self._rune_row(ROW_Y + i * ROW_STEP, name, defaults)
-        if PAGES[self.page][0] == "Breakables":  # its pager takes the swirl's place
-            self.text(345, ROW_Y + len(names) * ROW_STEP + 30, BREAKABLES_WARNING, self.f_small, RED,
-                      anchor="center", width=540)
-        else:
+        if PAGES[self.page][0] != "Breakables":  # its pager takes the swirl's place
             self.swirl(345, 660)
 
     def _eye_button(self, x0, y):

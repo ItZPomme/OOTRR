@@ -140,8 +140,6 @@ def _shop_changes(patch: dict, romfs: Path, changes: dict[int, dict], pickups: d
                             "variants": [], "sold": []}
         levels["sold"] += own_sold
         levels["saved_bools"] += [p["flag"] for p in own_sold]
-    print(f"Boutiques mélangées : {len(locs)} articles ({len(places)} par niveau, "
-          f"{len(levels.get('variants', []))} copies de marchands)")
     return shops_mod.pc_shopkeeper_changes(romfs, codec, slots, sold_flags), prices, levels
 
 
@@ -166,7 +164,7 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
         name = f"ZZ_OoTRR_Test_{i:03d}"
         pickups[name] = item.strip()
         ground_changes[int(h)] = {"Gyaml": name}
-        print(f"Test : acteur {h} -> {name} (donne {item.strip()}, hors logique)")
+        print(f"Test: actor {h} -> {name} (gives {item.strip()}, outside logic)")
     # coffres de test (hors logique) : HASH=OBJET ou HASH=OBJET@ÉVÉNEMENT
     for entry in test_chests or []:
         h, item = entry.split("=", 1)
@@ -177,14 +175,14 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
         if event:
             change["GetEventName"] = event
         changes[int(h)] = change
-        print(f"Test : coffre {h} -> {item}" + (f" (événement {event})" if event else "") + ", hors logique")
+        print(f"Test: chest {h} -> {item}" + (f" (event {event})" if event else "") + ", outside logic")
     # butin d'un ennemi (ex. Skulltula d'or) : HASH=OBJET -> objet ramassable sur mesure qui donne OBJET
     for i, entry in enumerate(test_drops or []):
         h, item = entry.split("=", 1)
         name = f"ZZ_OoTRR_Drop_{i:03d}"
         pickups[name] = item.strip()
         changes.setdefault(int(h), {})["Drop__DropActor"] = name
-        print(f"Test : butin de {h} -> {name} (donne {item.strip()}, hors logique)")
+        print(f"Test: drop of {h} -> {name} (gives {item.strip()}, outside logic)")
     # Peste Mojo de test : HASH=OBJET[:PRIX] -> vend OBJET (vente unique) via le script commun
     from .patch import scrub_changes, skulltula_changes
     gs = skulltula_changes(patch, pickups)
@@ -194,14 +192,10 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
         gs.setdefault(h, {}).update(change)
     for h, change in gs.items():
         changes.setdefault(h, {}).update(change)
-    if gs:
-        print(f"Skulltulas d'or mélangées : {len(gs)} acteurs")
     from .patch import pot_changes
     pots = pot_changes(patch, pickups)
     for h, change in pots.items():
         changes.setdefault(h, {}).update(change)
-    if pots:
-        print(f"Pots mélangés : {len(pots)} acteurs")
     shop_packs, shop_prices, shop_levels_plan = _shop_changes(patch, romfs, changes, pickups)
     from .world import SCRUB_SECRET_LOCATION
     scrubs, scrub_sales = scrub_changes(patch)
@@ -210,8 +204,6 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
         changes.setdefault(h, {}).update(change)
     secret = next(((i, scrub_sales[i]) for i in ((c.get("remote") or {}).get("actor", c["item"])
                    for c in patch["chests"] if c.get("scrub") and c["location"] == SCRUB_SECRET_LOCATION)), None)
-    if scrubs:
-        print(f"Peste Mojo mélangées : {len(scrub_sales)} objets vendus")
     for entry in test_scrubs or []:
         h, spec = entry.split("=", 1)
         item, _, price = spec.partition(":")
@@ -219,12 +211,12 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
         changes.setdefault(int(h), {}).update({
             "ScrubBusiness_ShopItemActorName0": item, "ScrubBusiness_ShopItemActorName1": None,
             "ScrubBusiness_ShopItemActorName2": None, "TalkEventName": "Enemy_Scrub_Business_DekuStickPouch_01"})
-        print(f"Test : Peste Mojo {h} -> vend {item} ({scrub_sales[item]} rubis), hors logique")
+        print(f"Test: Deku Scrub {h} -> sells {item} ({scrub_sales[item]} rupees), outside logic")
     # champ quelconque d'un acteur : HASH=CHAMP=VALEUR (ex. objet vendu par une Peste Mojo)
     for entry in test_sets or []:
         h, key, value = entry.split("=", 2)
         changes.setdefault(int(h), {})[key] = _parse_value(value)
-        print(f"Test : acteur {h} : {key} = {value}")
+        print(f"Test: actor {h}: {key} = {value}")
     for h, change in (patch.get("actor_changes") or {}).items():
         changes.setdefault(int(h), {}).update(change)
     if test_grotto and "=" not in test_grotto:  # one area; two holes of two maps are written by the builder
@@ -237,10 +229,7 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
     removed = patch.get("removed_actors") or []
     for h in removed:
         changes[int(h)] = {"__delete": True}
-    if removed:
-        print(f"Acteurs retirés des cartes : {len(removed)}")
-    print(f"Construction du mod : {len(changes)} coffres et {len(ground_changes)} cœurs au sol modifiés "
-          f"({len(pickups)} objets ramassables sur mesure) — lecture des cartes du jeu…")
+    print("Building the mod (reading the game's maps)...")
     changes.update(ground_changes)
     with tempfile.TemporaryDirectory(prefix="ootrr_") as tmp:
         mod_dir = Path(tmp) / mod_name
@@ -248,30 +237,14 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
         for entry in test_flags or []:
             name, value = entry.split("=", 1)
             flags[name] = _parse_value(value)
-            print(f"Test : drapeau de départ {name} = {value}")
-        if flags:
-            print(f"Nouvelle partie : {len(flags)} drapeaux activés dès le départ")
+            print(f"Test: start flag {name} = {value}")
         if test_start and (patch.get("settings") or {}).get("starting_age") == "adult":
             # the age is not read from Sequence_IsChildhood when the arrival map is a dungeon (seen in game, 2026-12-20)
-            print("Test : le départ imposé ne rend pas Link adulte (il reste enfant) ; équiper l'épée de Maître au départ")
+            print("Test: a forced start does not make Link adult (he stays a child); equip the Master Sword at the start")
         skips = patch.get("event_skips") or {}
-        if skips:
-            print(f"Scènes d'introduction sautées : {sum(len(v) for v in skips.values())}")
         start_items = list(patch.get("start_items") or []) + list(test_give or [])
-        if start_items:
-            print(f"Inventaire de départ : {', '.join(start_items)}")
         logic = patch.get("logic_patches") or {}
-        if logic:
-            print(f"Modules de logique modifiés : {', '.join(sorted(logic))}")
-        for setting, label in (("cucco_count", "Anju's cuccos"), ("big_poe_count", "Big Poes for the Poe buyer")):
-            value = (patch.get("settings") or {}).get(setting)
-            if value is not None and value != settings_mod.SETTINGS[setting][0]:
-                print(f"{label}: {value}")
-        if (patch.get("settings") or {}).get("shuffle_gifts"):
-            print("Cadeaux mélangés : les objets sont donnés sous leur nom (non validé en jeu hors du menu natif)")
         event_changes = patch.get("event_changes") or {}
-        if event_changes:
-            print(f"Récompenses de boss modifiées dans {len(event_changes)} scènes")
         builder = ModBuilder(romfs)
         builder.colours = colours or {}
         builder.music = music  # cosmetic: the themes trade places (music.py), drawn by the seed
@@ -369,36 +342,37 @@ def build_mod(patch: dict, romfs: Path, mod_name: str, install: bool, keep_dir: 
             if dest.exists():
                 shutil.rmtree(dest)
             shutil.copytree(mod_dir, dest)
-            print(f"Mod copié dans {dest}")
-            if is_profile(keep_dir.parent) and enable_control(keep_dir.parent, bool(patch.get("multiworld"))):
-                print("Longshot control pipe on (HOS_CONTROL=1)")
-            if is_profile(keep_dir.parent) and enable_mod(keep_dir.parent, mod_name):
+            print(f"Mod copied to {dest}")
+            if is_profile(keep_dir.parent):
+                enable_control(keep_dir.parent, bool(patch.get("multiworld")))
                 # Longshot 4: a mod folder copied in later starts off unless the profile's list switches it on
-                print(f"Mod switched on in {keep_dir.parent / 'profile.json'}")
-                if patch.get("multiworld"):
-                    from .longshot_profile import install_grant_mod
-                    if install_grant_mod(keep_dir.parent):  # received items given by Longshot, not by Navi
-                        print("Grant mod (ootrr-grant) installed and switched on")
-                from .longshot_profile import set_keys_mod, wants_keys_mod
-                if set_keys_mod(keep_dir.parent, wants_keys_mod(patch.get("settings") or {})):
-                    print("Keys tab (ootrr-keys) installed and switched on")
+                if enable_mod(keep_dir.parent, mod_name):
+                    on = [mod_name]
+                    if patch.get("multiworld"):
+                        from .longshot_profile import install_grant_mod
+                        if install_grant_mod(keep_dir.parent):  # received items given by Longshot, not by Navi
+                            on.append("ootrr-grant")
+                    from .longshot_profile import set_keys_mod, wants_keys_mod
+                    if set_keys_mod(keep_dir.parent, wants_keys_mod(patch.get("settings") or {})):
+                        on.append("ootrr-keys")
+                    print(f"Switched on in Longshot: {', '.join(on)}")
         if load_dir is not None:
             test_mod = load_dir / "OoTRR-test"
             dest = load_dir / mod_name
             try:
                 if test_mod.exists():
                     shutil.rmtree(test_mod)
-                    print("Ancien mod de test OoTRR-test supprimé (il modifiait les mêmes fichiers).")
+                    print("Removed the old OoTRR-test mod (it changed the same files).")
                 if dest.exists():
                     shutil.rmtree(dest)
                 shutil.copytree(mod_dir, dest)
             except PermissionError:
-                raise SystemExit("Erreur : fichiers du mod verrouillés. Ferme Eden (ou le jeu) puis relance la commande.")
+                raise SystemExit("Error: the mod files are locked. Close Eden (or the game) and run the command again.")
             others = [p.name for p in load_dir.iterdir() if p.is_dir() and p.name != mod_name]
-            print(f"Mod installé dans Eden : {dest}")
+            print(f"Mod installed in Eden: {dest}")
             if others:
-                print(f"Attention : autres mods présents pour ce jeu ({', '.join(others)}). "
-                      "S'ils modifient les mêmes fichiers, désactive-les.")
+                print(f"Warning: other mods for this game ({', '.join(others)}). "
+                      "Turn off those that change the same files.")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -493,7 +467,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.list_settings:
         for name, (default, allowed, desc) in settings_mod.SETTINGS.items():
             choices = ", ".join(allowed) if isinstance(allowed, tuple) else allowed.__name__
-            print(f"{name:<22} défaut={default!r:<12} [{choices}]\n{'':<22} {desc}")
+            print(f"{name:<22} default={default!r:<12} [{choices}]\n{'':<22} {desc}")
         return 0
     if args.install and not args.romfs:
         p.error("--install nécessite --romfs")
@@ -505,7 +479,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             plando = plando_mod.load(args.plando)
         except plando_mod.PlandoError as exc:
-            print(f"Erreur : {exc}", file=sys.stderr)
+            print(f"Error: {exc}", file=sys.stderr)
             return 2
         if args.seed is None and plando.get("seed"):
             args.seed = str(plando["seed"])
@@ -516,20 +490,20 @@ def main(argv: list[str] | None = None) -> int:
         settings = settings_mod.load(args.settings, args.set)
         world = World(settings)
     except (settings_mod.SettingsError, DataError) as exc:
-        print(f"Erreur : {exc}", file=sys.stderr)
+        print(f"Error: {exc}", file=sys.stderr)
         return 2
 
     if args.check:
-        print(f"Données valides : {len(world.regions)} régions, {len(world.locations)} lieux "
-              f"({len(world.shuffled_locations())} coffres mélangés, {len(world.fixed_locations())} fixes), "
-              f"{len(world.events)} événements, {len(world.items)} objets.")
+        print(f"Valid data: {len(world.regions)} regions, {len(world.locations)} locations "
+              f"({len(world.shuffled_locations())} shuffled chests, {len(world.fixed_locations())} fixed), "
+              f"{len(world.events)} events, {len(world.items)} items.")
         return 0
 
     if args.romfs:
         bad = settings_mod.unsupported_by_patcher(settings)
         if bad:
-            print(f"Erreur : le patcher ne sait pas encore modifier le jeu pour {', '.join(bad)}. "
-                  "Garde les valeurs par défaut pour générer un mod jouable.", file=sys.stderr)
+            print(f"Error: the patcher cannot change the game for {', '.join(bad)} yet. "
+                  "Keep the default values to build a playable mod.", file=sys.stderr)
             return 2
 
     seed = seed_to_int(args.seed)
@@ -539,7 +513,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             resolved = plando_mod.apply_start(resolved, plando.get("spawn"))
         except plando_mod.PlandoError as exc:
-            print(f"Erreur : {exc}", file=sys.stderr)
+            print(f"Error: {exc}", file=sys.stderr)
             return 2
     if resolved != settings:
         world = World(resolved)
@@ -548,7 +522,7 @@ def main(argv: list[str] | None = None) -> int:
         start_items = list(plando.get("start_items", []))
         errors.extend(plando_mod.validate_start_items(world, start_items))
         if errors:
-            print("Erreur : plando invalide :\n  " + "\n  ".join(errors), file=sys.stderr)
+            print("Error: invalid plando:\n  " + "\n  ".join(errors), file=sys.stderr)
             return 2
         world.plando = dict(plando.get("placements", {}))
     t0 = time.perf_counter()
@@ -571,8 +545,8 @@ def main(argv: list[str] | None = None) -> int:
     (out_dir / f"{stem}_patch.json").write_text(json.dumps(patch, indent=2, ensure_ascii=False), encoding="utf-8")
     if not args.no_spoiler:
         (out_dir / f"{stem}_spoiler.txt").write_text(spoiler_mod.to_text(spoiler), encoding="utf-8")
-    print(f"Seed {seed}  hash {spoiler['hash']}  {len(spoiler['playthrough'])} sphères  "
-          f"({result.attempts} essai(s), {time.perf_counter() - t0:.2f}s) -> {out_dir / stem}_*")
+    print(f"Seed {seed}  hash {spoiler['hash']}  {len(spoiler['playthrough'])} spheres  "
+          f"({result.attempts} attempt(s), {time.perf_counter() - t0:.2f}s) -> {out_dir / stem}_*")
     print("Hash symbols: " + " · ".join(spoiler["hash_symbols"]))
     if not spoiler["beatable"]:
         print("Warning: this seed cannot be finished according to the logic (logic = none).")

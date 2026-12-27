@@ -355,12 +355,12 @@ class GenerationTests(unittest.TestCase):
             self.assertTrue(all(c["__pot"]["flag"] for c in changes.values()), setting)
 
     def test_shuffled_pillars(self):
-        """shuffle_pillars: the 18 pillars of the Iron Knuckle rooms, junk only, broken with the hammer or bombs."""
+        """shuffle_pillars: the 18 pillars of the Iron Knuckle rooms, broken with the hammer or bombs."""
         self.assertFalse([l for l in World(settings_mod.build({})).locations.values() if l.breakable == "pillar"])
         world = World(settings_mod.build({"shuffle_pillars": True, "unchecked_tint": True}))
         spots = [l for l in world.locations.values() if l.pot]
         self.assertEqual(len(spots), 18)
-        self.assertTrue(all(l.breakable == "pillar" and l.shuffle and l.no_progression for l in spots))
+        self.assertTrue(all(l.breakable == "pillar" and l.shuffle for l in spots))
         patch = build_patch(world, generate(world, 3), "test")
         changes = pot_changes(patch, {})
         self.assertEqual(len(changes), 18)
