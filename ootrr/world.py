@@ -60,6 +60,22 @@ BREAKABLE_SETTINGS = {"pot": "shuffle_pots", "crate": "shuffle_crates", "grass":
                       "rock": "shuffle_rocks", "pillar": "shuffle_pillars",
                       "boulder": "shuffle_boulders", "hive": "shuffle_beehives", "palm": "shuffle_palm_fruits",
                       "tree": "shuffle_trees", "ice": "shuffle_ice"}
+# GameActorInfo hides these models with the Lens of Truth; their map collision is separate.
+GLASS_TRUTH_DISAPPEAR_ACTORS = (
+    "Obj_CrumblingGanonCastle_CrackWall_A_01",
+    "Obj_DesertColossus_CrackWall_A_01",
+    "Obj_DodongoCave_CrackWall_A_01",
+    "Obj_DodongoCave_CrackWall_A_02",
+    "Obj_FireTemple_CrackWall_A_01",
+    "Obj_GerudoTrainingGround_CrackWall_A_01",
+    "Obj_ShadowTemple_CrackWall_A_01",
+    "Obj_ShadowTemple_CrackWall_A_02",
+    "Obj_ShadowTemple_CrackWall_A_03",
+    "Obj_SpiritTemple_CrackWall_A_01",
+    "Obj_SpiritTemple_CrackWall_A_02",
+    "Obj_WaterTemple_CrackWall_A_01",
+    "WallCrack",
+)
 # réglage skip_child_zelda : ces lieux donnent leur objet dès la nouvelle partie
 SKIP_CHILD_ZELDA = ("HC Zeldas Letter", "Song from Impa")
 # scène de Rauru sautée : la récompense de la poche de Link est donnée au départ
@@ -2359,6 +2375,9 @@ class World:
         out: dict[str, dict[str, dict]] = {}
         if self.master_sword_shuffled():  # the held pose's animations are loaded with the actor (pack_changes)
             out["ActorInfo"] = {MASTER_SWORD: {"AnimationResources": [dict(r) for r in MASTER_SWORD_ANIMATIONS]}}
+        out["GameActorInfo"] = {
+            actor: {"IsDisappearWithGlassTruth": True} for actor in GLASS_TRUTH_DISAPPEAR_ACTORS
+        }
         if self.settings.get("skip_cutscenes") == "safe":
             rows = romfs_locations if romfs_locations is not None else LOCATIONS_SHOWN_IN_DEMO
             out["Location"] = {f"Work/Location/{name}.game__location__Location.gyml":

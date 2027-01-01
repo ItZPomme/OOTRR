@@ -2014,6 +2014,9 @@ is not rewritten, so a custom song may sound louder or quieter than the song it 
 
 ## Pots, crates, grass and rocks (shuffled breakables) **[game]** (2026-12-05, Longshot, seed 14)
 
+- **Lens of Truth and cracked walls [game]** (Longshot, 2027-01-01): the 13 breakable wall rows in RSDB
+  `GameActorInfo` set `IsDisappearWithGlassTruth`, the same flag used by the Market treasure-game chests. The wall model
+  disappears with the Lens while its map collision remains untouched; the user confirmed the behavior in game.
 - **Drop limit per map [game]** (Longshot v4.0.0, 2026-12-07, `output/mw_budget_test.json`): the Market guard
   house Gold Skulltula (`Market_Child_Static`, popping out of a crate) dropped nothing, not even its vanilla token,
   with our shuffled pots (each with a pickup of its own). Breaking a pot that held an item brought the drop back; an

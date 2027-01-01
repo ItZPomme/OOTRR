@@ -101,6 +101,26 @@ class WorldTests(unittest.TestCase):
     def setUp(self):
         self.world = World(settings_mod.build())
 
+    def test_crack_walls_disappear_with_glass_truth(self):
+        rows = self.world.rsdb_changes()["GameActorInfo"]
+        actors = (
+            "Obj_CrumblingGanonCastle_CrackWall_A_01",
+            "Obj_DesertColossus_CrackWall_A_01",
+            "Obj_DodongoCave_CrackWall_A_01",
+            "Obj_DodongoCave_CrackWall_A_02",
+            "Obj_FireTemple_CrackWall_A_01",
+            "Obj_GerudoTrainingGround_CrackWall_A_01",
+            "Obj_ShadowTemple_CrackWall_A_01",
+            "Obj_ShadowTemple_CrackWall_A_02",
+            "Obj_ShadowTemple_CrackWall_A_03",
+            "Obj_SpiritTemple_CrackWall_A_01",
+            "Obj_SpiritTemple_CrackWall_A_02",
+            "Obj_WaterTemple_CrackWall_A_01",
+            "WallCrack",
+        )
+        for actor in actors:
+            self.assertEqual(rows.get(actor), {"IsDisappearWithGlassTruth": True}, actor)
+
     def test_levels_never_go_down(self):
         inv = Counter()
         self.world.collect(inv, "Item_Longshot")
