@@ -289,6 +289,9 @@ SETTINGS: dict[str, tuple[Any, Any, str]] = {
     "swordless_adult": (False, bool,
                         "With shuffle_master_sword: Link can become an adult without the Master Sword, and then has "
                         "no sword until he finds it (still needed for Ganon). Needs shuffle_master_sword"),
+    # PC-built mod only (cracked wall rows in GameActorInfo); added last to preserve the existing setting order
+    "lens_of_truth_walls": (False, bool,
+                            "Cracked walls disappear while the Lens of Truth is active; their collision stays in place"),
 }
 # settings that are a condition with a count: {condition: count setting}; the count's limit per condition
 COUNT_SETTINGS = {"bridge": "bridge_count", "ganon_boss_key": "ganon_boss_key_count"}

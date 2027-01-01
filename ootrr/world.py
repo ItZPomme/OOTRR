@@ -2375,9 +2375,10 @@ class World:
         out: dict[str, dict[str, dict]] = {}
         if self.master_sword_shuffled():  # the held pose's animations are loaded with the actor (pack_changes)
             out["ActorInfo"] = {MASTER_SWORD: {"AnimationResources": [dict(r) for r in MASTER_SWORD_ANIMATIONS]}}
-        out["GameActorInfo"] = {
-            actor: {"IsDisappearWithGlassTruth": True} for actor in GLASS_TRUTH_DISAPPEAR_ACTORS
-        }
+        if self.settings.get("lens_of_truth_walls"):
+            out["GameActorInfo"] = {
+                actor: {"IsDisappearWithGlassTruth": True} for actor in GLASS_TRUTH_DISAPPEAR_ACTORS
+            }
         if self.settings.get("skip_cutscenes") == "safe":
             rows = romfs_locations if romfs_locations is not None else LOCATIONS_SHOWN_IN_DEMO
             out["Location"] = {f"Work/Location/{name}.game__location__Location.gyml":

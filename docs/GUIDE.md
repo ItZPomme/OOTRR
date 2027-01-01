@@ -355,6 +355,9 @@ Also PC-only, on the second Breakables page: `shuffle_boulders` ("Big Rocks": ha
 the tree; the tree stays) and `shuffle_ice` ("Ice Pillars": Ice Cavern and Ganon's Castle, not the stalactites).
 They take the same colours; trees are coloured by their leaves (palm trees by their trunk).
 
+Also PC-only: `lens_of_truth_walls` ("Lens of Truth Walls", off by default). On: the 13 breakable wall models
+disappear while the Lens of Truth is active; their collision stays in place.
+
 Also PC-only: `breakable_appearance` ("Breakable Looks (CSMC)"): with `contents`, a shuffled breakable
 shows what it holds: pink (Piece of Heart, Heart Container), silver (small key), purple (boss key), red (major
 item), blue (another player's item). Junk keeps its usual look (yellow with `unchecked_tint`).

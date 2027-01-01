@@ -23,7 +23,7 @@ PAGES: list[tuple[str, list[str]]] = [
     ("Breakables", ["shuffle_pots", "shuffle_crates", "shuffle_grass", "shuffle_rocks", "shuffle_pillars",
                     "unchecked_tint",
                     "breakable_appearance", "shuffle_boulders", "shuffle_beehives", "shuffle_palm_fruits",
-                    "shuffle_trees", "shuffle_ice"]),
+                    "shuffle_trees", "shuffle_ice", "lens_of_truth_walls"]),
     ("Shops", ["shuffle_shops", "shop_prices", "shuffle_scrubs", "scrub_prices", "cheap_great_fairies"]),
     ("Dungeons", ["shuffle_dungeon_entrances", "shuffle_bosses", "maps_compasses", "small_keys", "boss_keys", "ganon_boss_key",
                   "ganon_boss_key_count", "skip_tower_collapse"]),
@@ -158,6 +158,8 @@ APP_TEXTS: dict[str, tuple[str, str, dict[str, str]]] = {
     "shuffle_trees": ("Trees", "Rolling into a tree drops an item of the seed. The tree stays."),
     "shuffle_ice": ("Ice Pillars", "The breakable ice of the Ice Cavern and Ganon's Castle drops an item of the "
                     "seed."),
+    "lens_of_truth_walls": ("Lens of Truth Walls", "When enabled, cracked wall models disappear while the Lens of "
+                            "Truth is active. Their collision stays in place.", {}),
     "shuffle_pillars": ("Spirit Pillars", "The 18 pillars of the Spirit Temple's Iron Knuckle rooms drop an item of "
                         "the seed instead of hearts. Break them with the hammer or explosives. They come "
                         "back until the item is taken.", {}),

@@ -1,10 +1,9 @@
 """Race helpers: a short settings string to share, and the seed hash shown as 5 item symbols.
 
-Settings string (here of format 3), e.g. ``R3-3FZC33800HV``, ``R3-3FZC33800V0-727557`` with the seed, or
-``R3-3FZC33800BZ-727557-HE668CBE6F0`` with the seed and the host's seed hash:
+Settings string (here of format 31), e.g. ``R31-...`` with the settings, seed and optional host hash:
 
-- ``R3``: format version. Format 2 strings (OoTRR 0.3.0 to 0.4.0) are still read, their missing settings
-  (`gerudo_card`, `gerudo_fortress`) at the default; another format is refused (`SettingsStringError`).
+- ``R31``: format version. Older formats 2 to 30 are still read, their missing settings at the default; unsupported
+  formats are refused (`SettingsStringError`).
 - then the settings the desktop app shows (`settings_ui.SHOWN`), packed as one mixed-radix number in a fixed
   order (`FIELDS`, frozen for format 3, independent of the app's pages) and written in Crockford base 32;
 - two check characters (10 bits of SHA-256 over everything else, seed included), so a typo is refused;
@@ -20,7 +19,7 @@ Settings string (here of format 3), e.g. ``R3-3FZC33800HV``, ``R3-3FZC33800V0-72
 Settings the app does not show (`settings_ui.HIDDEN`, `NATIVE_ONLY`) are not in the string: they keep the
 generator's defaults, as in the app. Same string + same OoTRR version = same generated seed (the generator's
 version changes the placement, see the hash symbols). Changing `FIELDS`, a setting's values or an integer range
-means a new format number (`tests/test_race.py` pins format 24, and reading formats 2 to 23). Format 1 (OoTRR before the
+means a new format number (`tests/test_race.py` pins format 31, and reads formats 2 to 30). Format 1 (OoTRR before the
 dungeon key settings) had the same fields without `small_keys` and `boss_keys`, format 2 without `gerudo_card` and
 `gerudo_fortress`, format 3 without `key_locations`, `skip_trials`,
 `ganon_boss_key` and `ganon_boss_key_count`, format 4 (OoTRR 0.7.0 to 0.7.2) without `skip_tower_collapse`, format 5
@@ -42,7 +41,7 @@ from typing import Any, NamedTuple
 
 from . import settings as settings_mod
 
-FORMAT = 30
+FORMAT = 31
 PREFIX = "R"
 ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"  # Crockford base 32 (no I, L, O, U)
 _READ_AS = {"I": "1", "L": "1", "O": "0"}
@@ -61,7 +60,7 @@ _READ_AS = {"I": "1", "L": "1", "O": "0"}
 # format 25 added shuffle_bosses; format 26 added breakable_appearance; format 27 added shuffle_master_sword
 # and swordless_adult; format 28 added shuffle_pillars;
 # format 29 added shuffle_boulders, shuffle_beehives, shuffle_palm_fruits, shuffle_trees and shuffle_ice; format 30
-# added shuffle_grottos
+# added shuffle_grottos; format 31 added lens_of_truth_walls
 FIELDS: tuple[str, ...] = (
     "accessibility", "adult_trade_sequence", "big_poe_count", "blue_fire_arrows", "bridge", "bridge_count",
     "complete_mask_quest", "cucco_count", "fast_bunny_hood", "free_time_travel", "logic", "logic_lens_required",
@@ -99,7 +98,7 @@ FIELDS: tuple[str, ...] = (
     "swordless_adult",
     "shuffle_pillars",
     "shuffle_boulders", "shuffle_beehives", "shuffle_palm_fruits", "shuffle_trees", "shuffle_ice",
-    "shuffle_grottos",
+    "shuffle_grottos", "lens_of_truth_walls",
 )
 # older formats still read (their missing settings keep the generator's defaults): format -> its fields
 OLD_FIELDS: dict[int, tuple[str, ...]] = {2: FIELDS[:FIELDS.index("gerudo_card")],
@@ -129,7 +128,8 @@ OLD_FIELDS: dict[int, tuple[str, ...]] = {2: FIELDS[:FIELDS.index("gerudo_card")
                                           26: FIELDS[:FIELDS.index("shuffle_master_sword")],
                                           27: FIELDS[:FIELDS.index("shuffle_pillars")],
                                           28: FIELDS[:FIELDS.index("shuffle_boulders")],
-                                          29: FIELDS[:FIELDS.index("shuffle_grottos")]}
+                                          29: FIELDS[:FIELDS.index("shuffle_grottos")],
+                                          30: FIELDS[:FIELDS.index("lens_of_truth_walls")]}
 # a setting that gained values: field -> (first format with them, number of values in the older formats)
 GROWN_VALUES: dict[str, tuple[int, int]] = {"shuffle_skulltulas": (12, 3), "hints": (17, 2)}
 # a setting that lost values: field -> (first format without them, the older formats' values, {old value: read as})

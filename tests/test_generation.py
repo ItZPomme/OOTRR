@@ -102,7 +102,8 @@ class WorldTests(unittest.TestCase):
         self.world = World(settings_mod.build())
 
     def test_crack_walls_disappear_with_glass_truth(self):
-        rows = self.world.rsdb_changes()["GameActorInfo"]
+        self.assertNotIn("GameActorInfo", self.world.rsdb_changes())
+        rows = World(settings_mod.build({"lens_of_truth_walls": True})).rsdb_changes()["GameActorInfo"]
         actors = (
             "Obj_CrumblingGanonCastle_CrackWall_A_01",
             "Obj_DesertColossus_CrackWall_A_01",

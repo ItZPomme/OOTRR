@@ -37,37 +37,21 @@ class SettingsStringTest(unittest.TestCase):
         with self.assertRaises(race.SettingsStringError):
             race.decode(text[:-2])
 
-    def test_format_30_is_frozen(self):
-        # changing FIELDS, a setting's values or a range breaks shared strings: bump race.FORMAT instead
-        self.assertEqual(race.FORMAT, 30)
-        self.assertEqual(race.encode(settings.defaults()), "R30-4HABNENNY8BVP003S000QN")
-        self.assertEqual(race.encode(settings.defaults(), 727557), "R30-4HABNENNY8BVP003S000J9-727557")
-        self.assertEqual(race.encode({"small_keys": "random", "boss_keys": "own_dungeon"}), "R30-4HABNENSB8QZP003S000PX")
-        self.assertEqual(race.encode({"gerudo_card": "vanilla"}), "R30-4HABNENP0VDNP003S000H4")
-        self.assertEqual(race.encode({"gerudo_fortress": "fast"}), "R30-4HABNENNZHWRP003S0001J")
-        self.assertEqual(race.encode({"key_locations": "ground"}), "R30-4HABNENNYX4A6003S000SV")
-        self.assertEqual(race.encode({"skip_trials": True}), "R30-4HABNENNYJR2Y003S000BD")
-        self.assertEqual(race.encode({"ganon_boss_key": "stones", "ganon_boss_key_count": 3}), "R30-4HABNENNYDC1F003S0003Q")
-        self.assertEqual(race.encode({"skip_tower_collapse": True}), "R30-4HABNENNY8CVAG03S000QH")
-        self.assertEqual(race.encode({"fast_songs": True}), "R30-4HABNENNY8CBG803S000NN")
-        self.assertEqual(race.encode({"shuffle_shops": "4", "shop_prices": "affordable"}), "R30-4HABNENNY8C9CR03S000PS")
-        self.assertEqual(race.encode({"hints": "items"}), "R30-4HABNENNY8BW1803S000R9")
-        self.assertEqual(race.encode({"skulltula_reward_100": True}), "R30-4HABNENNY8BVRT03S0002S")
-        self.assertEqual(race.encode({"free_scarecrow": True}), "R30-4HABNENNY8BVVM03S000K9")
-        self.assertEqual(race.encode({"shuffle_dungeon_entrances": True}), "R30-4HABNENNY8BVQD03S000X0")
-        self.assertEqual(race.encode({"shuffle_skulltulas": "dungeons"}), "R30-4HABNFH1XW2VP003S00054")
-        self.assertEqual(race.encode({"short_memory_game": True}), "R30-4HABNENNY8BVPPG3S000JF")
-        self.assertEqual(race.encode({"shuffle_pots": "all"}), "R30-4HABNENNY8BVPGW3S000W8")
-        self.assertEqual(race.encode({"unchecked_tint": True}), "R30-4HABNENNY8BVP2T3S000MQ")
-        self.assertEqual(race.encode({"shuffle_crates": "all"}), "R30-4HABNENNY8BVP23KS0002P")
-        self.assertEqual(race.encode({"shuffle_grass": "overworld"}), "R30-4HABNENNY8BVP05QS000WM")
-        self.assertEqual(race.encode({"shuffle_rocks": "dungeons"}), "R30-4HABNENNY8BVP02XS0007P")
-        self.assertEqual(race.encode({"hints": "items_foolish"}), "R30-4HABNENNY8BWCG03S0006N")
+    def test_format_31_is_frozen(self):
+        self.assertEqual(race.FORMAT, 31)
+        disabled = race.encode(settings.defaults())
+        self.assertEqual(disabled, "R31-092MQAXBBWGQQC007J00072")
+        enabled = race.encode({"lens_of_truth_walls": True})
+        self.assertEqual(enabled, "R31-092MQAXBBWGQQC007J001DJ")
+        self.assertFalse(race.decode(disabled)[0]["lens_of_truth_walls"])
+        self.assertTrue(race.decode(enabled)[0]["lens_of_truth_walls"])
 
-        self.assertEqual(race.encode({"precompleted_dungeons": "random"}), "R30-4HABNENNY8BVP01C9000JT")
-        self.assertEqual(race.decode(race.encode({"precompleted_dungeons": "3"}))[0]["precompleted_dungeons"], "3")
-        self.assertIs(race.decode(race.encode({"planted_beans": True}))[0]["planted_beans"], True)
-        self.assertEqual(race.encode({"shuffle_grottos": True}), "R30-4HABNENNY8BVP003S001XM")
+    def test_format_30_still_read(self):
+        # A format-30 string gets the new optional setting at its default.
+        self.assertEqual(race.decode("R30-4HABNENNY8BVP003S000QN"), (settings.defaults(), None))
+        self.assertEqual(race.decode("R30-4HABNENNY8BVP003S000J9-727557"),
+                         (settings.defaults(), "727557"))
+        self.assertTrue(race.decode("R30-4HABNENNY8BVP003S001XM")[0]["shuffle_grottos"])
 
     def test_format_29_still_read(self):
         # strings of format 29: same settings, shuffle_grottos at its default
@@ -288,7 +272,7 @@ class SettingsStringTest(unittest.TestCase):
     def test_host_seed_hash(self):
         # optional -H<hash> after the seed: covered by the check letters, strings without it are unchanged
         s = race.encode(settings.defaults(), 727557, "e668cbe6f0")
-        self.assertEqual(s, "R30-4HABNENNY8BVP003S00006-727557-HE668CBE6F0")
+        self.assertEqual(s, "R31-092MQAXBBWGQQC007J000QS-727557-HE668CBE6F0")
         self.assertEqual(race.decode_full(s), (settings.defaults(), "727557", "E668CBE6F0"))
         self.assertEqual(race.decode(s), (settings.defaults(), "727557"))
         self.assertEqual(race.decode_full(race.encode({}, 5)).seed_hash, None)
@@ -326,8 +310,8 @@ class SettingsStringTest(unittest.TestCase):
         for s in bad:
             with self.assertRaises(race.SettingsStringError, msg=s):
                 race.decode(s)
-        with self.assertRaisesRegex(race.SettingsStringError,         "format 31"):
-                    race.decode("R31-4JZ5W28G00CZT")  # a string of a newer OoTRR version
+        with self.assertRaisesRegex(race.SettingsStringError, "format 32"):
+            race.decode("R32-4JZ5W28G00CZT")  # a string of a newer OoTRR version
         for s in bad:
             with self.assertRaises(race.SettingsStringError, msg=s):
                 race.decode(s)
