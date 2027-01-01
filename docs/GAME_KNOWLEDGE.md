@@ -514,9 +514,10 @@ confirmed.
   frames and calls `AppearPierreEventTransition`, which asks the same question and plays the spot's
   `AppearPierre_*` event (sets the flag, Pierre's balloon, camera).
 - **`free_scarecrow`** (`ModBuilder._free_scarecrow`): the same question is inserted at the start of `EntryPoint0`;
-  in a call area it jumps straight to `AppearPierreEventTransition` (event 134), otherwise free play as usual.
-  **[game]** (2026-11-29, test mod, adult at Lake Hylia, spot `LAKE_HYLIA_01`): Pierre appeared when the ocarina was
-  taken out; the other 15 spots not tried.
+  in a call area it goes directly to that spot's appearance transition, otherwise free play as usual. This avoids
+  asking for the contact area a second time through `AppearPierreEventTransition`. **[game]** (2026-11-29, test mod,
+  adult at Lake Hylia, spot `LAKE_HYLIA_01`): Pierre appeared when the ocarina was taken out. **[game]** (2027-01-01,
+  test seed, adult at the Sacred Forest Meadow entrance): Pierre appeared when the ocarina was taken out.
 - **Logic**: the checks that need Pierre (rules naming `can_call_scarecrow`) ask for it (an ocarina, and `free_scarecrow` or the event
   `Scarecrow_Song`: recorded by the child, then learnt by the adult from `Npc_Bonooru` at Lake Hylia; the lake is
   part of the `HyruleField_*_Static` maps, with no area change from the field **[files]**).

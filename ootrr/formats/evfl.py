@@ -390,6 +390,20 @@ def entry_event(d: bytes, entry: str) -> int:
     return struct.unpack_from("<H", d, fc["entries"] + names.index(entry) * ENTRY_SIZE + 0x1C)[0]
 
 
+def switch_cases(d: bytes, event: int) -> dict[int, int]:
+    """Return the case-to-event mapping of a query event."""
+    fc = _flowchart_full(d)
+    if not 0 <= event < fc["n_events"]:
+        raise IndexError(f"step {event} is outside the file ({fc['n_events']} steps)")
+    o = fc["events"] + event * EVENT_SIZE
+    if d[o + 8] != EV_SWITCH:
+        raise ValueError(f"step {event} is not a query")
+    count = struct.unpack_from("<H", d, o + 0x0A)[0]
+    cases = _q(d, o + 0x18)
+    return {struct.unpack_from("<I", d, cases + 8 * i)[0]:
+            struct.unpack_from("<H", d, cases + 8 * i + 4)[0] for i in range(count)}
+
+
 def retarget_subflows(d: bytes, edits: list[tuple[int, str, dict[str, str]]]) -> bytes:
     """Points sub-flow calls at another entry of the same flow and rewrites text parameters:
     [(event, new entry, {parameter: new text})]. The flow name stays."""

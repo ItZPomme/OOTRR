@@ -3691,7 +3691,8 @@ class ModBuilder:
     # the Scarecrow's Song, PlayAuto asks GameSystemActor.EventQueryCheckContactAreaCanCallPierre (0 = Link in no
     # AreaCanCallPierre, 1 to 16 = which spot) and AppearPierreEventTransition (asks it again) plays that spot's
     # AppearPierre_* event, which sets Appear_SCARECROW_* (Pierre present, the call areas gone). The same question is
-    # asked at the start of EntryPoint0, before the ocarina is raised: in a call area, straight to that transition.
+    # asked at the start of EntryPoint0, before the ocarina is raised: in a call area, straight to that spot's
+    # appearance event (without repeating the contact-area query).
     SCARECROW_FLOW = "Dm_SY_Ocarina"
     SCARECROW_ENTRY = "EntryPoint0"
     SCARECROW_TRANSITION = "AppearPierreEventTransition"
@@ -3702,10 +3703,13 @@ class ModBuilder:
 
     def _free_scarecrow(self, flow: bytes) -> tuple[bytes, list[str]]:
         """Pierre appears as soon as the ocarina is out in one of his call areas (no Scarecrow's Song)."""
-        from .formats.evfl import entry_event, insert_flow
+        from .formats.evfl import entry_event, insert_flow, switch_cases
 
         transition = entry_event(flow, self.SCARECROW_TRANSITION)
-        cases = {0: "old", **{spot: {"event": transition} for spot in range(1, self.SCARECROW_SPOTS + 1)}}
+        transitions = switch_cases(flow, transition)
+        # Use the first query's result directly; the generic transition asks for the contact area again.
+        cases = {0: "old", **{spot: {"event": transitions[spot]}
+                              for spot in range(1, self.SCARECROW_SPOTS + 1)}}
         new, report = insert_flow(flow, self.SCARECROW_ENTRY, [
             {"actor": self.SCARECROW_QUERY[0], "query": self.SCARECROW_QUERY[1], "cases": cases}])
         return new, report + [f"{self.SCARECROW_FLOW}: Pierre appears when the ocarina is taken out (free_scarecrow)"]
