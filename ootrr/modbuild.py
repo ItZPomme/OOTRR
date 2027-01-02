@@ -41,6 +41,25 @@ def open_key_items_with_medals(table: dict) -> None:
     table["StoneArray"] = list(table["StoneArray"]) + copy.deepcopy(list(table["MedalArray"]))
 
 
+def silent_token_death_table(table: dict) -> dict:
+    """Keep the token's respawn-field update while allowing silent pickup."""
+    cell = table["CellList"]["PickedUp___Data"]
+    if cell.get("IsSetRespawnFlagToFalse") is not True:
+        raise ValueError("Gold Skulltula token death table no longer clears its respawn flag")
+    cell.pop("IsWaitForSignal", None)
+    cell["IsEmitDeathEffect"] = True
+    return table
+
+
+def persistent_skulltula_death_table(table: dict) -> dict:
+    """Clear the Gold Skulltula's saved respawn flag when its life is depleted."""
+    cell = table["CellList"]["LifeDepleted___Data"]
+    if cell.get("IsSetGmdRespawnFlagToFalse") is not False:
+        raise ValueError("Gold Skulltula death table no longer leaves its respawn flag set")
+    cell["IsSetGmdRespawnFlagToFalse"] = True
+    return table
+
+
 # A trap chest works through a small logic group, copied from the trap chests of Ganon's Castle: the module
 # Gimmick_TrapTreasureBox_Set and an EventRequestActor above the chest that requests TrapTreasureBoxOpen.
 ICE_TRAP_ACTOR = "Obj_TBox_A_04"
@@ -4928,36 +4947,6 @@ class ModBuilder:
                 rsdb["PouchActorInfo"][name]["BuyingPrice"] = self.pickup_prices[name]
         return rsdb
 
-    def _write_silent_token(self, out_romfs: Path) -> list[str]:
-        """The Gold Skulltula token is picked up like a rupee: no item-get stop, its count shown above Link. Needs
-        the start flag IsGet.Item_Token_Gold (World.start_flags). The token's own death rule waits for a signal from
-        the get event, so without the event it stayed on the ground: it takes the dropped items' rule. The pickup
-        copies of the token (_write_pickups, built from the RomFS) keep theirs."""
-        from .formats.sarc import Sarc
-        from .patch import TOKEN_BASE
-
-        rel = f"Pack/Actor/{TOKEN_BASE}.pack"
-        dest = out_romfs / (rel + ".zs")
-        raw = self.codec.decompress(dest if dest.exists() else self.romfs / (rel + ".zs"))
-        sarc = Sarc(raw)
-        donor = Sarc(self.codec.decompress(self.romfs / "Pack" / "Actor" / "Obj_Rupee_Green.pack.zs"))
-        death = "Component/DeathParam/DropItem.game__component__DeathParam.bgyml"
-        sarc.files[death] = donor.files[death]
-        sarc.align[death] = donor.align.get(death, 8)
-        param_path = f"Actor/{TOKEN_BASE}.engine__actor__ActorParam.bgyml"
-        param = read_byml(sarc.files[param_path])
-        param["Components"]["DeathRef"] = "?" + death
-        sarc.files[param_path] = write_byml(param, byml_version(sarc.files[param_path]))
-        pouch_path = f"Component/PouchContentParam/{TOKEN_BASE}.game__component__PouchContentParam.bgyml"
-        pouch = read_byml(sarc.files[pouch_path])
-        pouch["PlayGetEventManyTimes"] = False
-        sarc.files[pouch_path] = write_byml(pouch, byml_version(sarc.files[pouch_path]))
-        data = sarc.to_bytes()
-        self.restbl.set(rel, self.restbl.get(rel) + max(len(data) - len(raw), 0) + 0x8000)
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_bytes(self.codec.compress(dest.name, data))
-        return [f"{TOKEN_BASE}: picked up like a rupee"]
-
     def _write_pouch_table(self, out_romfs: Path) -> list[str]:
         """See open_key_items_with_medals. The file is not compressed in the RomFS."""
         raw = (self.romfs / POUCH_TABLE).read_bytes()
@@ -4969,6 +4958,47 @@ class ModBuilder:
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(new)
         return ["pouch table: the Key Items tab also opens with medallions"]
+
+    def _write_silent_token(self, out_romfs: Path) -> list[str]:
+        """Skip the token get animation while retaining its native no-respawn field."""
+        from .patch import TOKEN_BASE
+
+        table_rel = ("System/CombinationDataTableData/"
+                     "Item_Token_Gold_game__death__DeathReasonProcedures.pp__CombinationDataTableData.bgyml")
+        raw_table = (self.romfs / table_rel).read_bytes()
+        table = silent_token_death_table(read_byml(raw_table))
+        new_table = write_byml(table, byml_version(raw_table))
+        self.restbl.resize_like(table_rel, len(raw_table), len(new_table))
+        table_dest = out_romfs / table_rel
+        table_dest.parent.mkdir(parents=True, exist_ok=True)
+        table_dest.write_bytes(new_table)
+
+        rel = f"Pack/Actor/{TOKEN_BASE}.pack"
+        dest = out_romfs / (rel + ".zs")
+        raw = self.codec.decompress(dest if dest.exists() else self.romfs / (rel + ".zs"))
+        sarc = Sarc(raw)
+        pouch_path = f"Component/PouchContentParam/{TOKEN_BASE}.game__component__PouchContentParam.bgyml"
+        pouch = read_byml(sarc.files[pouch_path])
+        pouch["PlayGetEventManyTimes"] = False
+        sarc.files[pouch_path] = write_byml(pouch, byml_version(sarc.files[pouch_path]))
+        data = sarc.to_bytes()
+        self.restbl.set(rel, self.restbl.get(rel) + max(len(data) - len(raw), 0) + 0x8000)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(self.codec.compress(dest.name, data))
+        return [f"{TOKEN_BASE}: silent pickup"]
+
+    def _write_persistent_skulltula_death(self, out_romfs: Path) -> list[str]:
+        """Persist a Gold Skulltula's defeat independently of the token get event."""
+        table_rel = ("System/CombinationDataTableData/"
+                     "Enemy_Skulltula_Gold_game__death__DeathReasonProcedures.pp__CombinationDataTableData.bgyml")
+        raw = (self.romfs / table_rel).read_bytes()
+        table = persistent_skulltula_death_table(read_byml(raw))
+        new = write_byml(table, byml_version(raw))
+        self.restbl.resize_like(table_rel, len(raw), len(new))
+        dest = out_romfs / table_rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(new)
+        return ["Enemy_Skulltula_Gold: persist defeat on death"]
 
     collision_removals: dict = {}  # {static compound file: [actor hash]} (World.collision_removals)
 
@@ -5410,6 +5440,7 @@ class ModBuilder:
         if rsdb_all:
             report += self._write_rsdb(rsdb_all, out_romfs)
         report += self._write_pouch_table(out_romfs)
+        report += self._write_persistent_skulltula_death(out_romfs)
         report += self._write_silent_token(out_romfs)
         if self.ignore_b_on_choices:  # last: every script is written by now
             report += self._write_no_choice_cancel(out_romfs)

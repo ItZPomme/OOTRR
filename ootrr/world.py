@@ -586,13 +586,13 @@ NIGHT_FLAG = "HavePlayedEvent.Dm_HrlField_0020"
 # tant que UI_IsFinishChallengeMenuOpenEvent est faux (lu par 0x3385f50 pour l'onglet et l'écran) ; posé lui aussi
 # par la scène du hibou (Goto_HyruleCastle_Kaepora_00, étape 70), jamais jouée chez nous (constaté en jeu)
 CHALLENGE_MENU_FLAG = "UI_IsFinishChallengeMenuOpenEvent"
+# "a token was already picked up" (not IsGet.Item_Token_Gold: the Bool the actor struct 0x41F3E410 gives
+# Item_Token_Gold, no known name) [files, game 2026-12-22]
+TOKEN_SEEN_FLAG = "#3645371615"
 # D-pad guide under the hearts (PaGuideCross_00 in PlayerStatus_00): the HUD (0xa77ff0) hides it until action guide 14
 # "Navi" has been opened, i.e. Navi's "Talk to Navi" tutorial at the Deku Tree (InsideTheDekuTree_Arrive). Opened
 # guides are the Bools of GameData struct 0x57f52eb8 (member = guide name); "Navi" -> entry 2078637232 (name
 # unknown). Set from the start so the D-pad shows from the beginning of the seed.
-# "a token was already picked up" (not IsGet.Item_Token_Gold: the Bool the actor struct 0x41F3E410 gives
-# Item_Token_Gold, no known name) [files, game 2026-12-22]
-TOKEN_SEEN_FLAG = "#3645371615"
 NAVI_GUIDE_FLAG = "#2078637232"
 # La scène de Saria au pont (Dm_Kokiri_0155) n'est plus passée : Saria donne son objet au pont (l'Ocarina
 # des fées, ou l'objet de la seed avec shuffle_ocarinas), comme dans le jeu d'origine.
@@ -1904,7 +1904,7 @@ class World:
         # Hyrule Field music: see FIELD_BGM_RANGE_END (always, whatever the settings)
         flags[FIELD_BGM_RANGE_END] = True
         flags[NIGHT_FLAG] = True
-        # Gold Skulltula tokens count as already obtained once: no item-get stop (ModBuilder._write_silent_token)
+        # Skip the token get animation; Skulltula defeat persistence is patched on the enemy death table.
         flags[TOKEN_SEEN_FLAG] = True
         flags[ADULT_MAP_FLAG] = True
         flags[CHILD_BRIDGE_FLAG] = False

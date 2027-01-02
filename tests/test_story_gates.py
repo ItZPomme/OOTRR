@@ -26,6 +26,10 @@ class StoryGateTests(unittest.TestCase):
     def setUp(self):
         self.world = World(settings_mod.build())
 
+    def test_gold_skulltula_token_skips_get_animation(self):
+        from ootrr.world import TOKEN_SEEN_FLAG
+        self.assertTrue(self.world.start_flags()[TOKEN_SEEN_FLAG])
+
     def can_access(self, location, age, items):
         state = State(self.world, items)
         return state._check(self.world.locations[location].rule, age)

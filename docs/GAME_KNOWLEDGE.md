@@ -2383,20 +2383,18 @@ bosses are not tried.
   Both files are written without a zstd dictionary, like the originals (a dictionary frame is not read).
   The halo / shine textures do not know the new word. Other languages keep their logo.
 
-## Gold Skulltula token picked up like a rupee (game, 2026-12-22)
+## Gold Skulltula token pickup persistence
 
-Three changes, all needed (`ModBuilder._write_silent_token`, `World.start_flags`):
-
-- `Obj_Token_Gold` PouchContentParam `PlayGetEventManyTimes: False`.
-- The Bool the actor struct `0x41F3E410` gives `Item_Token_Gold` (`#3645371615`, no known name) is True from the
-  start. `IsGet.Item_Token_Gold` is another entry and does not remove the get event.
-- Its death rule becomes the dropped items' (`DeathParam/DropItem`). The token's own table has `IsWaitForSignal`
-  on `PickedUp`: without the get event the token was counted but stayed on the ground. A new table of our own made
-  the actor not appear at all.
-
-Result: no stop, the token icon and the count (no "/100") above Link, nothing left behind. Tested with two tokens
-placed in Link's house; the user then confirmed it on a Gold Skulltula (2026-12-22; its staying dead after a
-reload not reported). The pickup copies of the token (Skulltula drops holding another item) are unchanged. An existing save keeps the flag False.
+- The Skulltula enemy and its dropped token use separate death tables. The enemy's `LifeDepleted` cell has
+  `IsSetGmdRespawnFlagToFalse: False`; the token's `PickedUp` cell has `IsSetRespawnFlagToFalse: True` and
+  `IsWaitForSignal: True`.
+- Replacing or altering only the token's native death procedure did not preserve the defeated state: the player
+  confirmed that **all Gold Skulltulas respawn** after changing areas.
+- The silent token pickup remains enabled. The mod now also sets the enemy's `LifeDepleted` cell's
+  `IsSetGmdRespawnFlagToFalse` to `True`, so the enemy's saved respawn state is cleared on death rather than depending
+  on the token get event. The transform is checked against the expected vanilla value. **[game]** The player confirmed
+  on 2027-01-02 that DMT GS 1 stays gone after collecting its token, leaving the area, and returning. Other Skulltulas
+  use the same actor and death table but were not individually retested.
 
 ## Pillars of the Iron Knuckle rooms (`shuffle_pillars`, 2026-12-25)
 
